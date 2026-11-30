@@ -3,531 +3,472 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Think Influence × MEDIALIFE · The Activation Partnership</title>
+    <title>Think Influence × MEDIALIFE · Activated</title>
     <meta name="robots" content="noindex, nofollow, noarchive" />
-    <meta name="description" content="Partnership proposal for Think Influence: an activation layer for every licensing deal, three ways to work together and a 90-day pilot." />
-    <meta name="theme-color" content="#0B0B0F" />
+    <meta name="description" content="Think Influence × MEDIALIFE: every licensed product becomes a doorway back into the game." />
+    <meta name="theme-color" content="#C11228" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     />
-    <link rel="stylesheet" href="ti.css" />
-    <link rel="preload" as="image" href="assets/evade-keychain.webp" />
+    <link rel="stylesheet" href="ti.css?v=3" />
+    <link rel="stylesheet" href="tw.css?v=1" />
+    <script type="importmap">
+      { "imports": { "three": "/roblox/creators/vendor/three/build/three.module.js", "three/addons/": "/roblox/creators/vendor/three/jsm/" } }
+    </script>
+    <link rel="preload" as="image" href="assets/ti/logo-sabr.webp" />
   </head>
   <body>
+    <!-- icon sprite (stroke icons) -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+        <symbol id="i-nfc" viewBox="0 0 24 24"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36M9.46 6.21a11.76 11.76 0 0 1 0 11.58M12.91 4.1a15.91 15.91 0 0 1 .01 15.8M16.37 2a20.16 20.16 0 0 1 0 20"/></symbol>
+        <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1"/></symbol>
+        <symbol id="i-cam" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+        <symbol id="i-game" viewBox="0 0 24 24"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.69-7.26A4 4 0 0 0 17.32 5z"/></symbol>
+        <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/></symbol>
+        <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
+        <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+        <symbol id="i-loop" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></symbol>
+        <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.3 7 12 12l8.7-5M12 22V12"/></symbol>
+        <symbol id="i-store" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6"/></symbol>
+        <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17H3v-5l2-5h14l2 5v5h-2M9 17h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+        <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/></symbol>
+        <symbol id="i-studio" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M10 7l5 3-5 3z"/></symbol>
+        <symbol id="i-trend" viewBox="0 0 24 24"><path d="M22 7 13.5 15.5l-5-5L2 17M16 7h6v6"/></symbol>
+        <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/></symbol>
+        <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></symbol>
+        <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/></symbol>
+        <symbol id="i-video" viewBox="0 0 24 24"><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+        <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+        <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+        <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+        <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M7 20h10M12 20v-9M12 11c0-4-3-6-7-6 0 4 3 6 7 6zM12 11c0-3 2.5-5.5 7-5.5 0 3.5-2.5 5.5-7 5.5z"/></symbol>
+        <symbol id="i-fish" viewBox="0 0 24 24"><path d="M6.5 12c1.5-3 5-5.5 9-5.5 2.5 0 4.5 2.5 5.5 5.5-1 3-3 5.5-5.5 5.5-4 0-7.5-2.5-9-5.5zM6.5 12 2 8v8zM17 11h.01"/></symbol>
+        <symbol id="i-train" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 21l2-4M16 21l-2-4M8 14h.01M16 14h.01"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+      </defs>
+    </svg>
+
     <a class="skip" href="#main">Skip to the proposal</a>
     <div class="progress" id="progress" aria-hidden="true"></div>
 
-    <header class="top" id="top">
+    <header class="top">
       <div class="wrap top-in">
-        <p class="lockup"><span class="ti">THINK INFLUENCE</span><span class="x">×</span><img src="assets/hp-medialife-wordmark.webp" alt="MEDIALIFE" width="112" height="16" /></p>
+        <p class="lockup"><span class="ti-mark" aria-hidden="true"></span><span class="ti">THINK INFLUENCE</span><span class="x">×</span><img src="assets/hp-medialife-wordmark.webp" alt="MEDIALIFE" width="112" height="16" /></p>
         <nav class="nav" aria-label="Sections">
-          <a href="#gap">The gap</a>
-          <a href="#proof">Proof</a>
+          <a href="#evade">See it work</a>
+          <a href="#roster">Your roster</a>
           <a href="#paths">3 paths</a>
-          <a href="#example">Example</a>
           <a href="#economics">Economics</a>
           <a href="#pilot" class="nav-cta">The pilot</a>
         </nav>
       </div>
     </header>
 
-    <!-- ── HERO ─────────────────────────────────────────────────── -->
+    <!-- ── HERO ──────────────────────────────────────────────── -->
     <section class="hero" aria-labelledby="h-hero">
+      <div class="hero-facets" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="wrap hero-in">
         <div class="hero-copy">
-          <p class="kicker">Partnership proposal · December 2026</p>
-          <h1 id="h-hero" class="h-hero">
-            <span>Culture becomes commerce.</span>
-            <span class="bar">We make it come alive.</span>
-          </h1>
-          <p class="lede">
-            You turn the biggest games on Roblox into toys, cards, apparel and brand deals. We turn every one of those products into a
-            <b>live, app-free experience</b> that sends fans back into the game. One partnership, three ways to earn, and a pilot that's an easy yes.
-          </p>
+          <p class="kicker">A partnership proposal</p>
+          <h1 id="h-hero" class="h-hero"><span>Culture becomes commerce.</span><span class="blk">Commerce comes alive.</span></h1>
+          <p class="lede">Every toy, card, tee and brand deal you broker becomes a doorway back into the game.</p>
           <div class="ctas">
-            <a class="btn" href="#paths">See the 3 paths</a>
-            <a class="btn ghost" href="#pilot">Jump to the pilot</a>
+            <a class="btn light" href="#evade">See it work</a>
+            <a class="btn ghost" href="#pilot">The pilot</a>
           </div>
         </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="phone">
-            <video src="assets/otc-bobo.mp4" poster="assets/off-the-chain.webp" muted loop playsinline autoplay preload="metadata"></video>
+
+        <!-- Activation cycler: one phone, the roster's real products drop into it -->
+        <div class="cycler" id="cycler" aria-roledescription="carousel" aria-label="Think Influence titles, activated">
+          <div class="cy-logo" aria-hidden="true"><img id="cyLogo" src="assets/ti/logo-sabr.webp" alt="" width="640" height="354" /></div>
+          <div class="cy-phone">
+            <span class="cy-island" aria-hidden="true"></span>
+            <div class="cy-screen">
+              <img class="cy-bg" id="cyBg" src="assets/ti/p-sabr-phatmojo.webp" alt="" aria-hidden="true" />
+              <img id="cyShot" src="assets/ti/p-sabr-phatmojo.webp" alt="Steal a Brainrot mystery pack by PhatMojo" width="1200" height="675" />
+              <span class="cy-brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <span class="cy-sweep" aria-hidden="true"></span>
+              <p class="cy-chip" id="cyChip"><svg><use href="#i-unlock" /></svg> <span>Activated</span></p>
+              <p class="cy-cap" id="cyCap">Mystery pack</p>
+            </div>
           </div>
-          <img class="hero-key" src="assets/evade-keychain.webp" alt="" width="320" height="480" />
-          <p class="hero-tag"><span class="dot"></span> Real screen · EVADE keychain, live today</p>
+          <div class="cy-dots" role="tablist" aria-label="Choose a title" id="cyDots"></div>
         </div>
       </div>
+
+      <div class="ticker" aria-label="Titles Think Influence represents">
+        <div class="ticker-track">
+          <img src="assets/ti/logo-sabr.webp" alt="Steal a Brainrot" /><img src="assets/ti/logo-gag.webp" alt="Grow a Garden" /><img src="assets/ti/logo-fisch.webp" alt="Fisch" /><img src="assets/ti/logo-deadrails.webp" alt="Dead Rails" /><img src="assets/ti/logo-bloxfruits.webp" alt="Blox Fruits" /><img src="assets/ti/logo-greenville.webp" alt="Greenville" /><img src="assets/ti/logo-egg.webp" alt="Steal an Egg" /><img src="assets/ti/logo-bladeball.webp" alt="Blade Ball" /><img src="assets/ti/logo-murdermystery.webp" alt="Murder Mystery" /><img src="assets/ti/logo-gogoated.webp" alt="GO GOATED" /><img src="assets/ti/logo-vondutch.webp" alt="Von Dutch" /><img src="assets/ti/logo-vector.webp" alt="VECTOR" />
+          <img src="assets/ti/logo-sabr.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-gag.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-fisch.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-deadrails.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-bloxfruits.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-greenville.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-egg.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-bladeball.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-murdermystery.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-gogoated.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-vondutch.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-vector.webp" alt="" aria-hidden="true" />
+        </div>
+      </div>
+
       <div class="wrap">
-        <ul class="their-stats" aria-label="Think Influence today">
-          <li><b>100+</b><span>games represented</span></li>
-          <li><b>500M</b><span>monthly reach</span></li>
-          <li><b>200B</b><span>total plays</span></li>
-          <li><b>195</b><span>markets connected</span></li>
+        <ul class="stats" aria-label="Think Influence today">
+          <li><b data-count="100" data-suffix="+">100+</b><span>games represented</span></li>
+          <li><b data-count="500" data-suffix="M">500M</b><span>monthly reach</span></li>
+          <li><b data-count="200" data-suffix="B">200B</b><span>total plays</span></li>
+          <li><b data-count="195">195</b><span>markets</span></li>
         </ul>
-        <p class="src">Think Influence's published figures, thinkinfluence.com, November 2026.</p>
       </div>
     </section>
 
     <main id="main">
-      <!-- ── 01 GAP ─────────────────────────────────────────────── -->
-      <section class="sec" id="gap" aria-labelledby="h-gap">
+      <!-- ── GAP: today vs activated ───────────────────────────── -->
+      <section class="sec gap" aria-labelledby="h-gap">
         <div class="wrap">
-          <div class="sec-head rv">
-            <p class="eyebrow"><i>01</i> The opportunity</p>
-            <h2 id="h-gap" class="h2">Your deals end at the checkout. <span class="bar">Ours start there.</span></h2>
-            <p class="lede">
-              Steal a Brainrot minifigs at Target. Fisch trading cards at Best Buy. Dead Rails collectibles from Youtooz. Every one is a fan holding a piece of the game in
-              their hand, and then the moment ends. A paper code slip is the only bridge back.
-            </p>
+          <h2 id="h-gap" class="h2 rv">Your deals end at checkout. <span class="bar">Ours start there.</span></h2>
+          <div class="lanes rv">
+            <div class="lane dead">
+              <p class="lane-l">Today</p>
+              <ol>
+                <li><span class="ic"><svg><use href="#i-store" /></svg></span><b>Shelf</b></li>
+                <li><span class="ic"><svg><use href="#i-bag" /></svg></span><b>Checkout</b></li>
+                <li class="end"><span class="ic"><svg><use href="#i-x" /></svg></span><b>Fan gone</b></li>
+              </ol>
+            </div>
+            <div class="lane live">
+              <p class="lane-l">Activated</p>
+              <ol>
+                <li><span class="ic"><svg><use href="#i-store" /></svg></span><b>Shelf</b></li>
+                <li><span class="ic"><svg><use href="#i-scan" /></svg></span><b>Scan</b></li>
+                <li><span class="ic"><svg><use href="#i-game" /></svg></span><b>Play</b></li>
+                <li><span class="ic"><svg><use href="#i-share" /></svg></span><b>Share</b></li>
+                <li><span class="ic"><svg><use href="#i-unlock" /></svg></span><b>In-game reward</b></li>
+                <li class="end"><span class="ic"><svg><use href="#i-loop" /></svg></span><b>Next drop</b></li>
+              </ol>
+              <span class="runner" aria-hidden="true"></span>
+            </div>
           </div>
-          <div class="gap-grid">
-            <article class="gap-card rv">
-              <p class="n">Today</p>
-              <h3>The product is a dead end</h3>
-              <p>Once it's bought, the licensee, the studio and the agency lose the fan. No data, no second moment, no reason to buy the next one.</p>
-            </article>
-            <article class="gap-card rv">
-              <p class="n">Today</p>
-              <h3>Knock-offs look the same</h3>
-              <p>Search any hit title and the shelves are full of unofficial plush. Nothing proves to a parent or a kid that theirs is the real one.</p>
-            </article>
-            <article class="gap-card rv">
-              <p class="n">Today</p>
-              <h3>Brand deals stay on screen</h3>
-              <p>A car brand in Greenville or a label in Roblox fashion reaches players in-game, but the partner gets nothing they can see in the real world.</p>
-            </article>
-            <article class="gap-card win rv">
-              <p class="n">Activated</p>
-              <h3>Every product becomes a portal</h3>
-              <p>Tap, scan or point a phone and the game character steps out onto the table. Only official products unlock it, and every unlock is a fan you can bring back.</p>
-            </article>
-          </div>
+          <ul class="how rv" aria-label="Three ways in, no app">
+            <li><svg><use href="#i-nfc" /></svg><b>Tap</b></li>
+            <li><svg><use href="#i-qr" /></svg><b>Scan</b></li>
+            <li><svg><use href="#i-cam" /></svg><b>Point</b></li>
+            <li class="noapp"><b>No app.</b> Opens in the browser.</li>
+          </ul>
         </div>
       </section>
 
-      <!-- ── 02 WHAT WE DO ──────────────────────────────────────── -->
-      <section class="sec alt" id="what" aria-labelledby="h-what">
+      <!-- ── EVADE (live interactive) ──────────────────────────── -->
+      <section class="sec evade" id="evade" aria-labelledby="h-evade">
         <div class="wrap">
-          <div class="sec-head rv">
-            <p class="eyebrow"><i>02</i> What MEDIALIFE does</p>
-            <h2 id="h-what" class="h2">Activated merch. <span class="bar">No app. Three seconds.</span></h2>
-            <p class="lede">
-              We're an immersive technology and content partner. We don't make the toy and we never represent the IP. We attach the experience, host it, update it and measure it,
-              on a platform that's already live.
-            </p>
+          <div class="ev-head rv">
+            <div>
+              <p class="eyebrow">Already on Roblox · live today</p>
+              <h2 id="h-evade" class="h2">This is EVADE. <span class="bar gold">Move the phone.</span></h2>
+            </div>
+            <ul class="ev-stats">
+              <li><b>9B+</b><span>visits</span></li>
+              <li><b>8M+</b><span>favourites</span></li>
+              <li><b>94%</b><span>rating</span></li>
+            </ul>
           </div>
-          <ol class="how rv">
-            <li><b>Tap</b><span>NFC disc built into apparel, stickers and tags</span></li>
-            <li><b>Scan</b><span>A QR on the pack, card, can or box</span></li>
-            <li><b>Point</b><span>The camera recognises the product art itself</span></li>
-          </ol>
-          <div class="screens">
-            <figure class="screen rv">
-              <video data-src="assets/spray-bobo.mp4" poster="assets/spray-bobo.webp" muted loop playsinline preload="none"></video>
-              <figcaption><b>Spray Bobo</b> Paint the keychain character, it becomes a 3D sticker</figcaption>
-            </figure>
-            <figure class="screen rv">
-              <video data-src="assets/bobo-hoops.mp4" poster="assets/bobo-hoops.webp" muted loop playsinline preload="none"></video>
-              <figcaption><b>Bobo Hoops</b> The keychain hands off to a game on your floor</figcaption>
-            </figure>
-            <figure class="screen rv">
-              <video data-src="assets/xray-bobo.mp4" poster="assets/xray-bobo.webp" muted loop playsinline preload="none"></video>
-              <figcaption><b>Bobo X-Ray</b> The product opens up to reveal what's inside</figcaption>
-            </figure>
-          </div>
-          <p class="note rv">Every screen on this page is a real recording of a live MEDIALIFE experience. Nothing is a mock-up.</p>
-        </div>
-      </section>
 
-      <!-- ── 03 PROOF / EVADE ───────────────────────────────────── -->
-      <section class="sec" id="proof" aria-labelledby="h-proof">
-        <div class="wrap">
-          <div class="sec-head rv">
-            <p class="eyebrow"><i>03</i> Case study · a Roblox title, already activated</p>
-            <h2 id="h-proof" class="h2">EVADE. <span class="bar">One keychain, two experiences.</span></h2>
-            <p class="lede">
-              EVADE is one of Roblox's biggest survival games and a MEDIALIFE client. Its keychain merch carries two experiences: scan the QR on the can and play Cola Run on any floor;
-              point the camera at the cat and Bobo climbs off the chain.
-            </p>
-          </div>
-          <div class="evade">
-            <figure class="evade-img rv">
-              <img src="assets/keychain-two-ways-1200.webp" alt="The EVADE keychain: scan the QR to play Cola Run, point the camera to bring Bobo to life" width="1200" height="675" loading="lazy" />
-            </figure>
-            <div class="evade-side rv">
-              <ul class="ev-stats">
-                <li><b>9B+</b><span>visits</span></li>
-                <li><b>8M+</b><span>favourites</span></li>
-                <li><b>94%</b><span>player rating</span></li>
-              </ul>
-              <p class="src">Public Roblox trackers, November 2026.</p>
-              <h3 class="h3">The ecosystem around one product</h3>
-              <ul class="chips">
-                <li>Off the Chain</li><li>Cola Run</li><li>Spray Bobo</li><li>Bobo Hoops</li><li>Bobo X-Ray</li><li>Photo Beam</li><li>Bobo Booth</li><li>Where is Bobo? globe</li><li>Bobo's Hideout hub</li><li>Creator UGC hub</li><li>Giveaways</li>
-              </ul>
-              <div class="try">
-                <div class="qr"><img src="assets/qr-cola-run.svg" alt="QR code for EVADE Cola Run" width="104" height="104" /></div>
-                <p><b>Try it now.</b> Scan with your phone to play Cola Run on the table in front of you. <a href="https://medialife.ai/evade/cola-run/" target="_blank" rel="noopener">medialife.ai/evade/cola-run</a></p>
+          <div class="tw rv">
+            <div class="tw-stage" id="twStage" role="group" aria-label="One phone, two experiences. Move the phone to either side, or use the switch below, to open the Cola Run mini game or Bobo Off the Chain.">
+              <div class="tw-amb" aria-hidden="true"><i></i><i></i><i></i></div>
+              <picture class="tw-poster">
+                <source media="(max-width: 700px)" srcset="/evade/img/keychain-two-ways-tall.webp" width="1080" height="1350" />
+                <img src="/evade/img/keychain-two-ways.webp" srcset="/evade/img/keychain-two-ways-1200.webp 1200w, /evade/img/keychain-two-ways.webp 2400w" sizes="(max-width: 1240px) 100vw, 1200px" width="2400" height="1350" loading="lazy" decoding="async" alt="" />
+              </picture>
+              <canvas class="tw-3d" aria-hidden="true"></canvas>
+              <div class="tw-back" aria-hidden="true"></div>
+              <div class="tw-phone" data-at="game">
+                <span class="tw-island" aria-hidden="true"></span>
+                <div class="tw-screen">
+                  <div class="tw-hud" aria-hidden="true"><span class="tw-app mono">EVADE · Cola Run</span><span class="tw-score mono">Cans 0/3</span></div>
+                  <span class="tw-finder" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  <p class="tw-hint mono" aria-hidden="true">Move the phone to either side</p>
+                  <div class="tw-guide" aria-hidden="true"><span class="tw-guide-l"><b>&larr;</b>Cola Run</span><span class="tw-guide-r">Off the Chain<b>&rarr;</b></span></div>
+                  <p class="tw-msg" aria-live="polite"></p>
+                  <div class="tw-stick" aria-hidden="true"><i></i></div>
+                </div>
+              </div>
+              <div class="tw-switch" role="group" aria-label="Move the phone">
+                <button type="button" data-go="0" aria-pressed="true"><span class="mono">Scan or tap</span><span class="tw-lbl">Cola Run<span class="tw-long"> mini game</span></span></button>
+                <button type="button" data-go="1" aria-pressed="false"><span class="mono">Point at it</span><span class="tw-lbl"><span class="tw-long">Bobo </span>Off the Chain</span></button>
               </div>
             </div>
           </div>
 
-          <h3 class="h3 more rv">Also activated by MEDIALIFE</h3>
-          <div class="also">
-            <figure class="also-card rv">
-              <video data-src="assets/one-piece.mp4" poster="assets/one-piece.webp" muted loop playsinline preload="none"></video>
-              <figcaption><b>Netflix · ONE PIECE</b> Activated merch for the live-action series</figcaption>
-            </figure>
-            <figure class="also-card rv">
-              <img src="assets/sakamoto-standee.webp" alt="Sakamoto Days activated retail standee" loading="lazy" width="589" height="1300" />
-              <figcaption><b>Netflix · Sakamoto Days</b> Retail standees and NFC stickers. Platinum Pinnacle Award 2025</figcaption>
-            </figure>
-            <figure class="also-card rv">
-              <video data-src="assets/sukeban-hoodie.mp4" poster="assets/sukeban-hoodie.webp" muted loop playsinline preload="none"></video>
-              <figcaption><b>MEDIALIFE apparel</b> NFC disc built into the print, art comes alive</figcaption>
-            </figure>
+          <div class="ev-more">
+            <figure class="clip rv"><video data-src="assets/spray-bobo.mp4" poster="assets/spray-bobo.webp" muted loop playsinline preload="none"></video><figcaption>Spray Bobo</figcaption></figure>
+            <figure class="clip rv"><video data-src="assets/bobo-hoops.mp4" poster="assets/bobo-hoops.webp" muted loop playsinline preload="none"></video><figcaption>Bobo Hoops</figcaption></figure>
+            <figure class="clip rv"><video data-src="assets/xray-bobo.mp4" poster="assets/xray-bobo.webp" muted loop playsinline preload="none"></video><figcaption>Bobo X-Ray</figcaption></figure>
+            <a class="try rv" href="https://medialife.ai/evade/cola-run/" target="_blank" rel="noopener">
+              <span class="qr"><img src="assets/qr-cola-run.svg" alt="QR code to play Cola Run" width="96" height="96" /></span>
+              <span><b>Play it on your phone</b>Cola Run, on the table in front of you</span>
+            </a>
           </div>
+        </div>
+      </section>
 
-          <ul class="perf rv" aria-label="Performance across MEDIALIFE deployments">
-            <li><b>72–90%</b><span>interaction rate</span></li>
-            <li><b>35–86%</b><span>interaction to action</span></li>
-            <li><b>5.4–6.2×</b><span>repeat interactions per unit</span></li>
-            <li><b>680+</b><span>interactions per activated retail unit</span></li>
+      <!-- ── HUB (live EVADE fan hub, embedded) ─────────────────── -->
+      <section class="sec hub" id="hub" aria-labelledby="h-hub">
+        <div class="wrap">
+          <div class="hub-head rv">
+            <div>
+              <p class="eyebrow">The hub · every product lands here</p>
+              <h2 id="h-hub" class="h2">One home for <span class="bar gold">everything they collect.</span></h2>
+            </div>
+            <ul class="hub-keys">
+              <li><span class="ic open"><svg><use href="#i-unlock" /></svg></span>2 open</li>
+              <li><span class="ic"><svg><use href="#i-qr" /></svg></span>Merch unlocks the rest</li>
+              <li><span class="ic"><svg><use href="#i-star" /></svg></span>Missions too</li>
+            </ul>
+          </div>
+          <div class="hub-frame rv" id="hubFrame">
+            <button type="button" class="hub-cover" id="hubCover" aria-label="Enter Bobo's Hideout, the live EVADE fan hub">
+              <img src="assets/hub-cover.webp" alt="" loading="lazy" width="1280" height="720" />
+              <span class="hub-play"><svg><use href="#i-game" /></svg> Enter the live hub</span>
+              <span class="hub-note">EVADE's real fan hub: 2 of 9 machines open, merch unlocks the rest.</span>
+            </button>
+          </div>
+          <p class="hub-out rv"><a href="/evade/hub/" target="_blank" rel="noopener">Open full screen <svg><use href="#i-arrow" /></svg></a></p>
+        </div>
+      </section>
+
+      <!-- ── STEAL A BRAINROT × PHATMOJO ────────────────────────── -->
+      <section class="sec sabr" id="sabr" aria-labelledby="h-sabr">
+        <div class="wrap">
+          <div class="sabr-head rv">
+            <img class="sabr-logo" src="assets/ti/logo-sabr.webp" alt="Steal a Brainrot" width="640" height="354" />
+            <h2 id="h-sabr" class="h2">× PhatMojo, <span class="bar yel">activated.</span></h2>
+          </div>
+          <div class="sabr-grid">
+            <div class="sabr-pack rv">
+              <img src="assets/ti/p-sabr-phatmojo.webp" alt="Steal a Brainrot mystery minifigure packs by PhatMojo" width="1200" height="675" />
+              <ol class="sabr-flow" aria-label="How one pack plays">
+                <li><span class="ic"><svg><use href="#i-qr" /></svg></span>Scan the pack</li>
+                <li><span class="ic"><svg><use href="#i-box" /></svg></span>It breaks out</li>
+                <li><span class="ic"><svg><use href="#i-game" /></svg></span>30-sec heist</li>
+                <li><span class="ic"><svg><use href="#i-unlock" /></svg></span>Code in game</li>
+              </ol>
+            </div>
+            <div class="vault rv" id="vault">
+              <div class="vault-top">
+                <p class="vault-name">The Brainrot Vault</p>
+                <p class="vault-count"><b id="vaultCount">2</b>/8 open</p>
+              </div>
+              <ul class="vault-grid">
+                <li class="open" data-how="Open from the first scan"><svg><use href="#i-box" /></svg><b>Break-out AR</b></li>
+                <li class="open" data-how="Open from the first scan"><svg><use href="#i-game" /></svg><b>Heist on your desk</b></li>
+                <li data-how="Unlock: scan a wave 2 pack"><svg><use href="#i-pin" /></svg><b>Base builder</b></li>
+                <li data-how="Unlock: tap the activated tee"><svg><use href="#i-shirt" /></svg><b>Wear your brainrot</b></li>
+                <li data-how="Unlock: Blue Sky desk mat"><svg><use href="#i-cam" /></svg><b>Desk mat world</b></li>
+                <li data-how="Unlock: own 5 brainrots"><svg><use href="#i-users" /></svg><b>Trade booth</b></li>
+                <li data-how="Unlock: film premiere week"><svg><use href="#i-video" /></svg><b>Movie selfie</b></li>
+                <li data-how="Unlock: collect the full wave"><svg><use href="#i-gift" /></svg><b>Secret rare</b></li>
+              </ul>
+              <p class="vault-how" id="vaultHow" aria-live="polite">Tap a locked machine to see what opens it.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── YOUR ROSTER, ACTIVATED (picker) ───────────────────── -->
+      <section class="sec roster" id="roster" aria-labelledby="h-roster">
+        <div class="wrap">
+          <h2 id="h-roster" class="h2 rv">Your roster, <span class="bar red">activated.</span></h2>
+          <div class="picker rv" id="picker">
+            <div class="pk-tabs" role="tablist" aria-label="Choose a product"></div>
+            <div class="pk-stage">
+              <div class="pk-view">
+                <img class="pk-img" alt="" />
+                <span class="pk-brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <span class="pk-sweep" aria-hidden="true"></span>
+                <img class="pk-pop" alt="" aria-hidden="true" />
+                <p class="pk-tag"><svg><use href="#i-unlock" /></svg> Activated</p>
+              </div>
+              <div class="pk-info" aria-live="polite">
+                <p class="pk-kind"></p>
+                <h3 class="pk-title"></h3>
+                <ol class="pk-beats"></ol>
+              </div>
+            </div>
+          </div>
+          <p class="fine rv">Concepts. Built from studio-supplied assets, with approval. Titles and products belong to their owners.</p>
+        </div>
+      </section>
+
+      <!-- ── PROOF ─────────────────────────────────────────────── -->
+      <section class="sec proof" aria-labelledby="h-proof">
+        <div class="wrap">
+          <h2 id="h-proof" class="h2 rv">Already <span class="bar">activated.</span></h2>
+          <div class="reel">
+            <figure class="clip tall rv"><video data-src="assets/one-piece.mp4" poster="assets/one-piece.webp" muted loop playsinline preload="none"></video><figcaption>Netflix · ONE PIECE</figcaption></figure>
+            <figure class="clip tall rv"><img class="top" src="assets/sakamoto-standee.webp" alt="" loading="lazy" /><figcaption>Netflix · Sakamoto Days <em>Platinum Pinnacle 2025</em></figcaption></figure>
+            <figure class="clip tall rv"><video data-src="assets/sukeban-hoodie.mp4" poster="assets/sukeban-hoodie.webp" muted loop playsinline preload="none"></video><figcaption>Activated apparel · NFC in the print</figcaption></figure>
+            <figure class="clip tall rv"><img src="assets/cola-run.webp" alt="" loading="lazy" /><figcaption>EVADE · Cola Run</figcaption></figure>
+          </div>
+          <ul class="perf rv">
+            <li><b data-count="90" data-prefix="72–" data-suffix="%">72–90%</b><span>interaction rate</span></li>
+            <li><b data-count="86" data-prefix="35–" data-suffix="%">35–86%</b><span>interaction to action</span></li>
+            <li><b>5.4–6.2×</b><span>repeat use per unit</span></li>
+            <li><b data-count="680" data-suffix="+">680+</b><span>interactions per retail unit</span></li>
           </ul>
-          <p class="src rv">Ranges across MEDIALIFE deployments, by campaign. Shared as track record, not as a promise for any one title.</p>
         </div>
       </section>
 
-      <!-- ── 04 WHO WINS ────────────────────────────────────────── -->
-      <section class="sec alt" id="wins" aria-labelledby="h-wins">
+      <!-- ── WHO WINS ──────────────────────────────────────────── -->
+      <section class="sec wins" aria-labelledby="h-wins">
         <div class="wrap">
-          <div class="sec-head rv">
-            <p class="eyebrow"><i>04</i> Everyone at your table wins</p>
-            <h2 id="h-wins" class="h2">One layer. <span class="bar">Six reasons to say yes.</span></h2>
-          </div>
-          <div class="persona-grid">
-            <article class="persona rv">
-              <p class="who">Game studios</p>
-              <p class="eg">Do Big Studios, Big Games, Good Gamers</p>
-              <p>Every toy, card and tee becomes a return trip into the game, plus first-party fan data the studio has never had from retail.</p>
-            </article>
-            <article class="persona rv">
-              <p class="who">Licensees</p>
-              <p class="eg">PhatMojo, CyberCel, Youtooz</p>
-              <p>A feature on the box that knock-offs can't copy. Better sell-through, and a reason for collectors to buy the next wave.</p>
-            </article>
-            <article class="persona rv">
-              <p class="who">Retailers</p>
-              <p class="eg">Target, Best Buy, GameStop, Smyths</p>
-              <p>An endcap that plays. Shoppers point their phone at the display and the game shows up in the aisle.</p>
-            </article>
-            <article class="persona rv">
-              <p class="who">Brand partners</p>
-              <p class="eg">Lotus, Ford, Monstercat in Greenville</p>
-              <p>The car in the game parks in your driveway. In-game deals come with a real-world moment the brand can share.</p>
-            </article>
-            <article class="persona rv">
-              <p class="who">Fans and parents</p>
-              <p class="eg">Kids 8–16 and the adults who pay</p>
-              <p>Opens in the browser, no app, no account, photos stay on the phone. Parents get proof it's official; kids get the game in their hands.</p>
-            </article>
-            <article class="persona us rv">
-              <p class="who">Think Influence</p>
-              <p class="eg">The agency at the centre</p>
-              <p>A differentiator no other Roblox agency has, bigger deals, a stickier roster, and a new income line with zero delivery work.</p>
-            </article>
+          <h2 id="h-wins" class="h2 rv">Everyone at your table <span class="bar red">wins.</span></h2>
+          <div class="orbit rv">
+            <div class="orb-core"><img src="assets/evade-keychain.webp" alt="" width="160" height="240" /><span>Activated product</span></div>
+            <ul class="orb-nodes">
+              <li style="--a: 0"><span class="ic"><svg><use href="#i-studio" /></svg></span><b>Studios</b><em>Players come back</em></li>
+              <li style="--a: 1"><span class="ic"><svg><use href="#i-box" /></svg></span><b>Licensees</b><em>Sell-through, no knock-offs</em></li>
+              <li style="--a: 2"><span class="ic"><svg><use href="#i-store" /></svg></span><b>Retailers</b><em>Endcaps that play</em></li>
+              <li style="--a: 3"><span class="ic"><svg><use href="#i-car" /></svg></span><b>Brands</b><em>A real-world moment</em></li>
+              <li style="--a: 4"><span class="ic"><svg><use href="#i-heart" /></svg></span><b>Fans</b><em>The game in their hands</em></li>
+              <li style="--a: 5" class="you"><span class="ic"><svg><use href="#i-trend" /></svg></span><b>Think Influence</b><em>Bigger deals, new income</em></li>
+            </ul>
           </div>
         </div>
       </section>
 
-      <!-- ── 05 THREE PATHS ─────────────────────────────────────── -->
-      <section class="sec" id="paths" aria-labelledby="h-paths">
+      <!-- ── THREE PATHS (interactive flow) ────────────────────── -->
+      <section class="sec paths" id="paths" aria-labelledby="h-paths">
         <div class="wrap">
-          <div class="sec-head rv">
-            <p class="eyebrow"><i>05</i> How we work together</p>
-            <h2 id="h-paths" class="h2">Three paths. <span class="bar">Pick one, or run all three.</span></h2>
-            <p class="lede">Each path stands on its own. None needs exclusivity, and none adds work to your team beyond the introduction.</p>
-          </div>
-          <div class="paths">
-            <article class="path rv">
-              <p class="pn">1</p>
-              <h3>Refer</h3>
-              <p class="ps">You introduce IP holders. We build. You get paid.</p>
-              <ul>
-                <li>Any IP holder, game, brand or creator who wants activated products or experiences</li>
-                <li>We run the pitch, the build and the support</li>
-                <li>You're paid on everything they spend with us</li>
-              </ul>
-              <p class="earn"><b>You earn</b> 20% of year one, 10% for as long as they stay</p>
-            </article>
-            <article class="path feat rv">
-              <p class="badge">Biggest win</p>
-              <p class="pn">2</p>
-              <h3>Activate your roster</h3>
-              <p class="ps">Add an activation layer to the deals you already broker.</p>
-              <ul>
-                <li>The studio's licensees (toys, cards, apparel, collectibles) ship with a live experience</li>
-                <li>Brand partners in a game get a real-world moment</li>
-                <li>One hub ties every product of a title together, and back to the game</li>
-              </ul>
-              <p class="earn"><b>You earn</b> 20% as a referral, or resell it at 25% off list and set your own price</p>
-            </article>
-            <article class="path rv">
-              <p class="pn">3</p>
-              <h3>Broker for us</h3>
-              <p class="ps">MEDIALIFE becomes a licensee for your titles.</p>
-              <ul>
-                <li>We design, make and sell activated apparel, keychains, desk mats and stickers</li>
-                <li>We fund production, inventory and marketing</li>
-                <li>Your client gets a new product line and royalties at no cost</li>
-              </ul>
-              <p class="earn"><b>You earn</b> your usual commission, plus 3% of net sales from us</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- ── 06 WORKED EXAMPLE ─────────────────────────────────── -->
-      <section class="sec alt" id="example" aria-labelledby="h-example">
-        <div class="wrap">
-          <div class="sec-head rv">
-            <p class="eyebrow"><i>06</i> Worked example · concept</p>
-            <h2 id="h-example" class="h2">Steal a Brainrot, <span class="bar">activated.</span></h2>
-            <p class="lede">
-              Your flagship: 55B+ visits, a 24.1M concurrent-player record, PhatMojo's global toy line with in-game codes in every mystery pack, and a feature film in development.
-              Here's what activation adds to the product that's already on the shelf.
-            </p>
-          </div>
-
-          <ol class="journey">
-            <li class="rv"><p class="step">01 · Buy</p><h3>The mystery pack</h3><p>A PhatMojo minifig pack, as it is today, with one QR on the code card.</p></li>
-            <li class="rv"><p class="step">02 · Scan</p><h3>Camera opens</h3><p>No app, no sign-up. The pack is recognised in about three seconds.</p></li>
-            <li class="rv"><p class="step">03 · Reveal</p><h3>It breaks out</h3><p>The box bursts open on the table and the brainrot inside walks out, life-size to the figure.</p></li>
-            <li class="rv"><p class="step">04 · Steal</p><h3>A 30-second heist</h3><p>Guard your base on the desk and grab it before the timer runs out. Built on the same engine as Bobo Hoops.</p></li>
-            <li class="rv"><p class="step">05 · Share</p><h3>The clip is ready</h3><p>The run is recorded on the phone, sized for TikTok, with the title on screen.</p></li>
-            <li class="rv"><p class="step">06 · Redeem</p><h3>Back into the game</h3><p>The in-game code unlocks at the end, and a collector page shows every brainrot the fan owns, and the next wave.</p></li>
-          </ol>
-
-          <div class="split">
-            <div class="split-card rv">
-              <p class="tag">Path 2 · the licensee line</p>
-              <h3>Every PhatMojo pack becomes a game moment</h3>
-              <p>One hero experience covers the whole wave. New characters drop in as new waves ship, so collectors scan every pack, and retailers get an endcap that plays.</p>
+          <h2 id="h-paths" class="h2 rv">Three paths. <span class="bar">Run one, or all three.</span></h2>
+          <div class="flow rv" id="flow">
+            <div class="fl-tabs" role="tablist" aria-label="Partnership paths">
+              <button role="tab" aria-selected="true" data-p="1"><i>1</i>Refer</button>
+              <button role="tab" aria-selected="false" data-p="2"><i>2</i>Activate your roster</button>
+              <button role="tab" aria-selected="false" data-p="3"><i>3</i>Broker for us</button>
             </div>
-            <div class="split-card rv">
-              <p class="tag">Path 3 · the MEDIALIFE capsule</p>
-              <h3>Brainrot Base tee and keychain</h3>
-              <p>An NFC tee where tapping the print shows your base in AR, plus an activated keychain. We fund it, sell it through our channels and pay the studio 12% of net sales.</p>
+            <div class="fl-body">
+              <div class="fl-map" aria-hidden="true">
+                <div class="node n-ip"><span class="ic"><svg><use href="#i-studio" /></svg></span><b>IP holders &amp; studios</b></div>
+                <div class="node n-ti"><span class="ic ti-red"><span class="ti-mark"></span></span><b>Think Influence</b></div>
+                <div class="node n-ml"><span class="ic ml"><svg><use href="#i-star" /></svg></span><b>MEDIALIFE</b></div>
+                <div class="node n-lic"><span class="ic"><svg><use href="#i-box" /></svg></span><b>Licensees &amp; retail</b></div>
+                <div class="node n-fan"><span class="ic"><svg><use href="#i-users" /></svg></span><b>Fans</b></div>
+                <svg class="wires" viewBox="0 0 600 300" preserveAspectRatio="none">
+                  <path class="w w-ip-ti" d="M110 70 L300 70" />
+                  <path class="w w-ti-ml" d="M300 70 L490 70" />
+                  <path class="w w-ml-ip" d="M490 70 C490 170 110 170 110 70" />
+                  <path class="w w-ml-lic" d="M490 70 L490 230" />
+                  <path class="w w-ti-lic" d="M300 70 C300 230 490 230 490 230" />
+                  <path class="w w-lic-fan" d="M490 230 L300 230" />
+                  <path class="w w-ml-fan" d="M490 70 C390 140 300 150 300 230" />
+                  <path class="w w-fan-ip" d="M300 230 C200 230 110 200 110 70" />
+                </svg>
+              </div>
+              <div class="fl-earn" aria-live="polite">
+                <p class="fe-l">Think Influence earns</p>
+                <p class="fe-big" id="feBig">20%</p>
+                <p class="fe-sub" id="feSub">of year one, then 10% for the life of the account</p>
+                <ul class="fe-list" id="feList"></ul>
+              </div>
             </div>
+            <p class="fl-foot"><svg><use href="#i-shield" /></svg> No exclusivity. Mutual non-circumvention. Your clients stay yours.</p>
           </div>
-
-          <h3 class="h3 more rv">The same layer across your roster</h3>
-          <div class="roster">
-            <article class="r-card rv"><p class="r-t">Grow a Garden</p><p>Scan the seed-packet sticker and a plant grows on your desk. Come back daily to water it, the game's own loop in the real world.</p></article>
-            <article class="r-card rv"><p class="r-t">Fisch</p><p>Point at a CyberCel card and cast a line into a pond on your floor to catch the fish on the card.</p></article>
-            <article class="r-card rv"><p class="r-t">Dead Rails</p><p>The Youtooz figure sets off a train across the kitchen table. Hold the line for a full minute.</p></article>
-            <article class="r-card rv"><p class="r-t">Greenville × Lotus</p><p>Park a full-size Emira in your driveway, take the photo, then drive it in the game. A brand deal with a real-world moment built in.</p></article>
-            <article class="r-card rv"><p class="r-t">Pet Simulator</p><p>Tap the plush tag and your pet follows you around the room. Hatch an egg on the table.</p></article>
-            <article class="r-card rv"><p class="r-t">Roblox fashion</p><p>cSapphire and WhoseTrade drops with an NFC disc in the print. Tap to see the avatar wearing the real piece.</p></article>
-          </div>
-          <p class="src rv">Concepts for discussion. Built only from studio-supplied assets, with the studio's and licensee's approval. Game names belong to their owners.</p>
         </div>
       </section>
 
-      <!-- ── 07 ECONOMICS ───────────────────────────────────────── -->
-      <section class="sec" id="economics" aria-labelledby="h-econ">
+      <!-- ── ECONOMICS ─────────────────────────────────────────── -->
+      <section class="sec econ" id="economics" aria-labelledby="h-econ">
         <div class="wrap">
-          <div class="sec-head rv">
-            <p class="eyebrow"><i>07</i> The economics</p>
-            <h2 id="h-econ" class="h2">Simple prices. <span class="bar">You earn on every one.</span></h2>
-            <p class="lede">No set-up fees, no platform licence, no per-scan charges. Hosting, updates and the dashboard are included in every price.</p>
-          </div>
-
-          <div class="econ-head rv">
-            <h3 class="h3">Path 2 · Activation, per title</h3>
-            <div class="toggle" role="group" aria-label="How the licensee pays">
-              <button type="button" class="on" data-mode="flat" aria-pressed="true">Flat fee</button>
-              <button type="button" data-mode="unit" aria-pressed="false">Per unit</button>
-            </div>
-          </div>
+          <h2 id="h-econ" class="h2 rv">Simple prices. <span class="bar">You earn on every one.</span></h2>
           <div class="tiers">
             <article class="tier rv">
               <p class="t-name">Launch</p>
-              <p class="price"><span data-flat="$24K" data-unit="$0.10">$24K</span><small data-flat="one title, 6 months live" data-unit="per activated unit, 240K-unit minimum">one title, 6 months live</small></p>
-              <ul>
-                <li>1 hero experience on one product line</li>
-                <li>Branded splash and try-it page</li>
-                <li>In-game code redemption hook-up</li>
-                <li>Hosting, updates, live dashboard</li>
-              </ul>
+              <p class="t-price">$24K</p>
+              <p class="t-sub">per title · 6 months</p>
+              <ul><li><svg><use href="#i-cam" /></svg>1 hero experience</li><li><svg><use href="#i-unlock" /></svg>In-game code hook-up</li><li><svg><use href="#i-chart" /></svg>Hosting + dashboard</li></ul>
             </article>
             <article class="tier feat rv">
               <p class="badge">Recommended</p>
               <p class="t-name">Franchise</p>
-              <p class="price"><span data-flat="$60K" data-unit="$0.10">$60K</span><small data-flat="one title, 12 months live" data-unit="per activated unit, 600K-unit minimum">one title, 12 months live</small></p>
-              <ul>
-                <li>Up to 4 experiences across every licensee's line</li>
-                <li>Collector hub: everything a fan owns, rewards, next drop</li>
-                <li>A new content drop every month</li>
-                <li>Retail endcap and convention booth kit</li>
-                <li>Creator content kit and quarterly report</li>
-              </ul>
+              <p class="t-price">$60K</p>
+              <p class="t-sub">per title · 12 months</p>
+              <ul><li><svg><use href="#i-cam" /></svg>Up to 4 experiences, every licensee</li><li><svg><use href="#i-gift" /></svg>Collector hub + rewards</li><li><svg><use href="#i-loop" /></svg>Monthly content drops</li><li><svg><use href="#i-store" /></svg>Retail + convention kit</li></ul>
             </article>
             <article class="tier rv">
               <p class="t-name">Roster</p>
-              <p class="price"><span data-flat="20% off" data-unit="20% off">20% off</span><small data-flat="each title, 3 or more titles" data-unit="each title, 3 or more titles">each title, 3 or more titles</small></p>
-              <ul>
-                <li>Any mix of Launch and Franchise</li>
-                <li>One shared collector hub across titles</li>
-                <li>A single point of contact for your team</li>
-                <li>Cross-title rewards that keep fans collecting</li>
-              </ul>
+              <p class="t-price">20% off</p>
+              <p class="t-sub">each title · 3 or more</p>
+              <ul><li><svg><use href="#i-link" /></svg>One hub across titles</li><li><svg><use href="#i-star" /></svg>Cross-title rewards</li><li><svg><use href="#i-users" /></svg>One point of contact</li></ul>
             </article>
           </div>
-          <p class="note rv">Per unit spreads the same price across shipments: the licensee pays as product ships, with an annual minimum. Physical NFC tags, when used, are at cost.</p>
+          <p class="fine rv">Prefer per unit? $0.10 per activated unit, paid as product ships. Hosting and updates always included.</p>
 
-          <div class="terms">
-            <article class="term rv">
-              <p class="tn">Path 1 · Referral</p>
-              <p class="big">20% <small>year one</small></p>
-              <p class="big two">10% <small>for life of the account</small></p>
-              <p>Of everything the client pays MEDIALIFE. Paid within 15 days of our payment, with a monthly statement. No targets, no exclusivity.</p>
-            </article>
-            <article class="term rv">
-              <p class="tn">Path 2 · Resale</p>
-              <p class="big">25% <small>off list</small></p>
-              <p>Sell activation inside your own licensing deal under your terms. You set the price and keep the margin. We stay white-label if you prefer.</p>
-            </article>
-            <article class="term rv">
-              <p class="tn">Path 3 · MEDIALIFE as licensee</p>
-              <p class="big">12% <small>royalty on net sales</small></p>
-              <p>To the IP holder, every channel, with a $7.5K minimum guarantee per title in year one. We fund design, production, inventory and marketing. Plus a 3% program fee to Think Influence, disclosed to the licensor.</p>
-            </article>
-          </div>
-
-          <div class="channels rv">
-            <h3 class="h3">Where Path 3 products sell</h3>
-            <ul class="chips">
-              <li>Creator affiliate network</li>
-              <li>TikTok Shop and UGC creators</li>
-              <li>12K verified MEDIALIFE buyers</li>
-              <li>150-store comic and specialty network</li>
-              <li>Major US conventions</li>
-              <li>MEDIALIFE online store</li>
-              <li>In-game rewards, where Roblox approves</li>
-            </ul>
-          </div>
-
-          <!-- Calculator -->
-          <div class="calc rv" id="calc">
+          <div class="calc rv">
             <div class="calc-in">
-              <h3 class="h3">What a year could look like for Think Influence</h3>
-              <p class="calc-sub">Move the sliders. Illustration only: you set the inputs, we don't forecast any title.</p>
-              <label class="sl"><span>Titles on Franchise activation <output id="o-fr">3</output></span><input type="range" id="i-fr" min="0" max="12" value="3" /></label>
-              <label class="sl"><span>Titles on Launch activation <output id="o-la">2</output></span><input type="range" id="i-la" min="0" max="12" value="2" /></label>
+              <h3>Your year, your inputs</h3>
+              <label class="sl"><span>Titles on Franchise <output id="o-fr">3</output></span><input type="range" id="i-fr" min="0" max="12" value="3" /></label>
+              <label class="sl"><span>Titles on Launch <output id="o-la">2</output></span><input type="range" id="i-la" min="0" max="12" value="2" /></label>
               <label class="sl"><span>Titles licensed to MEDIALIFE <output id="o-ml">2</output></span><input type="range" id="i-ml" min="0" max="10" value="2" /></label>
               <label class="sl"><span>Net sales per MEDIALIFE title <output id="o-ns">$150K</output></span><input type="range" id="i-ns" min="50" max="1000" step="25" value="150" /></label>
             </div>
             <div class="calc-out" aria-live="polite">
-              <p class="co-l">Think Influence earns in year one</p>
+              <p class="co-l">Think Influence earns</p>
               <p class="co-big" id="r-total">$45.5K</p>
               <ul>
                 <li><span>Referral on activation</span><b id="r-ref">$36.5K</b></li>
-                <li><span>Program fee on MEDIALIFE sales</span><b id="r-prog">$9.0K</b></li>
-                <li><span>Royalties to your clients from MEDIALIFE products</span><b id="r-roy">$36.0K</b></li>
-                <li><span>Live experiences across your roster</span><b id="r-exp">14</b></li>
+                <li><span>Fee on MEDIALIFE sales</span><b id="r-prog">$9.0K</b></li>
+                <li><span>Royalties to your clients</span><b id="r-roy">$36.0K</b></li>
+                <li><span>Live experiences</span><b id="r-exp">14</b></li>
               </ul>
-              <p class="co-n">Plus your usual commission on those royalties. The Roster discount applies at 3 or more activated titles and is reflected above.</p>
+              <p class="co-n">Illustration only. Plus your usual commission on royalties.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- ── 08 PILOT ───────────────────────────────────────────── -->
+      <!-- ── PILOT ─────────────────────────────────────────────── -->
       <section class="sec pilot" id="pilot" aria-labelledby="h-pilot">
         <div class="wrap">
-          <div class="sec-head rv">
-            <p class="eyebrow"><i>08</i> The 90-day pilot</p>
-            <h2 id="h-pilot" class="h2">One title. <span class="bar">All three paths. One price.</span></h2>
-            <p class="lede">
-              Pick one title with a product already on shelf. We suggest <b>Steal a Brainrot</b> with PhatMojo, or <b>Fisch</b> with CyberCel cards for a faster first approval.
-              We prove all three paths on it in 90 days.
-            </p>
-          </div>
-
-          <div class="stack-wrap">
-            <div class="stack rv">
-              <h3 class="h3">Everything in the pilot</h3>
-              <ul class="value">
-                <li><span>Hero activated experience on the title's licensed product</span><b>$24,000</b></li>
-                <li><span>Collector page with in-game code redemption</span><b>$6,000</b></li>
-                <li><span>Launch content kit: screen captures, creator brief, retailer one-pager</span><b>$4,500</b></li>
-                <li><span>6 months of hosting, updates and the live dashboard</span><b>$3,600</b></li>
-                <li><span>MEDIALIFE activated capsule (NFC tee and keychain): design, first run, store listing, funded by us</span><b>$12,000</b></li>
-                <li><span>Founding-partner referral rate: 25% instead of 20% on your first 3 titles</span><b>Bonus</b></li>
-              </ul>
-              <p class="value-total"><span>Total value</span><s>$50,100</s></p>
+          <div class="pilot-card rv">
+            <div class="pc-top">
+              <div>
+                <p class="eyebrow light">The pilot</p>
+                <h2 id="h-pilot" class="h2">One title. <span class="blk">All three paths.</span></h2>
+              </div>
+              <div class="pc-titles" aria-label="Suggested pilot titles">
+                <img src="assets/ti/logo-sabr.webp" alt="Steal a Brainrot" width="640" height="354" />
+                <span>or</span>
+                <img src="assets/ti/logo-fisch.webp" alt="Fisch" width="640" height="349" />
+              </div>
             </div>
-            <div class="price-card rv">
-              <p class="pc-l">Pilot price, all in</p>
-              <p class="pc-big">$18,000</p>
-              <p class="pc-s">Half at kickoff, half at launch. Paid by the studio, the licensee, or split between them.</p>
-              <ul class="pc-list">
-                <li><b>100% credited</b> to Franchise if they continue within 60 days of launch</li>
-                <li><b>Think Influence earns $4,500</b> on the pilot at the founding rate, plus 3% of capsule sales</li>
-                <li><b>The studio earns 12%</b> royalty on every capsule sale from day one</li>
-              </ul>
-              <a class="btn" href="mailto:dapo@medialife.ai?subject=Think%20Influence%20%C2%B7%20Pilot">Start the pilot</a>
+            <div class="pc-price">
+              <p class="was"><span>Total value</span> <s>$50,100</s></p>
+              <p class="now">$18,000 <small>all in</small></p>
             </div>
-          </div>
-
-          <div class="promises">
-            <article class="promise rv"><p class="pr-t">Live in 45 days</p><p>From approved assets to launch. If we miss it, the second payment is waived.</p></article>
-            <article class="promise rv"><p class="pr-t">Love it at launch review</p><p>If the studio doesn't love the experience, we rework it until they do, at no cost.</p></article>
-            <article class="promise rv"><p class="pr-t">No lock-in</p><p>Walk away at day 90 and the experience stays live for the 6 months included.</p></article>
-          </div>
-
-          <ol class="timeline">
-            <li class="rv"><p class="tw">Week 0</p><p>Pick the title, sign a one-page partner agreement</p></li>
-            <li class="rv"><p class="tw">Weeks 1–2</p><p>Studio assets in, concept and storyboard approved</p></li>
-            <li class="rv"><p class="tw">Weeks 3–6</p><p>Build, phone testing, licensor approvals, capsule samples</p></li>
-            <li class="rv"><p class="tw">Week 7</p><p>Launch with the creator kit and retailer one-pager</p></li>
-            <li class="rv"><p class="tw">Day 90</p><p>Results review, then Franchise and the next titles</p></li>
-          </ol>
-        </div>
-      </section>
-
-      <!-- ── 09 GROUND RULES ────────────────────────────────────── -->
-      <section class="sec alt" id="rules" aria-labelledby="h-rules">
-        <div class="wrap">
-          <div class="sec-head rv">
-            <p class="eyebrow"><i>09</i> Why now, and how we play</p>
-            <h2 id="h-rules" class="h2">Built to <span class="bar">make you bigger.</span></h2>
-          </div>
-          <div class="rules">
-            <article class="rule rv"><h3>The market just opened</h3><p>Roblox opened its License Manager to all eligible IP holders in late 2025. More IP is moving through games than ever, and agencies need a reason to be the one that gets the call.</p></article>
-            <article class="rule rv"><h3>We never go around you</h3><p>Mutual non-circumvention. We never sign representation and never approach your roster or licensees without you.</p></article>
-            <article class="rule rv"><h3>Your clients, your call</h3><p>White-label or co-branded "Activated by MEDIALIFE". Your relationships stay yours.</p></article>
-            <article class="rule rv"><h3>Platform already live</h3><p>Image tracking, world tracking, NFC, collector hubs, UGC and rewards are running in production today. That's why we can price this low.</p></article>
+            <ul class="pc-inc">
+              <li><span class="ic"><svg><use href="#i-cam" /></svg></span>Hero AR experience on the licensed product</li>
+              <li><span class="ic"><svg><use href="#i-unlock" /></svg></span>Collector page + in-game code redemption</li>
+              <li><span class="ic"><svg><use href="#i-shirt" /></svg></span>Activated tee + keychain capsule, funded by us</li>
+              <li><span class="ic"><svg><use href="#i-video" /></svg></span>Launch content kit for creators and retail</li>
+              <li><span class="ic"><svg><use href="#i-chart" /></svg></span>6 months of hosting, updates + dashboard</li>
+            </ul>
+            <ul class="pc-perks">
+              <li><b>100%</b><span>credited to Franchise</span></li>
+              <li><b>25%</b><span>founding referral rate, first 3 titles</span></li>
+              <li><b>12%</b><span>royalty to the studio from sale one</span></li>
+              <li><b>No lock-in</b><span>walk away any time after day 90</span></li>
+            </ul>
           </div>
         </div>
       </section>
 
-      <!-- ── 10 NEXT ────────────────────────────────────────────── -->
-      <section class="sec next" id="next" aria-labelledby="h-next">
-        <div class="wrap">
-          <h2 id="h-next" class="h2 rv">Three steps <span class="bar">to launch.</span></h2>
-          <ol class="steps">
-            <li class="rv"><b>1</b><p>Pick the pilot title and the licensee</p></li>
-            <li class="rv"><b>2</b><p>Sign the one-page partner agreement: referral, resale and non-circumvention</p></li>
-            <li class="rv"><b>3</b><p>Kickoff call with the studio. Live in 45 days</p></li>
-          </ol>
+      <!-- ── CLOSE ─────────────────────────────────────────────── -->
+      <section class="close" aria-labelledby="h-close">
+        <div class="wrap close-in">
+          <h2 id="h-close" class="h2 rv">Let's activate <span class="blk">the roster.</span></h2>
           <div class="ctas rv">
-            <a class="btn" href="mailto:dapo@medialife.ai?subject=Think%20Influence%20%C2%B7%20Partnership">Let's go</a>
+            <a class="btn light" href="mailto:dapo@medialife.ai?subject=Think%20Influence%20%C2%B7%20Pilot">Start the pilot</a>
             <a class="btn ghost" href="https://medialife.ai/evade/" target="_blank" rel="noopener">See EVADE live</a>
           </div>
         </div>
@@ -536,11 +477,12 @@
 
     <footer class="foot">
       <div class="wrap">
-        <p><img src="assets/hp-medialife-wordmark.webp" alt="MEDIALIFE" width="98" height="14" /> Prepared for Think Influence · Confidential · December 2026</p>
-        <p class="fine">Game titles, studios and brands named belong to their owners and are shown as concepts for discussion, not as endorsements. Prices in USD, excluding taxes.</p>
+        <p><img src="assets/hp-medialife-wordmark.webp" alt="MEDIALIFE" width="98" height="14" /> Prepared for Think Influence · Confidential</p>
+        <p class="fine">Game titles, studios, brands and product images belong to their owners and appear for discussion only. Think Influence figures from thinkinfluence.com; EVADE figures from public Roblox trackers, Nov 2026. Prices in USD.</p>
       </div>
     </footer>
 
-    <script src="ti.js" defer></script>
+    <script src="ti.js?v=3" defer></script>
+    <script type="module" src="/evade/two-ways.js?v=7"></script>
   </body>
 </html>
