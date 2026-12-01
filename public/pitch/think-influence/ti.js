@@ -117,3 +117,49 @@
   }
 
 })();
+
+/* ── full-screen clip carousel: double-tap (or double-click) a library clip; swipe, arrows or keys to move ── */
+(() => {
+  const tiles = [...document.querySelectorAll(".lib li")].filter((li) => li.querySelector("video"));
+  if (!tiles.length) return;
+  const items = tiles.map((li) => ({ src: li.querySelector("video").dataset.src, poster: li.querySelector("video").poster, title: li.querySelector("b").textContent, kind: li.querySelector("em").textContent }));
+  const box = document.createElement("div");
+  box.className = "vbox"; box.hidden = true;
+  box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "EVADE clips");
+  box.innerHTML = '<div class="vb-track"></div><p class="vb-cap"><b></b><em></em><span class="vb-n"></span></p>' +
+    '<button type="button" class="vb-x" aria-label="Close">&times;</button>' +
+    '<button type="button" class="vb-prev" aria-label="Previous clip">&#8249;</button><button type="button" class="vb-next" aria-label="Next clip">&#8250;</button>';
+  document.body.appendChild(box);
+  const track = box.querySelector(".vb-track");
+  items.forEach((it) => { const v = document.createElement("video"); v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "none"; v.poster = it.poster; v.dataset.src = it.src; track.appendChild(v); });
+  const vs = [...track.children];
+  let i = 0, lastFocus = null;
+  const show = (n) => {
+    i = (n + items.length) % items.length;
+    track.style.transform = `translateX(${-i * 100}%)`;
+    vs.forEach((v, k) => { if (k === i) { if (!v.getAttribute("src")) v.src = v.dataset.src; v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); });
+    box.querySelector(".vb-cap b").textContent = items[i].title;
+    box.querySelector(".vb-cap em").textContent = items[i].kind;
+    box.querySelector(".vb-n").textContent = `${i + 1} / ${items.length}`;
+  };
+  const open = (n) => {
+    lastFocus = document.activeElement; box.hidden = false; document.documentElement.classList.add("vb-on");
+    track.style.transition = "none"; show(n); void track.offsetWidth; track.style.transition = "";
+    box.querySelector(".vb-x").focus({ preventScroll: true });
+  };
+  const close = () => { box.hidden = true; document.documentElement.classList.remove("vb-on"); vs.forEach((v) => v.pause()); if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); };
+  box.querySelector(".vb-x").onclick = close;
+  box.querySelector(".vb-prev").onclick = () => show(i - 1);
+  box.querySelector(".vb-next").onclick = () => show(i + 1);
+  addEventListener("keydown", (e) => { if (box.hidden) return; if (e.key === "Escape") close(); if (e.key === "ArrowRight") show(i + 1); if (e.key === "ArrowLeft") show(i - 1); });
+  // swipe left/right to move, swipe down to close
+  let sx = 0, sy = 0, down = false;
+  track.addEventListener("pointerdown", (e) => { down = true; sx = e.clientX; sy = e.clientY; });
+  addEventListener("pointerup", (e) => { if (!down || box.hidden) return; down = false; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(i + (dx < 0 ? 1 : -1)); else if (dy > 90) close(); });
+  // double-tap / double-click a tile to open
+  tiles.forEach((li, n) => {
+    let t = 0;
+    li.addEventListener("pointerup", (e) => { const now = e.timeStamp; if (now - t < 350) { t = 0; open(n); } else t = now; });
+    li.title = "Double-tap to watch full screen";
+  });
+})();
