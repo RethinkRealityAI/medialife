@@ -1,0 +1,21 @@
+{
+  "imagePath": "/pitch/think-influence/heist/targets/sabr-pack_luminance.jpg",
+  "metadata": null,
+  "name": "sabr-pack",
+  "type": "PLANAR",
+  "properties": {
+    "left": 0,
+    "top": 0,
+    "width": 477,
+    "height": 636,
+    "isRotated": false,
+    "originalWidth": 477,
+    "originalHeight": 636
+  },
+  "resources": {
+    "luminanceImage": "sabr-pack_luminance.jpg",
+    "thumbnailImage": "sabr-pack_thumbnail.jpg"
+  },
+  "created": 1796139537041,
+  "updated": 1796139537041
+}

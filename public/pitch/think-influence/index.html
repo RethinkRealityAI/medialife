@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Think Influence × MEDIALIFE · Activated</title>
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="description" content="Think Influence × MEDIALIFE: every licensed product becomes a doorway back into the game." />
+    <meta name="theme-color" content="#C11228" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
+    />
+    <link rel="stylesheet" href="ti.css?v=10" />
+        <script type="importmap">
+      { "imports": { "three": "/roblox/creators/vendor/three/build/three.module.js", "three/addons/": "/roblox/creators/vendor/three/jsm/" } }
+    </script>
+    <link rel="preload" as="image" href="assets/ti/logo-sabr.webp" />
+  </head>
+  <body>
+    <!-- icon sprite (stroke icons) -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+        <symbol id="i-nfc" viewBox="0 0 24 24"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36M9.46 6.21a11.76 11.76 0 0 1 0 11.58M12.91 4.1a15.91 15.91 0 0 1 .01 15.8M16.37 2a20.16 20.16 0 0 1 0 20"/></symbol>
+        <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1"/></symbol>
+        <symbol id="i-cam" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+        <symbol id="i-game" viewBox="0 0 24 24"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.69-7.26A4 4 0 0 0 17.32 5z"/></symbol>
+        <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/></symbol>
+        <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
+        <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+        <symbol id="i-loop" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></symbol>
+        <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.3 7 12 12l8.7-5M12 22V12"/></symbol>
+        <symbol id="i-store" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6"/></symbol>
+        <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17H3v-5l2-5h14l2 5v5h-2M9 17h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+        <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/></symbol>
+        <symbol id="i-studio" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M10 7l5 3-5 3z"/></symbol>
+        <symbol id="i-trend" viewBox="0 0 24 24"><path d="M22 7 13.5 15.5l-5-5L2 17M16 7h6v6"/></symbol>
+        <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/></symbol>
+        <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></symbol>
+        <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/></symbol>
+        <symbol id="i-video" viewBox="0 0 24 24"><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+        <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+        <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+        <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+        <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M7 20h10M12 20v-9M12 11c0-4-3-6-7-6 0 4 3 6 7 6zM12 11c0-3 2.5-5.5 7-5.5 0 3.5-2.5 5.5-7 5.5z"/></symbol>
+        <symbol id="i-fish" viewBox="0 0 24 24"><path d="M6.5 12c1.5-3 5-5.5 9-5.5 2.5 0 4.5 2.5 5.5 5.5-1 3-3 5.5-5.5 5.5-4 0-7.5-2.5-9-5.5zM6.5 12 2 8v8zM17 11h.01"/></symbol>
+        <symbol id="i-train" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 21l2-4M16 21l-2-4M8 14h.01M16 14h.01"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+      </defs>
+    </svg>
+
+    <a class="skip" href="#main">Skip to the proposal</a>
+    <div class="progress" id="progress" aria-hidden="true"></div>
+
+    <header class="top">
+      <div class="wrap top-in">
+        <p class="lockup"><span class="ti-mark" aria-hidden="true"></span><span class="ti">THINK INFLUENCE</span><span class="x">×</span><img src="assets/hp-medialife-wordmark.webp" alt="MEDIALIFE" width="112" height="16" /></p>
+        <nav class="nav" aria-label="Sections">
+          <a href="#idea">The idea</a>
+          <a href="#evade">EVADE</a>
+          <a href="#unlocks">Unlocks</a>
+          <a href="#roster">Your roster</a>
+          <a href="#demo" class="nav-cta">Play the demo</a>
+        </nav>
+      </div>
+    </header>
+
+    <!-- ── HERO ──────────────────────────────────────────────── -->
+    <section class="hero" aria-labelledby="h-hero">
+      <div class="hero-facets" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="wrap hero-in">
+        <div class="hero-copy">
+          <p class="kicker">Built for this meeting · title one of a library</p>
+          <p class="hero-lock"><img src="assets/ti/logo-sabr.webp" alt="Steal a Brainrot" width="640" height="354" /><span class="x">×</span><b class="pm">PhatMojo</b></p>
+          <h1 id="h-hero" class="h-hero"><span>Off the shelf.</span><span class="blk">Onto the floor.</span></h1>
+          <p class="lede">Move the phone over the blind bag. The heist drops in, and you play it right here. Same game runs on a real phone.</p>
+          <div class="ctas">
+            <a class="btn light" href="#demo"><svg aria-hidden="true"><use href="#i-scan" /></svg> Play it on your phone</a>
+            <a class="btn ghost" href="#idea">The idea</a>
+          </div>
+        </div>
+
+        <!-- Live demo: move the phone over the pack (mouse = phone), it scans, the heist drops in and you play it here. -->
+        <div class="stage" id="stage" data-state="scan">
+          <div class="stage-3d" id="stage3d" role="img" aria-label="Brainrot Heist: brainrots walk a red carpet past your base. Click one to steal it."></div>
+          <div class="scanr" id="scan">
+            <img class="scan-pack" id="scanPack" src="heist/targets/sabr-bag.jpg" alt="Steal a Brainrot minifigures blind bag" width="576" height="804" />
+            <div class="scan-phone" id="scanPhone" aria-hidden="true">
+              <div class="scan-screen">
+                <div class="scan-world" id="scanWorld"><img src="heist/targets/sabr-bag.jpg" alt="" width="576" height="804" /></div>
+                <span class="scan-brk"><i></i><i></i><i></i><i></i></span>
+                <span class="scan-sweep"></span>
+                <svg class="scan-rays" viewBox="-50 -50 100 100"><g id="scanRays"></g></svg>
+                <p class="scan-chip"><svg><use href="#i-unlock" /></svg> Pack found</p>
+                <p class="scan-cam">Point at the pack</p>
+              </div>
+              <span class="scan-island"></span>
+            </div>
+            <p class="stage-tip" id="scanTip"><svg aria-hidden="true"><use href="#i-scan" /></svg> Move the phone over the pack</p>
+            <button class="scan-skip" id="scanSkip" type="button">Skip the scan</button>
+          </div>
+          <p class="stage-live" aria-hidden="true"><i></i> Live demo</p>
+          <div class="stage-hud" id="stHud" hidden aria-live="off">
+            <div><b id="stCash">$0</b><span>cash</span></div>
+            <div><b class="g" id="stPs">$0/s</b><span>per sec</span></div>
+            <div class="clk"><b id="stClock">45</b><span>secs</span></div>
+          </div>
+          <p class="stage-ban" id="stBan" hidden></p>
+          <button class="btn yel stage-go" id="stGo" type="button" hidden><svg aria-hidden="true"><use href="#i-game" /></svg> Start the heist</button>
+          <p class="stage-tip play" id="stTip" hidden>Click brainrots to steal · click raiders to bonk</p>
+          <div class="stage-end" id="stEnd" hidden role="dialog" aria-labelledby="stEndT">
+            <p class="se-k">Heist complete</p>
+            <p class="se-ps" id="stEndT">$0/s</p>
+            <p class="se-line" id="stEndLine"></p>
+            <div class="se-reward"><span>Unlocked in Steal a Brainrot</span><b id="stEndReward">Bandito mask emote</b><code id="stEndCode">PM-0000-0000</code></div>
+            <div class="se-row"><button class="btn yel" id="stAgain" type="button">Steal again</button><button class="btn ghost" id="stRescan" type="button">Scan again</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ticker" aria-label="Titles Think Influence represents">
+        <div class="ticker-track">
+          <img src="assets/ti/logo-sabr.webp" alt="Steal a Brainrot" /><img src="assets/ti/logo-gag.webp" alt="Grow a Garden" /><img src="assets/ti/logo-fisch.webp" alt="Fisch" /><img src="assets/ti/logo-deadrails.webp" alt="Dead Rails" /><img src="assets/ti/logo-bloxfruits.webp" alt="Blox Fruits" /><img src="assets/ti/logo-greenville.webp" alt="Greenville" /><img src="assets/ti/logo-egg.webp" alt="Steal an Egg" /><img src="assets/ti/logo-bladeball.webp" alt="Blade Ball" /><img src="assets/ti/logo-murdermystery.webp" alt="Murder Mystery" /><img src="assets/ti/logo-gogoated.webp" alt="GO GOATED" /><img src="assets/ti/logo-vondutch.webp" alt="Von Dutch" /><img src="assets/ti/logo-vector.webp" alt="VECTOR" />
+          <img src="assets/ti/logo-sabr.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-gag.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-fisch.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-deadrails.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-bloxfruits.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-greenville.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-egg.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-bladeball.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-murdermystery.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-gogoated.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-vondutch.webp" alt="" aria-hidden="true" /><img src="assets/ti/logo-vector.webp" alt="" aria-hidden="true" />
+        </div>
+      </div>
+
+      <div class="wrap">
+        <ul class="stats" aria-label="Think Influence today">
+          <li><b data-count="100" data-suffix="+">100+</b><span>games represented</span></li>
+          <li><b data-count="500" data-suffix="M">500M</b><span>monthly reach</span></li>
+          <li><b data-count="200" data-suffix="B">200B</b><span>total plays</span></li>
+          <li><b data-count="195">195</b><span>markets</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <main id="main">
+      <!-- ── THE IDEA: the licence, activated ──────────────────── -->
+      <section class="sec idea" id="idea" aria-labelledby="h-idea">
+        <div class="wrap">
+          <p class="eyebrow rv">The idea</p>
+          <h2 id="h-idea" class="h2 rv">Don't just license the logo. <span class="bar yel">License the play.</span></h2>
+          <ol class="chain rv" aria-label="How the library travels with the licence">
+            <li><span class="ic"><svg><use href="#i-studio" /></svg></span><b>Your IP holders</b><em>The titles you represent</em></li>
+            <li class="ml"><span class="ic"><svg><use href="#i-star" /></svg></span><b>MEDIALIFE</b><em>Builds each title a library of experiences</em></li>
+            <li class="ti"><span class="ic"><span class="ti-mark"></span></span><b>Think Influence</b><em>Adds the library to the licence</em></li>
+            <li><span class="ic"><svg><use href="#i-box" /></svg></span><b>Licensees</b><em>Every product they make now plays</em></li>
+            <li class="fan"><span class="ic"><svg><use href="#i-heart" /></svg></span><b>Fans</b><em>Play, unlock, buy the next piece</em><span class="loop" aria-hidden="true"><svg><use href="#i-loop" /></svg></span></li>
+          </ol>
+
+          <div class="lic rv">
+            <div class="lic-card">
+              <p class="lic-l">A licence today</p>
+              <ul>
+                <li><svg><use href="#i-star" /></svg>Logo and art</li>
+                <li><svg><use href="#i-shield" /></svg>Style guide</li>
+                <li class="no"><svg><use href="#i-x" /></svg>Nothing after checkout</li>
+              </ul>
+            </div>
+            <span class="lic-plus" aria-hidden="true"><svg><use href="#i-arrow" /></svg></span>
+            <div class="lic-card on">
+              <p class="lic-l">An activated licence</p>
+              <ul>
+                <li><svg><use href="#i-star" /></svg>Logo and art</li>
+                <li><svg><use href="#i-shield" /></svg>Style guide</li>
+                <li class="new"><svg><use href="#i-game" /></svg>A library of games and AR</li>
+                <li class="new"><svg><use href="#i-unlock" /></svg>A hub where products unlock more</li>
+                <li class="new"><svg><use href="#i-gift" /></svg>In-game rewards</li>
+              </ul>
+            </div>
+          </div>
+
+          <ul class="wins3 rv">
+            <li><span class="ic"><svg><use href="#i-shirt" /></svg></span><span><b>More use</b><em>from every product</em></span></li>
+            <li><span class="ic"><svg><use href="#i-trend" /></svg></span><span><b>More sold</b><em>each one unlocks the next</em></span></li>
+            <li class="you"><span class="ic"><svg><use href="#i-link" /></svg></span><span><b>A licence worth more</b><em>for Think Influence to sell</em></span></li>
+          </ul>
+          <ul class="how rv" aria-label="Three ways in, no app">
+            <li><svg><use href="#i-nfc" /></svg><b>Tap</b></li>
+            <li><svg><use href="#i-qr" /></svg><b>Scan</b></li>
+            <li><svg><use href="#i-cam" /></svg><b>Point</b></li>
+            <li class="noapp"><b>No app.</b> Opens in the browser.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ── EVADE: the case study (library) ───────────────────── -->
+      <section class="sec evade" id="evade" aria-labelledby="h-evade">
+        <div class="wrap">
+          <div class="ev-head rv">
+            <div>
+              <p class="eyebrow">Case study · live today</p>
+              <h2 id="h-evade" class="h2">EVADE. <span class="bar gold">One IP, one library.</span></h2>
+            </div>
+            <ul class="ev-stats">
+              <li><b data-count="12">12</b><span>experiences</span></li>
+              <li><b>1</b><span>fan hub</span></li>
+              <li><b>440+</b><span>AR plays tracked</span></li>
+              <li><b>3</b><span>countries so far</span></li>
+            </ul>
+          </div>
+          <p class="ev-src rv"><img src="assets/evade-keychain.webp" alt="" width="160" height="240" />It all starts from one keychain.</p>
+
+          <ul class="lib" aria-label="The EVADE library, filmed on phones">
+            <li class="rv"><video data-src="assets/evade/otc-bobo-v.mp4" poster="assets/evade/otc-bobo-v.webp" muted autoplay loop playsinline preload="none" aria-label="Bobo Off the Chain, phone recording"></video><p><b>Bobo Off the Chain</b><em>Image AR</em></p></li>
+            <li class="rv"><video data-src="assets/evade/booth-v.mp4" poster="assets/evade/booth-v.webp" muted autoplay loop playsinline preload="none" aria-label="Bobo Booth, phone recording"></video><p><b>Bobo Booth</b><em>Face AR</em></p></li>
+            <li class="rv"><video data-src="assets/evade/hoops-v.mp4" poster="assets/evade/hoops-v.webp" muted autoplay loop playsinline preload="none" aria-label="Bobo Hoops, phone recording"></video><p><b>Bobo Hoops</b><em>Floor game</em></p></li>
+            <li class="rv"><video data-src="assets/evade/spray-bobo-v.mp4" poster="assets/evade/spray-bobo-v.webp" muted autoplay loop playsinline preload="none" aria-label="Spray Bobo, phone recording"></video><p><b>Spray Bobo</b><em>Paint in AR</em></p></li>
+            <li class="rv"><video data-src="assets/evade/enhanced-v.mp4" poster="assets/evade/enhanced-v.webp" muted autoplay loop playsinline preload="none" aria-label="Spray Bobo Enhanced, phone recording"></video><p><b>Spray Bobo Enhanced</b><em>3D paint studio</em></p></li>
+            <li class="rv"><video data-src="assets/evade/xray-bobo-v.mp4" poster="assets/evade/xray-bobo-v.webp" muted autoplay loop playsinline preload="none" aria-label="Bobo X-Ray, phone recording"></video><p><b>Bobo X-Ray</b><em>Image AR game</em></p></li>
+            <li class="rv"><video data-src="assets/evade/whereis-v.mp4" poster="assets/evade/whereis-v.webp" muted autoplay loop playsinline preload="none" aria-label="Where is Bobo?, phone recording"></video><p><b>Where is Bobo?</b><em>Bobo out in the world</em></p></li>
+          </ul>
+          <ul class="lib-more" aria-label="Also in the library">
+            <li class="rv"><img src="assets/evade/still-cola-run.webp" alt="" loading="lazy" width="360" height="360" /><p><b>Cola Run</b><em>Floor game</em></p></li>
+            <li class="rv"><img src="assets/evade/still-photo-beam.webp" alt="" loading="lazy" width="360" height="360" /><p><b>Photo Beam</b><em>Your photo in AR</em></p></li>
+            <li class="rv"><img src="assets/evade/still-bobo-portal.webp" alt="" loading="lazy" width="360" height="360" /><p><b>Bobo's Portal</b><em>Walk-in world</em></p></li>
+            <li class="rv"><img src="assets/evade/still-eclipse-night.webp" alt="" loading="lazy" width="360" height="360" /><p><b>Eclipse Night</b><em>Sky AR</em></p></li>
+            <li class="rv"><img src="assets/evade/still-vault.webp" alt="" loading="lazy" width="360" height="360" /><p><b>Digital Collection</b><em>Owned merch, in 3D</em></p></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ── UNLOCKS: one opens the next ───────────────────────── -->
+      <section class="sec unlocks" id="unlocks" aria-labelledby="h-unlocks">
+        <div class="wrap">
+          <h2 id="h-unlocks" class="h2 rv">One opens <span class="bar red">the next.</span></h2>
+          <div class="day1 rv">
+            <p class="d1-l"><svg><use href="#i-unlock" /></svg> Open on day one</p>
+            <ul>
+              <li><img src="assets/evade/th/off-the-chain.webp" alt="" loading="lazy" /><b>Off the Chain</b></li>
+              <li><img src="assets/evade/th/cola-run.webp" alt="" loading="lazy" /><b>Cola Run</b></li>
+              <li><img src="assets/evade/th/where-is-bobo.webp" alt="" loading="lazy" /><b>Where is Bobo?</b></li>
+            </ul>
+          </div>
+          <div class="ways">
+            <div class="way rv" data-k="play">
+              <p class="way-h"><span class="ic"><svg><use href="#i-game" /></svg></span>Play</p>
+              <ul>
+                <li><span class="t">Find Bobo in Off the Chain</span><svg class="ar"><use href="#i-arrow" /></svg><span class="x"><img src="assets/evade/th/bobo-booth.webp" alt="" loading="lazy" />Bobo Booth</span></li>
+                <li><span class="t">Snap a Booth photo</span><svg class="ar"><use href="#i-arrow" /></svg><span class="x"><img src="assets/evade/th/photo-beam.webp" alt="" loading="lazy" />Photo Beam</span></li>
+                <li><span class="t">Finish a Hoops round</span><svg class="ar"><use href="#i-arrow" /></svg><span class="x"><img src="assets/evade/th/spray-bobo.webp" alt="" loading="lazy" />Spray Bobo</span></li>
+              </ul>
+            </div>
+            <div class="way rv" data-k="buy">
+              <p class="way-h"><span class="ic"><svg><use href="#i-bag" /></svg></span>Buy</p>
+              <ol class="tiers3">
+                <li style="--n:4"><span class="tn">Keychain</span><span class="tc">4</span><span class="x"><img src="assets/evade/th/bobo-booth.webp" alt="" loading="lazy" /><img src="assets/evade/th/bobo-hoops.webp" alt="" loading="lazy" /><img src="assets/evade/th/spray-bobo.webp" alt="" loading="lazy" /><img src="assets/evade/th/vault.webp" alt="" loading="lazy" /></span></li>
+                <li style="--n:6"><span class="tn">Tee</span><span class="tc">6</span><span class="x"><img src="assets/evade/th/bobo-booth.webp" alt="" loading="lazy" /><img src="assets/evade/th/bobo-hoops.webp" alt="" loading="lazy" /><img src="assets/evade/th/spray-bobo.webp" alt="" loading="lazy" /><img src="assets/evade/th/vault.webp" alt="" loading="lazy" /><img src="assets/evade/th/xray-bobo.webp" alt="" loading="lazy" /><img src="assets/evade/th/photo-beam.webp" alt="" loading="lazy" /></span><span class="plus">+ Bobo X-Ray, Photo Beam</span></li>
+                <li style="--n:8"><span class="tn">Hoodie</span><span class="tc">All</span><span class="x"><img src="assets/evade/th/bobo-booth.webp" alt="" loading="lazy" /><img src="assets/evade/th/bobo-hoops.webp" alt="" loading="lazy" /><img src="assets/evade/th/spray-bobo.webp" alt="" loading="lazy" /><img src="assets/evade/th/vault.webp" alt="" loading="lazy" /><img src="assets/evade/th/xray-bobo.webp" alt="" loading="lazy" /><img src="assets/evade/th/photo-beam.webp" alt="" loading="lazy" /><img src="assets/evade/th/bobo-portal.webp" alt="" loading="lazy" /><img src="assets/evade/th/spray-enhanced.webp" alt="" loading="lazy" /></span><span class="plus">+ Bobo's Portal, Spray Enhanced</span></li>
+              </ol>
+              <p class="tier-n">Each step up includes everything below it.</p>
+            </div>
+            <div class="way rv" data-k="mission">
+              <p class="way-h"><span class="ic"><svg><use href="#i-star" /></svg></span>Missions</p>
+              <ul>
+                <li><span class="t">Win Cola Run</span><svg class="ar"><use href="#i-arrow" /></svg><span class="x"><img src="assets/evade/th/bobo-hoops.webp" alt="" loading="lazy" />Bobo Hoops</span></li>
+                <li><span class="t">Make a Spray sticker</span><svg class="ar"><use href="#i-arrow" /></svg><span class="x"><img src="assets/evade/th/bobo-portal.webp" alt="" loading="lazy" />Bobo's Portal</span></li>
+                <li><span class="t">Any 3 missions</span><svg class="ar"><use href="#i-arrow" /></svg><span class="x"><img src="assets/evade/th/xray-bobo.webp" alt="" loading="lazy" />Bobo X-Ray</span></li>
+              </ul>
+            </div>
+          </div>
+          <p class="next rv"><svg><use href="#i-loop" /></svg> New drop, new product, new experience: <b>the library keeps growing.</b></p>
+        </div>
+      </section>
+
+      <!-- ── HUB (live EVADE fan hub, embedded) ─────────────────── -->
+      <section class="sec hub" id="hub" aria-labelledby="h-hub">
+        <div class="wrap">
+          <div class="hub-head rv">
+            <div>
+              <p class="eyebrow">The hub · where the library lives</p>
+              <h2 id="h-hub" class="h2">Bobo's Hideout. <span class="bar gold">Step inside.</span></h2>
+            </div>
+            <ul class="hub-keys">
+              <li><span class="ic open"><svg><use href="#i-unlock" /></svg></span>2 open</li>
+              <li><span class="ic"><svg><use href="#i-qr" /></svg></span>Merch unlocks the rest</li>
+              <li><span class="ic"><svg><use href="#i-star" /></svg></span>Missions too</li>
+            </ul>
+          </div>
+          <div class="hub-frame rv" id="hubFrame">
+            <button type="button" class="hub-cover" id="hubCover" aria-label="Enter Bobo's Hideout, the live EVADE fan hub">
+              <img src="assets/hub-cover.webp" alt="" loading="lazy" width="1280" height="720" />
+              <span class="hub-play"><svg><use href="#i-game" /></svg> Enter the live hub</span>
+              <span class="hub-note">EVADE's real fan hub: 2 of 9 machines open, merch unlocks the rest.</span>
+            </button>
+          </div>
+          <p class="hub-out rv"><a href="/evade/hub/" target="_blank" rel="noopener">Open full screen <svg><use href="#i-arrow" /></svg></a></p>
+        </div>
+      </section>
+
+      <!-- ── DEMO: Brainrot Heist ─────────────────────────────── -->
+      <section class="sec demo" id="demo" aria-labelledby="h-demo">
+        <div class="wrap">
+          <p class="eyebrow">Your roster, title one · Steal a Brainrot × PhatMojo</p>
+          <h2 id="h-demo" class="h2">Brainrot Heist. <span class="bar yel">The first of many.</span></h2>
+          <div class="demo-grid">
+            <figure class="demo-pack">
+              <img src="heist/targets/sabr-bag.jpg" alt="The Steal a Brainrot minifigures blind bag. Point the demo at it." width="576" height="804" />
+              <figcaption><svg aria-hidden="true"><use href="#i-scan" /></svg> Point your phone at this pack</figcaption>
+            </figure>
+            <div class="demo-qr">
+              <div class="qr-box" id="demoQr" aria-label="QR code that opens Brainrot Heist on your phone"></div>
+              <p class="qr-cap">Scan to open on your phone</p>
+              <a class="btn red" href="heist/" id="demoLink">Open Brainrot Heist</a>
+              <p class="fine">No pack to hand? Tap “Play without it”.</p>
+            </div>
+            <ol class="demo-steps">
+              <li><span><svg><use href="#i-box" /></svg></span><b>Scan the pack</b><small>A brainrot breaks out of the box</small></li>
+              <li><span><svg><use href="#i-pin" /></svg></span><b>Drop your base</b><small>On the floor or a table</small></li>
+              <li><span><svg><use href="#i-game" /></svg></span><b>Steal and defend</b><small>45 secs, raiders, a Secret drop</small></li>
+              <li><span><svg><use href="#i-unlock" /></svg></span><b>Code in game</b><small>One per pack, redeemed in Roblox</small></li>
+              <li><span><svg><use href="#i-video" /></svg></span><b>Record and share</b><small>Every heist is a clip</small></li>
+            </ol>
+          </div>
+          <p class="demo-note">Demo characters are our own placeholders in the brainrot spirit. In a campaign, the studio's models, codes and packs drop straight in.</p>
+        </div>
+      </section>
+
+      <!-- ── STEAL A BRAINROT × PHATMOJO ────────────────────────── -->
+      <section class="sec sabr" id="sabr" aria-labelledby="h-sabr">
+        <div class="wrap">
+          <div class="sabr-head rv">
+            <img class="sabr-logo" src="assets/ti/logo-sabr.webp" alt="Steal a Brainrot" width="640" height="354" />
+            <h2 id="h-sabr" class="h2">The Steal a Brainrot <span class="bar yel">library.</span></h2>
+          </div>
+          <div class="sabr-grid">
+            <div class="sabr-pack rv">
+              <img src="assets/ti/p-sabr-phatmojo.webp" alt="Steal a Brainrot mystery minifigure packs by PhatMojo" width="1200" height="675" />
+              <ol class="sabr-flow" aria-label="How one pack plays">
+                <li><span class="ic"><svg><use href="#i-qr" /></svg></span>Scan the pack</li>
+                <li><span class="ic"><svg><use href="#i-box" /></svg></span>It breaks out</li>
+                <li><span class="ic"><svg><use href="#i-game" /></svg></span>45-sec heist</li>
+                <li><span class="ic"><svg><use href="#i-unlock" /></svg></span>Code in game</li>
+              </ol>
+            </div>
+            <div class="vault rv" id="vault">
+              <div class="vault-top">
+                <p class="vault-name">The Brainrot Vault</p>
+                <p class="vault-count"><b id="vaultCount">2</b>/8 open</p>
+              </div>
+              <ul class="vault-grid">
+                <li class="open" data-how="Open from the first scan"><svg><use href="#i-box" /></svg><b>Break-out AR</b></li>
+                <li class="open" data-how="Open from the first scan"><svg><use href="#i-game" /></svg><b>Heist on your desk</b></li>
+                <li data-how="Unlock: scan a wave 2 pack"><svg><use href="#i-pin" /></svg><b>Base builder</b></li>
+                <li data-how="Unlock: tap the activated tee"><svg><use href="#i-shirt" /></svg><b>Wear your brainrot</b></li>
+                <li data-how="Unlock: Blue Sky desk mat"><svg><use href="#i-cam" /></svg><b>Desk mat world</b></li>
+                <li data-how="Unlock: own 5 brainrots"><svg><use href="#i-users" /></svg><b>Trade booth</b></li>
+                <li data-how="Unlock: film premiere week"><svg><use href="#i-video" /></svg><b>Movie selfie</b></li>
+                <li data-how="Unlock: collect the full wave"><svg><use href="#i-gift" /></svg><b>Secret rare</b></li>
+              </ul>
+              <p class="vault-how" id="vaultHow" aria-live="polite">Tap a locked machine to see what opens it.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── YOUR ROSTER, ACTIVATED (picker) ───────────────────── -->
+      <section class="sec roster" id="roster" aria-labelledby="h-roster">
+        <div class="wrap">
+          <h2 id="h-roster" class="h2 rv">A library for <span class="bar red">every title.</span></h2>
+          <div class="picker rv" id="picker">
+            <div class="pk-tabs" role="tablist" aria-label="Choose a product"></div>
+            <div class="pk-stage">
+              <div class="pk-view">
+                <img class="pk-img" alt="" />
+                <span class="pk-brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <span class="pk-sweep" aria-hidden="true"></span>
+                <img class="pk-pop" alt="" aria-hidden="true" />
+                <p class="pk-tag"><svg><use href="#i-unlock" /></svg> Activated</p>
+              </div>
+              <div class="pk-info" aria-live="polite">
+                <p class="pk-kind"></p>
+                <h3 class="pk-title"></h3>
+                <ol class="pk-beats"></ol>
+              </div>
+            </div>
+          </div>
+          <p class="fine rv">Concepts. Built from studio-supplied assets, with approval. Titles and products belong to their owners.</p>
+        </div>
+      </section>
+
+      <!-- ── PROOF ─────────────────────────────────────────────── -->
+      <section class="sec proof" aria-labelledby="h-proof">
+        <div class="wrap">
+          <h2 id="h-proof" class="h2 rv">Already <span class="bar">activated.</span></h2>
+          <div class="reel">
+            <figure class="clip tall rv"><video data-src="assets/one-piece.mp4" poster="assets/one-piece.webp" muted loop playsinline preload="none"></video><figcaption>Netflix · ONE PIECE</figcaption></figure>
+            <figure class="clip tall rv"><img class="top" src="assets/sakamoto-standee.webp" alt="" loading="lazy" /><figcaption>Netflix · Sakamoto Days <em>Platinum Pinnacle 2025</em></figcaption></figure>
+            <figure class="clip tall rv"><video data-src="assets/sukeban-hoodie.mp4" poster="assets/sukeban-hoodie.webp" muted loop playsinline preload="none"></video><figcaption>Activated apparel · NFC in the print</figcaption></figure>
+            <figure class="clip tall rv"><img src="assets/cola-run.webp" alt="" loading="lazy" /><figcaption>EVADE · Cola Run</figcaption></figure>
+          </div>
+          <ul class="perf rv">
+            <li><b data-count="90" data-prefix="72–" data-suffix="%">72–90%</b><span>interaction rate</span></li>
+            <li><b data-count="86" data-prefix="35–" data-suffix="%">35–86%</b><span>interaction to action</span></li>
+            <li><b>5.4–6.2×</b><span>repeat use per unit</span></li>
+            <li><b data-count="680" data-suffix="+">680+</b><span>interactions per retail unit</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ── WHO WINS ──────────────────────────────────────────── -->
+      <section class="sec wins" aria-labelledby="h-wins">
+        <div class="wrap">
+          <h2 id="h-wins" class="h2 rv">Everyone at your table <span class="bar red">wins.</span></h2>
+          <div class="orbit rv">
+            <div class="orb-core"><img src="assets/evade-keychain.webp" alt="" width="160" height="240" /><span>Activated product</span></div>
+            <ul class="orb-nodes">
+              <li style="--a: 0"><span class="ic"><svg><use href="#i-studio" /></svg></span><b>Studios</b><em>Players come back</em></li>
+              <li style="--a: 1"><span class="ic"><svg><use href="#i-box" /></svg></span><b>Licensees</b><em>Merch that does more, sells more</em></li>
+              <li style="--a: 2"><span class="ic"><svg><use href="#i-store" /></svg></span><b>Retailers</b><em>Endcaps that play</em></li>
+              <li style="--a: 3"><span class="ic"><svg><use href="#i-car" /></svg></span><b>Brands</b><em>A real-world moment</em></li>
+              <li style="--a: 4"><span class="ic"><svg><use href="#i-heart" /></svg></span><b>Fans</b><em>The game in their hands</em></li>
+              <li style="--a: 5" class="you"><span class="ic"><svg><use href="#i-trend" /></svg></span><b>Think Influence</b><em>A licence worth more</em></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="foot">
+      <div class="wrap">
+        <p><img src="assets/hp-medialife-wordmark.webp" alt="MEDIALIFE" width="98" height="14" /> Prepared for Think Influence · Confidential</p>
+        <p class="fine">Game titles, studios, brands and product images belong to their owners and appear for discussion only. Think Influence figures from thinkinfluence.com; EVADE figures from our own tracking, Nov 2026; clips are phone and screen recordings of the live experiences.</p>
+      </div>
+    </footer>
+
+    <script src="ti.js?v=6" defer></script>
+    <script src="/vendor/ar-kit/qrcode.min.js"></script>
+    <script type="module" src="heist/stage.js?v=2"></script>
+  </body>
+</html>
