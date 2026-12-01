@@ -14,7 +14,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     />
-    <link rel="stylesheet" href="ti.css?v=3" />
+    <link rel="stylesheet" href="ti.css?v=4" />
     <link rel="stylesheet" href="tw.css?v=1" />
     <script type="importmap">
       { "imports": { "three": "/roblox/creators/vendor/three/build/three.module.js", "three/addons/": "/roblox/creators/vendor/three/jsm/" } }
@@ -64,6 +64,7 @@
       <div class="wrap top-in">
         <p class="lockup"><span class="ti-mark" aria-hidden="true"></span><span class="ti">THINK INFLUENCE</span><span class="x">×</span><img src="assets/hp-medialife-wordmark.webp" alt="MEDIALIFE" width="112" height="16" /></p>
         <nav class="nav" aria-label="Sections">
+          <a href="#demo">Play the demo</a>
           <a href="#evade">See it work</a>
           <a href="#roster">Your roster</a>
           <a href="#paths">3 paths</a>
@@ -78,30 +79,22 @@
       <div class="hero-facets" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="wrap hero-in">
         <div class="hero-copy">
-          <p class="kicker">A partnership proposal</p>
-          <h1 id="h-hero" class="h-hero"><span>Culture becomes commerce.</span><span class="blk">Commerce comes alive.</span></h1>
-          <p class="lede">Every toy, card, tee and brand deal you broker becomes a doorway back into the game.</p>
+          <p class="kicker">Built for this meeting</p>
+          <p class="hero-lock"><img src="assets/ti/logo-sabr.webp" alt="Steal a Brainrot" width="640" height="354" /><span class="x">×</span><b class="pm">PhatMojo</b></p>
+          <h1 id="h-hero" class="h-hero"><span>Off the shelf.</span><span class="blk">Onto the floor.</span></h1>
+          <p class="lede">Scan the mystery pack and the heist lands in your room. A working demo, ready on your phone today.</p>
           <div class="ctas">
-            <a class="btn light" href="#evade">See it work</a>
+            <a class="btn light" href="#demo"><svg aria-hidden="true"><use href="#i-scan" /></svg> Play it on your phone</a>
             <a class="btn ghost" href="#pilot">The pilot</a>
           </div>
         </div>
 
-        <!-- Activation cycler: one phone, the roster's real products drop into it -->
-        <div class="cycler" id="cycler" aria-roledescription="carousel" aria-label="Think Influence titles, activated">
-          <div class="cy-logo" aria-hidden="true"><img id="cyLogo" src="assets/ti/logo-sabr.webp" alt="" width="640" height="354" /></div>
-          <div class="cy-phone">
-            <span class="cy-island" aria-hidden="true"></span>
-            <div class="cy-screen">
-              <img class="cy-bg" id="cyBg" src="assets/ti/p-sabr-phatmojo.webp" alt="" aria-hidden="true" />
-              <img id="cyShot" src="assets/ti/p-sabr-phatmojo.webp" alt="Steal a Brainrot mystery pack by PhatMojo" width="1200" height="675" />
-              <span class="cy-brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-              <span class="cy-sweep" aria-hidden="true"></span>
-              <p class="cy-chip" id="cyChip"><svg><use href="#i-unlock" /></svg> <span>Activated</span></p>
-              <p class="cy-cap" id="cyCap">Mystery pack</p>
-            </div>
-          </div>
-          <div class="cy-dots" role="tablist" aria-label="Choose a title" id="cyDots"></div>
+        <!-- Live diorama: the same base and brainrots as the AR game. Click to steal. -->
+        <div class="stage" id="stage">
+          <div class="stage-3d" id="stage3d" role="img" aria-label="Brainrot Heist: brainrots walk a red carpet past your base. Click one to steal it."></div>
+          <p class="stage-live" aria-hidden="true"><i></i> Live demo</p>
+          <p class="stage-hud" aria-live="off"><b id="stCash">$0</b><span>cash</span><b class="g" id="stPs">$0/s</b><span>per sec</span></p>
+          <p class="stage-tip" id="stTip"><svg aria-hidden="true"><use href="#i-arrow" /></svg> Click a brainrot to steal it</p>
         </div>
       </div>
 
@@ -123,6 +116,34 @@
     </section>
 
     <main id="main">
+      <!-- ── DEMO: Brainrot Heist ─────────────────────────────── -->
+      <section class="sec demo" id="demo" aria-labelledby="h-demo">
+        <div class="wrap">
+          <p class="eyebrow">Proof of concept · Steal a Brainrot × PhatMojo</p>
+          <h2 id="h-demo" class="h2">Brainrot Heist. <span class="bar yel">Play it.</span></h2>
+          <div class="demo-grid">
+            <figure class="demo-pack">
+              <img src="heist/targets/sabr-pack.jpg" alt="The Steal a Brainrot mystery pack by PhatMojo. Point the demo at it." width="477" height="636" />
+              <figcaption><svg aria-hidden="true"><use href="#i-scan" /></svg> Point your phone at this pack</figcaption>
+            </figure>
+            <div class="demo-qr">
+              <div class="qr-box" id="demoQr" aria-label="QR code that opens Brainrot Heist on your phone"></div>
+              <p class="qr-cap">Scan to open on your phone</p>
+              <a class="btn red" href="heist/" id="demoLink">Open Brainrot Heist</a>
+              <p class="fine">No pack to hand? Tap “Play without it”.</p>
+            </div>
+            <ol class="demo-steps">
+              <li><span><svg><use href="#i-box" /></svg></span><b>Scan the pack</b><small>A brainrot breaks out of the box</small></li>
+              <li><span><svg><use href="#i-pin" /></svg></span><b>Drop your base</b><small>On the floor or a table</small></li>
+              <li><span><svg><use href="#i-game" /></svg></span><b>Steal and defend</b><small>45 secs, raiders, a Secret drop</small></li>
+              <li><span><svg><use href="#i-unlock" /></svg></span><b>Code in game</b><small>One per pack, redeemed in Roblox</small></li>
+              <li><span><svg><use href="#i-video" /></svg></span><b>Record and share</b><small>Every heist is a clip</small></li>
+            </ol>
+          </div>
+          <p class="demo-note">Demo characters are our own placeholders in the brainrot spirit. In a campaign, the studio's models, codes and packs drop straight in.</p>
+        </div>
+      </section>
+
       <!-- ── GAP: today vs activated ───────────────────────────── -->
       <section class="sec gap" aria-labelledby="h-gap">
         <div class="wrap">
@@ -482,7 +503,17 @@
       </div>
     </footer>
 
-    <script src="ti.js?v=3" defer></script>
+    <script src="ti.js?v=4" defer></script>
+    <script src="/vendor/ar-kit/qrcode.min.js"></script>
+    <script type="module">
+      import { mountDiorama } from "./heist/diorama.js?v=1";
+      const host = document.getElementById("stage3d"), tip = document.getElementById("stTip");
+      const cash = document.getElementById("stCash"), ps = document.getElementById("stPs");
+      const D = mountDiorama(host, { auto: true, floor: null, onSteal: () => tip.classList.add("done"), onHud: (h) => { cash.textContent = D.money(h.cash); ps.textContent = D.money(h.perSec) + "/s"; } });
+      window.__dio = D;
+      const url = new URL("heist/", location.href).href;
+      try { QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M" }, (e, svg) => { if (!e) document.getElementById("demoQr").innerHTML = svg; }); } catch (e) {}
+    </script>
     <script type="module" src="/evade/two-ways.js?v=7"></script>
   </body>
 </html>
