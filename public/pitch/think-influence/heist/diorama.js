@@ -1,7 +1,7 @@
 // The Brainrot Heist as a live diorama on a web page (the proposal hero): the same world as the AR game, on a
 // flat-colour stage. Click a brainrot to steal it, click a raider to bonk him. Drag to turn the base.
 import * as THREE from 'three';
-import { createHeist, addLights, money, RARITY } from './world.js?v=1';
+import { createHeist, addLights, money, RARITY } from './world.js?v=2';
 
 export function mountDiorama(host, ui = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -46,7 +46,7 @@ export function mountDiorama(host, ui = {}) {
     ray.setFromCamera(ndc, camera); if (H.tap(ray)) { userAt = performance.now(); H.state.auto = false; ui.onSteal && ui.onSteal(); }
     void was;
   });
-  function hoverHit() { const list = H.state.walkers.filter((w) => w.state === 'walk').map((w) => w.hit); if (H.state.rival) list.push(H.state.rival.hit); return ray.intersectObjects(list, false).length > 0; }
+  function hoverHit() { const list = H.state.walkers.filter((w) => w.state === 'walk').map((w) => w.hit); for (const r of H.state.raiders) list.push(r.hit); return ray.intersectObjects(list, false).length > 0; }
 
   // HUD hooks
   H.on((type, p) => {
@@ -54,17 +54,24 @@ export function mountDiorama(host, ui = {}) {
     if (ui.onEvent) ui.onEvent(type, p);
   });
 
-  let last = 0, visible = true, raf = 0, hudAt = 0, dead = false;
+  let last = 0, visible = true, raf = 0, hudAt = 0, dead = false, paused = !!ui.paused, dropT = -1;
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !raf && !dead) raf = requestAnimationFrame(loop); }, { threshold: 0.01 }).observe(host);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function loop(now) {
     raf = 0; if (!visible || dead) return;
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
-    if (!drag && !reduced && now - userAt > 4000) { yaw += dt * 0.05 * Math.sign(Math.sin(now / 9000) || 1); yaw = Math.max(-0.9, Math.min(0.9, yaw)); place(); }
+    if (paused) { raf = requestAnimationFrame(loop); return; }
+    if (dropT >= 0) {                                  // the base drops in from above, squashes, settles
+      dropT += dt; const k = Math.min(1, dropT / 0.45);
+      stage.position.y = (1 - k * k) * 0.9;
+      if (k >= 1 && !stage.userData.landed) { stage.userData.landed = true; stage.scale.set(1.08, 0.82, 1.08); H.poof(new THREE.Vector3(0, 0.04, 0.05), 0xffffff, 22, 0.9); ui.onLand && ui.onLand(); }
+      if (stage.userData.landed) { stage.scale.lerp(new THREE.Vector3(1, 1, 1), 1 - Math.exp(-10 * dt)); if (dropT > 1.4) { dropT = -1; stage.scale.set(1, 1, 1); } }
+    }
+    if (!drag && !reduced && !H.state.running && now - userAt > 4000) { yaw += dt * 0.05 * Math.sign(Math.sin(now / 9000) || 1); yaw = Math.max(-0.9, Math.min(0.9, yaw)); place(); }
     H.update(dt); renderer.render(scene, camera);
     if (ui.onHud && now - hudAt > 120) { hudAt = now; ui.onHud({ cash: H.state.cash, perSec: H.state.perSec, count: H.state.stolen.length }); }
     raf = requestAnimationFrame(loop);
   }
   raf = requestAnimationFrame(loop);
-  return { H, renderer, camera, scene, money, RARITY, dispose() { dead = true; cancelAnimationFrame(raf); try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* gone */ } el.remove(); } };
+  return { H, renderer, camera, scene, money, RARITY, pause(v) { paused = v; last = 0; }, dropIn() { paused = false; last = 0; dropT = 0; stage.userData.landed = false; stage.position.y = 0.9; }, dispose() { dead = true; cancelAnimationFrame(raf); try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* gone */ } el.remove(); } };
 }

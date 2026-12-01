@@ -215,7 +215,7 @@ export function createHeist(THREE, opts = {}) {
   }
 
   // ------------------------------------------------------------ the game
-  const S = { running: false, time: 0, cash: 0, perSec: 0, stolen: [], walkers: [], spawnIn: 0.4, secretOut: false, rival: null, rivalIn: 14, bonks: 0, lost: 0, best: null, auto: !!opts.auto };
+  const S = { running: false, time: 0, cash: 0, perSec: 0, stolen: [], walkers: [], spawnIn: 0.4, secretOut: false, raiders: [], rivalIn: 6, bonks: 0, lost: 0, best: null, auto: !!opts.auto };
   const defOf = (id) => CAST.find((c) => c.id === id);
   function pickDef() {
     const k = S.time / ROUND;                                                     // later = rarer
@@ -267,46 +267,55 @@ export function createHeist(THREE, opts = {}) {
     poof(wk.w.position.clone(), 0x41e1ff, 8, 0.25);
     emit('home', { def: wk.def });
   }
-  // the rival raider: runs in from the back corner to your best brainrot, grabs it and runs off, unless tapped
+  // raiders: run in from the back corners to your best brainrot, grab it and run off, unless tapped. More of them, and
+  // faster, as the clock runs down (heat 0 -> 1 over the round).
+  const heat = () => Math.min(1, S.time / ROUND);
   function spawnRival() {
-    const target = slots.filter((s) => s.who).sort((a, b) => b.who.def.inc - a.who.def.inc)[0]; if (!target) return;
+    const taken = new Set(S.raiders.map((r) => r.target));
+    const target = slots.filter((s) => s.who && !taken.has(s)).sort((a, b) => b.who.def.inc - a.who.def.inc)[0]; if (!target) return false;
     const g = makeCharacter('rival'); g.scale.setScalar(CH * 1.05); const w = new THREE.Group(); w.add(g); addShadow(w, 0.12);
-    const side = Math.random() < 0.5 ? -1 : 1; w.position.set(side * 0.75, 0.05, -0.75); root.add(w);
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, 0.2), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.11; w.add(hit);
+    const side = Math.random() < 0.5 ? -1 : 1; w.position.set(side * (0.6 + Math.random() * 0.25), 0.05, -0.78); root.add(w);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.11; w.add(hit);
     const warn = textSprite('RAIDER!', '#ff3b3b', 0.05); warn.position.y = 0.26; w.add(warn);
-    S.rival = { w, g, hit, target, t: 0, state: 'in', from: w.position.clone(), carry: null, warn };
-    hit.userData.rival = S.rival; emit('raider', {});
+    const r = { w, g, hit, target, t: 0, state: 'in', from: w.position.clone(), carry: null, warn, runIn: THREE.MathUtils.lerp(3.0, 1.35, heat()) };
+    hit.userData.rival = r; S.raiders.push(r); emit('raider', { n: S.raiders.length }); return true;
   }
-  function bonk() {
-    const r = S.rival; if (!r || r.state === 'bonked' || r.state === 'gone') return false;
+  function bonk(r) {
+    if (!r || r.state === 'bonked') return false;
     r.state = 'bonked'; r.t = 0; S.bonks++; r.warn.visible = false;
-    if (r.carry) { r.target.who = { def: r.carry.def, wk: r.carry }; r.carry.state = 'jump'; r.carry.jump = { t: 0, from: r.carry.w.position.clone(), slot: r.target }; r.carry.w.children.forEach((c) => { if (c.isSprite) c.visible = false; }); S.perSec += r.carry.def.inc; r.carry = null; }
+    if (r.carry) { r.target.who = { def: r.carry.def, wk: r.carry }; r.carry.state = 'jump'; r.carry.jump = { t: 0, from: r.carry.w.position.clone(), slot: r.target }; r.carry.w.children.forEach((c) => { if (c.isSprite) c.visible = false; }); S.perSec += r.carry.def.inc; S.stolen.push(r.carry.def); r.carry = null; }
     poof(r.w.position.clone().add(new THREE.Vector3(0, 0.1, 0)), 0xffc83d, 14, 0.6);
     floatText('BONK!', '#ffc83d', r.w.position.clone().add(new THREE.Vector3(0, 0.3, 0)), 0.07);
     emit('bonk', {}); return true;
   }
+  function dropRaider(r) { if (r.carry) root.remove(r.carry.w); root.remove(r.w); const i = S.raiders.indexOf(r); if (i >= 0) S.raiders.splice(i, 1); }
   function tickRival(dt) {
-    const r = S.rival; if (!r) return; r.t += dt;
-    const L = r.g.userData.legs, sw = Math.sin(r.t * 22) * 0.7; if (L[0]) { L[0].rotation.x = sw; L[1].rotation.x = -sw; }
-    if (r.state === 'in') {
-      const to = new THREE.Vector3(r.target.x, 0.05, r.target.z - 0.08), k = Math.min(1, r.t / 3.2);
-      r.w.position.lerpVectors(r.from, to, k); r.w.position.y = 0.05 + Math.abs(Math.sin(r.t * 11)) * 0.015;
-      r.w.lookAt(to.x, r.w.position.y, to.z + 0.0001); r.warn.material.opacity = 0.6 + 0.4 * Math.sin(r.t * 14);
-      if (k >= 1) {
-        const who = r.target.who; if (!who) { r.state = 'out'; r.t = 0; r.from.copy(r.w.position); return; }
-        const wk = who.wk; r.carry = wk; S.perSec -= who.def.inc; r.target.who = null; r.target.ring.material = mat(0x2a6f86, { glow: 0.15 });
-        wk.w.children.forEach((c) => { if (c.isSprite) c.visible = false; }); S.lost++;
-        r.state = 'out'; r.t = 0; r.from.copy(r.w.position); emit('lost', { def: wk.def });
-        const i = S.stolen.indexOf(wk.def); if (i >= 0) S.stolen.splice(i, 1);
+    for (const r of [...S.raiders]) {
+      r.t += dt;
+      const L = r.g.userData.legs, sw = Math.sin(r.t * 22) * 0.7; if (L[0]) { L[0].rotation.x = sw; L[1].rotation.x = -sw; }
+      if (r.state === 'in') {
+        const to = new THREE.Vector3(r.target.x, 0.05, r.target.z - 0.08), k = Math.min(1, r.t / r.runIn);
+        r.w.position.lerpVectors(r.from, to, k); r.w.position.y = 0.05 + Math.abs(Math.sin(r.t * 11)) * 0.015;
+        r.w.lookAt(to.x, r.w.position.y, to.z + 0.0001); r.warn.material.opacity = 0.6 + 0.4 * Math.sin(r.t * 14);
+        if (k >= 1) {
+          const who = r.target.who;
+          if (who && who.wk.state === 'home') {
+            const wk = who.wk; r.carry = wk; S.perSec -= who.def.inc; r.target.who = null; r.target.ring.material = mat(0x2a6f86, { glow: 0.15 });
+            wk.w.children.forEach((c) => { if (c.isSprite) c.visible = false; }); S.lost++;
+            emit('lost', { def: wk.def });
+            const i = S.stolen.indexOf(wk.def); if (i >= 0) S.stolen.splice(i, 1);
+          }
+          r.state = 'out'; r.t = 0; r.from.copy(r.w.position); r.warn.visible = false;
+        }
+      } else if (r.state === 'out') {
+        const to = new THREE.Vector3(r.from.x < 0 ? -1.1 : 1.1, 0.05, -0.9), k = Math.min(1, r.t / (r.runIn * 0.5));
+        r.w.position.lerpVectors(r.from, to, k); r.w.lookAt(to.x, r.w.position.y, to.z);
+        if (r.carry) { r.carry.w.position.copy(r.w.position).add(new THREE.Vector3(0, 0.2, 0)); r.carry.w.rotation.z = 0.4; }
+        if (k >= 1) dropRaider(r);
+      } else if (r.state === 'bonked') {
+        r.w.rotation.x -= dt * 14; r.w.position.y += dt * (1.2 - r.t * 4); r.w.position.z -= dt * 0.6;
+        if (r.t > 0.7) { poof(r.w.position.clone(), 0x22222c, 10, 0.4); dropRaider(r); }
       }
-    } else if (r.state === 'out') {
-      const to = new THREE.Vector3(r.from.x < 0 ? -1.1 : 1.1, 0.05, -0.9), k = Math.min(1, r.t / 1.6);
-      r.w.position.lerpVectors(r.from, to, k); r.w.lookAt(to.x, r.w.position.y, to.z);
-      if (r.carry) { r.carry.w.position.copy(r.w.position).add(new THREE.Vector3(0, 0.2, 0)); r.carry.w.rotation.z = 0.4; }
-      if (k >= 1) { if (r.carry) { root.remove(r.carry.w); r.carry = null; } root.remove(r.w); S.rival = null; }
-    } else if (r.state === 'bonked') {
-      r.w.rotation.x -= dt * 14; r.w.position.y += dt * (1.2 - r.t * 4); r.w.position.z -= dt * 0.6;
-      if (r.t > 0.7) { poof(r.w.position.clone(), 0x22222c, 10, 0.4); root.remove(r.w); S.rival = null; }
     }
   }
   function tickWalkers(dt) {
@@ -314,7 +323,7 @@ export function createHeist(THREE, opts = {}) {
       const wk = S.walkers[i]; wk.t += dt;
       const g = wk.g, L = g.userData.legs, b = g.userData.body;
       if (wk.state === 'walk') {
-        wk.x += wk.def.speed * dt; wk.w.position.x = wk.x;
+        wk.x += wk.def.speed * (1 + 0.6 * (S.running ? heat() : 0)) * dt; wk.w.position.x = wk.x;
         const ph = wk.t * 9; b.position.y = Math.abs(Math.sin(ph)) * 0.06; b.rotation.z = Math.sin(ph) * 0.08;
         if (L[0]) { L[0].rotation.x = Math.sin(ph) * 0.6; L[1].rotation.x = -Math.sin(ph) * 0.6; }
         if (wk.w.userData.halo) wk.w.userData.halo.rotation.z += dt * 2;
@@ -343,9 +352,16 @@ export function createHeist(THREE, opts = {}) {
     S.time += dt; S.cash += S.perSec * dt;
     S.spawnIn -= dt;
     if (!S.secretOut && S.time > ROUND - 13) { S.secretOut = true; spawn(defOf('oro')); emit('secret', {}); S.spawnIn = 1.6; }
-    else if (S.spawnIn <= 0) { spawn(pickDef()); S.spawnIn = 1.05 + Math.random() * 0.5; }
-    if (!opts.noRival) { S.rivalIn -= dt; if (S.rivalIn <= 0 && !S.rival && S.time < ROUND - 3) { if (slots.some((s) => s.who)) spawnRival(); S.rivalIn = 10 + Math.random() * 4; } }
-    if (S.auto) { const w = S.walkers.find((x) => x.state === 'walk' && x.x > -0.2 && Math.random() < dt * 1.2); if (w) steal(w); if (S.rival && S.rival.state === 'in' && S.rival.t > 1.6) bonk(); }
+    else if (S.spawnIn <= 0) { spawn(pickDef()); S.spawnIn = THREE.MathUtils.lerp(1.1, 0.7, heat()) + Math.random() * 0.4; }
+    if (!opts.noRival) {
+      S.rivalIn -= dt; const h = heat(), cap = 1 + Math.floor(h * 3.2);                 // up to 4 at once at the end
+      if (S.rivalIn <= 0 && S.time < ROUND - 1.5) {
+        const live = S.raiders.filter((r) => r.state === 'in').length, wave = h > 0.55 && Math.random() < 0.5 ? 2 : 1;
+        for (let i = 0; i < wave && live + i < cap; i++) spawnRival();
+        S.rivalIn = THREE.MathUtils.lerp(6.5, 1.8, h) + Math.random() * 1.2;
+      }
+    }
+    if (S.auto) { const w = S.walkers.find((x) => x.state === 'walk' && x.x > -0.2 && Math.random() < dt * 1.2); if (w) steal(w); const r = S.raiders.find((x) => x.state === 'in' && x.t > x.runIn * 0.5); if (r) bonk(r); }
     if (S.time >= ROUND) end();
   }
   function start() {
@@ -358,8 +374,8 @@ export function createHeist(THREE, opts = {}) {
   function reset() {
     for (const wk of S.walkers) root.remove(wk.w); S.walkers.length = 0;
     for (const s of slots) if (s.who) removeFromSlot(s, false);
-    if (S.rival) { if (S.rival.carry) root.remove(S.rival.carry.w); root.remove(S.rival.w); S.rival = null; }
-    Object.assign(S, { running: false, time: 0, cash: 0, perSec: 0, stolen: [], spawnIn: 0.4, secretOut: false, rivalIn: 14, bonks: 0, lost: 0, best: null });
+    for (const r of [...S.raiders]) dropRaider(r);
+    Object.assign(S, { running: false, time: 0, cash: 0, perSec: 0, stolen: [], spawnIn: 0.4, secretOut: false, rivalIn: 6, bonks: 0, lost: 0, best: null });
   }
   // a brainrot straight into a free pedestal, jumping in from a point (base units): the pack's own brainrot
   function gift(id, from) {
@@ -374,13 +390,13 @@ export function createHeist(THREE, opts = {}) {
   const ray = new THREE.Raycaster();
   function tap(raycaster) {
     const r = raycaster || ray;
-    const hits = []; for (const wk of S.walkers) if (wk.state === 'walk') hits.push(wk.hit); if (S.rival && S.rival.state !== 'bonked') hits.push(S.rival.hit);
+    const hits = []; for (const wk of S.walkers) if (wk.state === 'walk') hits.push(wk.hit); for (const rv of S.raiders) if (rv.state !== 'bonked') hits.push(rv.hit);
     const h = r.intersectObjects(hits, false)[0];
-    if (h) { if (h.object.userData.rival) return bonk(); return steal(h.object.userData.walker); }
+    if (h) { if (h.object.userData.rival) return bonk(h.object.userData.rival); return steal(h.object.userData.walker); }
     // forgiving: the nearest walker within a small screen-ish cone of the ray
     let best = null, bd = 0.09; const p = new THREE.Vector3();
     for (const o of hits) { o.getWorldPosition(p); const d = r.ray.distanceToPoint(p) / Math.max(0.2, root.getWorldScale(new THREE.Vector3()).x); if (d < bd) { bd = d; best = o; } }
-    if (best) { if (best.userData.rival) return bonk(); return steal(best.userData.walker); }
+    if (best) { if (best.userData.rival) return bonk(best.userData.rival); return steal(best.userData.walker); }
     return false;
   }
   // idle spawner for the diorama: walkers keep coming, steal() still works, no clock
@@ -388,7 +404,7 @@ export function createHeist(THREE, opts = {}) {
 
   return {
     root, base, carpet, slots, state: S, ROUND, CH, makeCharacter, tagFor, poof, floatText,
-    start, end, reset, idle, tap, steal, bonk, gift,
+    start, end, reset, idle, tap, steal, bonk, gift, heat,
     update(dt) { update(dt); updateIdle(dt); },
     on(fn) { listeners.push(fn); },
     // compile every material once (no stall when the first brainrot appears)

@@ -14,7 +14,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     />
-    <link rel="stylesheet" href="ti.css?v=4" />
+    <link rel="stylesheet" href="ti.css?v=8" />
     <link rel="stylesheet" href="tw.css?v=1" />
     <script type="importmap">
       { "imports": { "three": "/roblox/creators/vendor/three/build/three.module.js", "three/addons/": "/roblox/creators/vendor/three/jsm/" } }
@@ -82,19 +82,48 @@
           <p class="kicker">Built for this meeting</p>
           <p class="hero-lock"><img src="assets/ti/logo-sabr.webp" alt="Steal a Brainrot" width="640" height="354" /><span class="x">×</span><b class="pm">PhatMojo</b></p>
           <h1 id="h-hero" class="h-hero"><span>Off the shelf.</span><span class="blk">Onto the floor.</span></h1>
-          <p class="lede">Scan the mystery pack and the heist lands in your room. A working demo, ready on your phone today.</p>
+          <p class="lede">Move the phone over the mystery pack. The heist drops in, and you play it right here. Same game runs on a real phone.</p>
           <div class="ctas">
             <a class="btn light" href="#demo"><svg aria-hidden="true"><use href="#i-scan" /></svg> Play it on your phone</a>
             <a class="btn ghost" href="#pilot">The pilot</a>
           </div>
         </div>
 
-        <!-- Live diorama: the same base and brainrots as the AR game. Click to steal. -->
-        <div class="stage" id="stage">
+        <!-- Live demo: move the phone over the pack (mouse = phone), it scans, the heist drops in and you play it here. -->
+        <div class="stage" id="stage" data-state="scan">
           <div class="stage-3d" id="stage3d" role="img" aria-label="Brainrot Heist: brainrots walk a red carpet past your base. Click one to steal it."></div>
+          <div class="scanr" id="scan">
+            <img class="scan-pack" id="scanPack" src="heist/targets/sabr-pack.jpg" alt="Steal a Brainrot mystery pack by PhatMojo" width="477" height="636" />
+            <div class="scan-phone" id="scanPhone" aria-hidden="true">
+              <div class="scan-screen">
+                <div class="scan-world" id="scanWorld"><img src="heist/targets/sabr-pack.jpg" alt="" width="477" height="636" /></div>
+                <span class="scan-brk"><i></i><i></i><i></i><i></i></span>
+                <span class="scan-sweep"></span>
+                <svg class="scan-rays" viewBox="-50 -50 100 100"><g id="scanRays"></g></svg>
+                <p class="scan-chip"><svg><use href="#i-unlock" /></svg> Pack found</p>
+                <p class="scan-cam">Point at the pack</p>
+              </div>
+              <span class="scan-island"></span>
+            </div>
+            <p class="stage-tip" id="scanTip"><svg aria-hidden="true"><use href="#i-scan" /></svg> Move the phone over the pack</p>
+            <button class="scan-skip" id="scanSkip" type="button">Skip the scan</button>
+          </div>
           <p class="stage-live" aria-hidden="true"><i></i> Live demo</p>
-          <p class="stage-hud" aria-live="off"><b id="stCash">$0</b><span>cash</span><b class="g" id="stPs">$0/s</b><span>per sec</span></p>
-          <p class="stage-tip" id="stTip"><svg aria-hidden="true"><use href="#i-arrow" /></svg> Click a brainrot to steal it</p>
+          <div class="stage-hud" id="stHud" hidden aria-live="off">
+            <div><b id="stCash">$0</b><span>cash</span></div>
+            <div><b class="g" id="stPs">$0/s</b><span>per sec</span></div>
+            <div class="clk"><b id="stClock">45</b><span>secs</span></div>
+          </div>
+          <p class="stage-ban" id="stBan" hidden></p>
+          <button class="btn yel stage-go" id="stGo" type="button" hidden><svg aria-hidden="true"><use href="#i-game" /></svg> Start the heist</button>
+          <p class="stage-tip play" id="stTip" hidden>Click brainrots to steal · click raiders to bonk</p>
+          <div class="stage-end" id="stEnd" hidden role="dialog" aria-labelledby="stEndT">
+            <p class="se-k">Heist complete</p>
+            <p class="se-ps" id="stEndT">$0/s</p>
+            <p class="se-line" id="stEndLine"></p>
+            <div class="se-reward"><span>Unlocked in Steal a Brainrot</span><b id="stEndReward">Bandito mask emote</b><code id="stEndCode">PM-0000-0000</code></div>
+            <div class="se-row"><button class="btn yel" id="stAgain" type="button">Steal again</button><button class="btn ghost" id="stRescan" type="button">Scan again</button></div>
+          </div>
         </div>
       </div>
 
@@ -505,15 +534,7 @@
 
     <script src="ti.js?v=4" defer></script>
     <script src="/vendor/ar-kit/qrcode.min.js"></script>
-    <script type="module">
-      import { mountDiorama } from "./heist/diorama.js?v=1";
-      const host = document.getElementById("stage3d"), tip = document.getElementById("stTip");
-      const cash = document.getElementById("stCash"), ps = document.getElementById("stPs");
-      const D = mountDiorama(host, { auto: true, floor: null, onSteal: () => tip.classList.add("done"), onHud: (h) => { cash.textContent = D.money(h.cash); ps.textContent = D.money(h.perSec) + "/s"; } });
-      window.__dio = D;
-      const url = new URL("heist/", location.href).href;
-      try { QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M" }, (e, svg) => { if (!e) document.getElementById("demoQr").innerHTML = svg; }); } catch (e) {}
-    </script>
+    <script type="module" src="heist/stage.js?v=1"></script>
     <script type="module" src="/evade/two-ways.js?v=7"></script>
   </body>
 </html>

@@ -13,7 +13,7 @@
 // The engine is 8th Wall's distributed engine binary (Niantic Spatial licence): image targets and SLAM in one session,
 // the target pose in the same world frame as the floor (pattern from /evade/bobo-hoops/, immersive skill).
 import * as THREE from 'three';
-import { createHeist, addLights, money, RARITY } from './world.js?v=1';
+import { createHeist, addLights, money, RARITY } from './world.js?v=2';
 import { ColaCapture } from '/evade/cola-run-lab/assets/capture-core.js?v=4';
 
 window.THREE = THREE;
@@ -76,7 +76,7 @@ setTimeout(() => { if (!window.XR8) showError('The AR engine didn\'t load', 'Che
 
 // the splash hero: the same base, playing itself
 let dio = null;
-import('./diorama.js?v=1').then(({ mountDiorama }) => { if (!started) dio = mountDiorama($('hero'), { auto: true, floor: null }); }).catch(() => { /* the splash still works */ });
+import('./diorama.js?v=2').then(({ mountDiorama }) => { if (!started) dio = mountDiorama($('hero'), { auto: true, floor: null }); }).catch(() => { /* the splash still works */ });
 
 // ---------------------------------------------------------------- scene
 let scene, camera, renderer, canvas = $('cam');
@@ -257,7 +257,7 @@ let autoRec = false;
 H.on((type, p) => {
   if (type === 'steal') { sound.steal(p.def.rarity); buzz(p.def.rarity === 'common' ? 12 : [20, 30, 40]); diag.steals++; if (['legendary', 'mythic', 'secret'].includes(p.def.rarity)) banner(RARITY[p.def.rarity].label + '!', p.def.rarity === 'secret' ? 'gold' : 'red'); }
   if (type === 'home') sound.coin();
-  if (type === 'raider') { banner('Raider!', 'red'); sound.alarm(); buzz([60, 60, 60]); }
+  if (type === 'raider') { const now = performance.now(); if (now - (window.__rAt || 0) > 2500) { window.__rAt = now; banner(p.n > 1 ? 'Raiders!' : 'Raider!', 'red'); sound.alarm(); buzz([60, 60, 60]); } }
   if (type === 'bonk') { sound.bonk(); buzz(40); }
   if (type === 'lost') { sound.lost(); banner('Stolen back!', 'red'); }
   if (type === 'secret') { banner('Secret brainrot!', 'gold'); sound.secret(); buzz([40, 40, 40, 40]); }
