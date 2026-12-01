@@ -67,7 +67,7 @@ const sound = {
 
 // ---------------------------------------------------------------- loading
 const getJson = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.status + ' ' + u); return r.json(); });
-const assets = getJson('targets/sabr-pack.json').then((t) => [t]);
+const assets = getJson('targets/sabr-bag.json').then((t) => [t]);
 const xrReady = new Promise((res) => (window.XR8 ? res() : window.addEventListener('xrloaded', () => res(), { once: true })));
 let loaded = false;
 Promise.all([assets, xrReady]).then(() => { loaded = true; $('b-start').disabled = false; $('b-start').textContent = 'Start'; $('load').hidden = true; })
@@ -115,13 +115,13 @@ function buildScene(xr) {
 let TGT = null;
 const pose = { tracked: false, at: 0, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, gap: 40 };
 function onTarget(d) {
-  if (d.name !== 'sabr-pack') return;
+  if (d.name !== 'sabr-bag') return;
   pose.q.set(d.rotation.x, d.rotation.y, d.rotation.z, d.rotation.w); pose.p.set(d.position.x, d.position.y, d.position.z);
   pose.s = d.scale * (d.scaledHeight || 1);                                          // the pack's height in world units
   const now = performance.now(); if (pose.tracked) pose.gap += (clamp(now - pose.at, 8, 400) - pose.gap) * 0.2; else diag.found++;
   pose.tracked = true; pose.at = now;
 }
-function onLost(d) { if (d.name === 'sabr-pack' && pose.tracked) { pose.tracked = false; diag.lost++; } }
+function onLost(d) { if (d.name === 'sabr-bag' && pose.tracked) { pose.tracked = false; diag.lost++; } }
 let snap = true;
 function tickTarget(now) {
   if (pose.tracked && now - pose.at > clamp(pose.gap * 3, 120, 300)) pose.tracked = false;

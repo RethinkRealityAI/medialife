@@ -28,15 +28,22 @@
     $$(".rv, .stats").forEach((el) => io.observe(el));
   } else $$(".rv").forEach((el) => el.classList.add("in"));
 
-  /* ── lazy videos ── */
+  /* ── lazy videos (muted inline autoplay; tap to play if the browser blocks it, e.g. iOS Low Power Mode) ── */
   const vids = $$("video[data-src]");
+  const setTap = (v, on) => v.parentElement.classList.toggle("tap", on);
+  const tryPlay = (v) => { v.muted = true; v.defaultMuted = true; const p = v.play(); if (p && p.catch) p.then(() => setTap(v, false)).catch(() => setTap(v, true)); };
+  const load = (v) => { if (!v.getAttribute("src")) { v.src = v.dataset.src; v.load(); } };
+  vids.forEach((v) => {
+    v.muted = true; v.playsInline = true; v.setAttribute("webkit-playsinline", "");
+    v.addEventListener("click", () => { load(v); if (v.paused) tryPlay(v); else v.pause(); });
+  });
   if ("IntersectionObserver" in window) {
     const vo = new IntersectionObserver((es) => es.forEach(({ target: v, isIntersecting }) => {
-      if (isIntersecting) { if (!v.src) v.src = v.dataset.src; if (!reduce) v.play().catch(() => {}); }
+      if (isIntersecting) { load(v); if (!reduce) tryPlay(v); else setTap(v, true); }
       else if (!v.paused) v.pause();
     }), { rootMargin: "200px 0px" });
     vids.forEach((v) => vo.observe(v));
-  } else vids.forEach((v) => (v.src = v.dataset.src));
+  } else vids.forEach((v) => { load(v); tryPlay(v); });
 
   /* ── scroll progress ── */
   const bar = $("#progress");

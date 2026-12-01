@@ -14,7 +14,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     />
-    <link rel="stylesheet" href="ti.css?v=9" />
+    <link rel="stylesheet" href="ti.css?v=10" />
         <script type="importmap">
       { "imports": { "three": "/roblox/creators/vendor/three/build/three.module.js", "three/addons/": "/roblox/creators/vendor/three/jsm/" } }
     </script>
@@ -81,7 +81,7 @@
           <p class="kicker">Built for this meeting · title one of a library</p>
           <p class="hero-lock"><img src="assets/ti/logo-sabr.webp" alt="Steal a Brainrot" width="640" height="354" /><span class="x">×</span><b class="pm">PhatMojo</b></p>
           <h1 id="h-hero" class="h-hero"><span>Off the shelf.</span><span class="blk">Onto the floor.</span></h1>
-          <p class="lede">Move the phone over the mystery pack. The heist drops in, and you play it right here. Same game runs on a real phone.</p>
+          <p class="lede">Move the phone over the blind bag. The heist drops in, and you play it right here. Same game runs on a real phone.</p>
           <div class="ctas">
             <a class="btn light" href="#demo"><svg aria-hidden="true"><use href="#i-scan" /></svg> Play it on your phone</a>
             <a class="btn ghost" href="#idea">The idea</a>
@@ -92,10 +92,10 @@
         <div class="stage" id="stage" data-state="scan">
           <div class="stage-3d" id="stage3d" role="img" aria-label="Brainrot Heist: brainrots walk a red carpet past your base. Click one to steal it."></div>
           <div class="scanr" id="scan">
-            <img class="scan-pack" id="scanPack" src="heist/targets/sabr-pack.jpg" alt="Steal a Brainrot mystery pack by PhatMojo" width="477" height="636" />
+            <img class="scan-pack" id="scanPack" src="heist/targets/sabr-bag.jpg" alt="Steal a Brainrot minifigures blind bag" width="576" height="804" />
             <div class="scan-phone" id="scanPhone" aria-hidden="true">
               <div class="scan-screen">
-                <div class="scan-world" id="scanWorld"><img src="heist/targets/sabr-pack.jpg" alt="" width="477" height="636" /></div>
+                <div class="scan-world" id="scanWorld"><img src="heist/targets/sabr-bag.jpg" alt="" width="576" height="804" /></div>
                 <span class="scan-brk"><i></i><i></i><i></i><i></i></span>
                 <span class="scan-sweep"></span>
                 <svg class="scan-rays" viewBox="-50 -50 100 100"><g id="scanRays"></g></svg>
@@ -210,19 +210,21 @@
           </div>
           <p class="ev-src rv"><img src="assets/evade-keychain.webp" alt="" width="160" height="240" />It all starts from one keychain.</p>
 
-          <ul class="lib" aria-label="The EVADE library">
-            <li class="rv"><video data-src="assets/otc-bobo.mp4" poster="assets/evade/p-otc-bobo.webp" muted loop playsinline preload="none"></video><p><b>Bobo Off the Chain</b><em>Image AR</em></p></li>
-            <li class="rv"><video data-src="assets/evade/cola-run.mp4" poster="assets/evade/cola-run.webp" muted loop playsinline preload="none"></video><p><b>Cola Run</b><em>Floor game</em></p></li>
-            <li class="rv"><video data-src="assets/bobo-hoops.mp4" poster="assets/evade/p-bobo-hoops.webp" muted loop playsinline preload="none"></video><p><b>Bobo Hoops</b><em>Floor game</em></p></li>
-            <li class="rv"><video data-src="assets/spray-bobo.mp4" poster="assets/evade/p-spray-bobo.webp" muted loop playsinline preload="none"></video><p><b>Spray Bobo</b><em>Paint in AR</em></p></li>
-            <li class="rv"><video data-src="assets/xray-bobo.mp4" poster="assets/evade/p-xray-bobo.webp" muted loop playsinline preload="none"></video><p><b>Bobo X-Ray</b><em>Image AR game</em></p></li>
-            <li class="rv"><video data-src="assets/evade/bobo-booth.mp4" poster="assets/evade/bobo-booth.webp" muted loop playsinline preload="none"></video><p><b>Bobo Booth</b><em>Face AR</em></p></li>
-            <li class="rv"><video data-src="assets/evade/photo-beam.mp4" poster="assets/evade/photo-beam.webp" muted loop playsinline preload="none"></video><p><b>Photo Beam</b><em>Your photo in AR</em></p></li>
-            <li class="rv"><video data-src="assets/evade/bobo-portal.mp4" poster="assets/evade/bobo-portal.webp" muted loop playsinline preload="none"></video><p><b>Bobo's Portal</b><em>Walk-in world</em></p></li>
-            <li class="rv"><video data-src="assets/evade/spray-enhanced.mp4" poster="assets/evade/spray-enhanced.webp" muted loop playsinline preload="none"></video><p><b>Spray Bobo Enhanced</b><em>3D paint studio</em></p></li>
-            <li class="rv"><video data-src="assets/evade/eclipse-night.mp4" poster="assets/evade/eclipse-night.webp" muted loop playsinline preload="none"></video><p><b>Eclipse Night</b><em>Sky AR</em></p></li>
-            <li class="rv"><video data-src="assets/evade/where-is-bobo.mp4" poster="assets/evade/where-is-bobo.webp" muted loop playsinline preload="none"></video><p><b>Where is Bobo?</b><em>Live world map</em></p></li>
-            <li class="rv"><video data-src="assets/evade/vault.mp4" poster="assets/evade/vault.webp" muted loop playsinline preload="none"></video><p><b>Digital Collection</b><em>Owned merch, in 3D</em></p></li>
+          <ul class="lib" aria-label="The EVADE library, filmed on phones">
+            <li class="rv"><video data-src="assets/evade/otc-bobo-v.mp4" poster="assets/evade/otc-bobo-v.webp" muted autoplay loop playsinline preload="none" aria-label="Bobo Off the Chain, phone recording"></video><p><b>Bobo Off the Chain</b><em>Image AR</em></p></li>
+            <li class="rv"><video data-src="assets/evade/booth-v.mp4" poster="assets/evade/booth-v.webp" muted autoplay loop playsinline preload="none" aria-label="Bobo Booth, phone recording"></video><p><b>Bobo Booth</b><em>Face AR</em></p></li>
+            <li class="rv"><video data-src="assets/evade/hoops-v.mp4" poster="assets/evade/hoops-v.webp" muted autoplay loop playsinline preload="none" aria-label="Bobo Hoops, phone recording"></video><p><b>Bobo Hoops</b><em>Floor game</em></p></li>
+            <li class="rv"><video data-src="assets/evade/spray-bobo-v.mp4" poster="assets/evade/spray-bobo-v.webp" muted autoplay loop playsinline preload="none" aria-label="Spray Bobo, phone recording"></video><p><b>Spray Bobo</b><em>Paint in AR</em></p></li>
+            <li class="rv"><video data-src="assets/evade/enhanced-v.mp4" poster="assets/evade/enhanced-v.webp" muted autoplay loop playsinline preload="none" aria-label="Spray Bobo Enhanced, phone recording"></video><p><b>Spray Bobo Enhanced</b><em>3D paint studio</em></p></li>
+            <li class="rv"><video data-src="assets/evade/xray-bobo-v.mp4" poster="assets/evade/xray-bobo-v.webp" muted autoplay loop playsinline preload="none" aria-label="Bobo X-Ray, phone recording"></video><p><b>Bobo X-Ray</b><em>Image AR game</em></p></li>
+            <li class="rv"><video data-src="assets/evade/whereis-v.mp4" poster="assets/evade/whereis-v.webp" muted autoplay loop playsinline preload="none" aria-label="Where is Bobo?, phone recording"></video><p><b>Where is Bobo?</b><em>Bobo out in the world</em></p></li>
+          </ul>
+          <ul class="lib-more" aria-label="Also in the library">
+            <li class="rv"><img src="assets/evade/still-cola-run.webp" alt="" loading="lazy" width="360" height="360" /><p><b>Cola Run</b><em>Floor game</em></p></li>
+            <li class="rv"><img src="assets/evade/still-photo-beam.webp" alt="" loading="lazy" width="360" height="360" /><p><b>Photo Beam</b><em>Your photo in AR</em></p></li>
+            <li class="rv"><img src="assets/evade/still-bobo-portal.webp" alt="" loading="lazy" width="360" height="360" /><p><b>Bobo's Portal</b><em>Walk-in world</em></p></li>
+            <li class="rv"><img src="assets/evade/still-eclipse-night.webp" alt="" loading="lazy" width="360" height="360" /><p><b>Eclipse Night</b><em>Sky AR</em></p></li>
+            <li class="rv"><img src="assets/evade/still-vault.webp" alt="" loading="lazy" width="360" height="360" /><p><b>Digital Collection</b><em>Owned merch, in 3D</em></p></li>
           </ul>
         </div>
       </section>
@@ -250,11 +252,12 @@
             </div>
             <div class="way rv" data-k="buy">
               <p class="way-h"><span class="ic"><svg><use href="#i-bag" /></svg></span>Buy</p>
-              <ul>
-                <li><span class="t">Keychain</span><svg class="ar"><use href="#i-arrow" /></svg><span class="x four"><img src="assets/evade/th/bobo-booth.webp" alt="" loading="lazy" /><img src="assets/evade/th/bobo-hoops.webp" alt="" loading="lazy" /><img src="assets/evade/th/spray-bobo.webp" alt="" loading="lazy" /><img src="assets/evade/th/vault.webp" alt="" loading="lazy" />4 more</span></li>
-                <li><span class="t">Tee</span><svg class="ar"><use href="#i-arrow" /></svg><span class="x"><img src="assets/evade/th/xray-bobo.webp" alt="" loading="lazy" />Bobo X-Ray</span></li>
-                <li><span class="t">Hoodie</span><svg class="ar"><use href="#i-arrow" /></svg><span class="x"><img src="assets/evade/th/bobo-portal.webp" alt="" loading="lazy" />Bobo's Portal</span></li>
-              </ul>
+              <ol class="tiers3">
+                <li style="--n:4"><span class="tn">Keychain</span><span class="tc">4</span><span class="x"><img src="assets/evade/th/bobo-booth.webp" alt="" loading="lazy" /><img src="assets/evade/th/bobo-hoops.webp" alt="" loading="lazy" /><img src="assets/evade/th/spray-bobo.webp" alt="" loading="lazy" /><img src="assets/evade/th/vault.webp" alt="" loading="lazy" /></span></li>
+                <li style="--n:6"><span class="tn">Tee</span><span class="tc">6</span><span class="x"><img src="assets/evade/th/bobo-booth.webp" alt="" loading="lazy" /><img src="assets/evade/th/bobo-hoops.webp" alt="" loading="lazy" /><img src="assets/evade/th/spray-bobo.webp" alt="" loading="lazy" /><img src="assets/evade/th/vault.webp" alt="" loading="lazy" /><img src="assets/evade/th/xray-bobo.webp" alt="" loading="lazy" /><img src="assets/evade/th/photo-beam.webp" alt="" loading="lazy" /></span><span class="plus">+ Bobo X-Ray, Photo Beam</span></li>
+                <li style="--n:8"><span class="tn">Hoodie</span><span class="tc">All</span><span class="x"><img src="assets/evade/th/bobo-booth.webp" alt="" loading="lazy" /><img src="assets/evade/th/bobo-hoops.webp" alt="" loading="lazy" /><img src="assets/evade/th/spray-bobo.webp" alt="" loading="lazy" /><img src="assets/evade/th/vault.webp" alt="" loading="lazy" /><img src="assets/evade/th/xray-bobo.webp" alt="" loading="lazy" /><img src="assets/evade/th/photo-beam.webp" alt="" loading="lazy" /><img src="assets/evade/th/bobo-portal.webp" alt="" loading="lazy" /><img src="assets/evade/th/spray-enhanced.webp" alt="" loading="lazy" /></span><span class="plus">+ Bobo's Portal, Spray Enhanced</span></li>
+              </ol>
+              <p class="tier-n">Each step up includes everything below it.</p>
             </div>
             <div class="way rv" data-k="mission">
               <p class="way-h"><span class="ic"><svg><use href="#i-star" /></svg></span>Missions</p>
@@ -301,7 +304,7 @@
           <h2 id="h-demo" class="h2">Brainrot Heist. <span class="bar yel">The first of many.</span></h2>
           <div class="demo-grid">
             <figure class="demo-pack">
-              <img src="heist/targets/sabr-pack.jpg" alt="The Steal a Brainrot mystery pack by PhatMojo. Point the demo at it." width="477" height="636" />
+              <img src="heist/targets/sabr-bag.jpg" alt="The Steal a Brainrot minifigures blind bag. Point the demo at it." width="576" height="804" />
               <figcaption><svg aria-hidden="true"><use href="#i-scan" /></svg> Point your phone at this pack</figcaption>
             </figure>
             <div class="demo-qr">
@@ -441,8 +444,8 @@
       </div>
     </footer>
 
-    <script src="ti.js?v=5" defer></script>
+    <script src="ti.js?v=6" defer></script>
     <script src="/vendor/ar-kit/qrcode.min.js"></script>
-    <script type="module" src="heist/stage.js?v=1"></script>
+    <script type="module" src="heist/stage.js?v=2"></script>
   </body>
 </html>
