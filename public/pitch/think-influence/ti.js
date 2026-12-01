@@ -1,4 +1,4 @@
-// Think Influence × MEDIALIFE: hero cycler, roster picker, vault, hub embed, paths flow, calculator,
+// Think Influence × MEDIALIFE: roster picker, vault, hub embed, unlock routes,
 // count-ups, reveals, lazy videos. Flat colours only (house rule).
 (() => {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -42,46 +42,6 @@
   const bar = $("#progress");
   const onScroll = () => { const h = document.documentElement.scrollHeight - innerHeight; bar.style.width = (h > 0 ? (scrollY / h) * 100 : 0) + "%"; };
   addEventListener("scroll", onScroll, { passive: true }); onScroll();
-
-  /* ── hero cycler ── */
-  const CY = [
-    { logo: "logo-sabr", shot: "p-sabr-phatmojo", cap: "PhatMojo mystery pack", alt: "Steal a Brainrot mystery pack by PhatMojo" },
-    { logo: "logo-gag", shot: "p-gag-phatmojo", cap: "PhatMojo toy line", alt: "Grow a Garden toys by PhatMojo" },
-    { logo: "logo-fisch", shot: "p-fisch-cards", cap: "CyberCel trading cards", alt: "Fisch trading cards by CyberCel" },
-    { logo: "logo-deadrails", shot: "p-deadrails-youtooz", cap: "Youtooz plush", alt: "Dead Rails plush by Youtooz" },
-    { logo: "logo-greenville", shot: "p-greenville-lotus", cap: "Lotus brand deal", alt: "Lotus in Greenville" },
-  ];
-  const cy = $("#cycler");
-  if (cy) {
-    const logo = $("#cyLogo"), shot = $("#cyShot"), cap = $("#cyCap"), dots = $("#cyDots");
-    CY.forEach((c) => { const i = new Image(); i.src = `assets/ti/${c.shot}.webp`; });
-    let i = 0, timer;
-    CY.forEach((c, n) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.role = "tab"; b.setAttribute("aria-label", c.cap);
-      b.addEventListener("click", () => { go(n); restart(); });
-      dots.appendChild(b);
-    });
-    const go = (n) => {
-      i = (n + CY.length) % CY.length;
-      const c = CY[i];
-      cy.classList.remove("on"); void cy.offsetWidth;
-      logo.src = `assets/ti/${c.logo}.webp`;
-      shot.src = `assets/ti/${c.shot}.webp`; shot.alt = c.alt; $("#cyBg").src = shot.src;
-      cap.textContent = c.cap;
-      $$("button", dots).forEach((b, k) => b.setAttribute("aria-selected", String(k === i)));
-      cy.classList.add("on");
-    };
-    const restart = () => { clearInterval(timer); if (!reduce) timer = setInterval(() => go(i + 1), 3400); };
-    go(0); restart();
-    // pointer tilt
-    if (!reduce) cy.addEventListener("pointermove", (e) => {
-      const r = cy.getBoundingClientRect();
-      cy.style.setProperty("--rx", ((e.clientY - r.top) / r.height - 0.5) * -10 + "deg");
-      cy.style.setProperty("--ry", ((e.clientX - r.left) / r.width - 0.5) * 14 + "deg");
-    });
-    cy.addEventListener("pointerleave", () => { cy.style.setProperty("--rx", "0deg"); cy.style.setProperty("--ry", "0deg"); });
-  }
 
   /* ── hub embed (loads on click: it's a full 3D app) ── */
   const cover = $("#hubCover");
@@ -149,47 +109,4 @@
     show(0);
   }
 
-  /* ── three paths ── */
-  const PATHS = {
-    1: { big: "20%", sub: "of year one, then 10% for the life of the account", wires: ["w-ip-ti", "w-ti-ml", "w-ml-ip"], nodes: ["n-ip", "n-ti", "n-ml"],
-      list: [["i-link", "You introduce. We pitch, build and support."], ["i-users", "Any IP holder, game, brand or creator."]] },
-    2: { big: "20%", sub: "as referral, or resell at 25% off list and set your own price", wires: ["w-ti-ml", "w-ml-lic", "w-ti-lic", "w-lic-fan"], nodes: ["n-ti", "n-ml", "n-lic", "n-fan"],
-      list: [["i-box", "Your licensees ship with a live experience."], ["i-car", "Brand partners get a real-world moment."]] },
-    3: { big: "3% + ", sub: "of our net sales, on top of your usual commission. The studio gets 12% royalty.", wires: ["w-ip-ti", "w-ti-ml", "w-ml-fan", "w-fan-ip"], nodes: ["n-ip", "n-ti", "n-ml", "n-fan"],
-      list: [["i-shirt", "We make and sell activated merch under licence."], ["i-bag", "We fund production, inventory and marketing."]] },
-  };
-  const flow = $("#flow");
-  if (flow) {
-    const setP = (p) => {
-      const d = PATHS[p];
-      $$(".fl-tabs button", flow).forEach((b) => b.setAttribute("aria-selected", String(b.dataset.p === String(p))));
-      $$(".w", flow).forEach((w) => w.classList.toggle("on", d.wires.some((c) => w.classList.contains(c))));
-      $$(".node", flow).forEach((n) => n.classList.toggle("on", d.nodes.some((c) => n.classList.contains(c))));
-      $("#feBig").textContent = p === 3 ? "3%" : d.big;
-      $("#feSub").textContent = d.sub;
-      $("#feList").innerHTML = d.list.map(([ic, t]) => `<li><span class="ic"><svg><use href="#${ic}"/></svg></span>${t}</li>`).join("");
-      flow.dataset.p = p;
-    };
-    $$(".fl-tabs button", flow).forEach((b) => b.addEventListener("click", () => setP(+b.dataset.p)));
-    setP(1);
-  }
-
-  /* ── calculator ── */
-  const money = (n) => (n >= 1e6 ? "$" + (n / 1e6).toFixed(2) + "M" : "$" + (n / 1e3).toFixed(1) + "K");
-  const g = (id) => document.getElementById(id);
-  const calc = () => {
-    const fr = +g("i-fr").value, la = +g("i-la").value, ml = +g("i-ml").value, ns = +g("i-ns").value * 1000;
-    const disc = fr + la >= 3 ? 0.8 : 1;
-    const ref = (fr * 60000 + la * 24000) * disc * 0.2;
-    const sales = ml * ns;
-    g("o-fr").textContent = fr; g("o-la").textContent = la; g("o-ml").textContent = ml;
-    g("o-ns").textContent = money(ns).replace(".0K", "K");
-    g("r-ref").textContent = money(ref);
-    g("r-prog").textContent = money(sales * 0.03);
-    g("r-roy").textContent = money(sales * 0.12);
-    g("r-exp").textContent = fr * 4 + la;
-    g("r-total").textContent = money(ref + sales * 0.03);
-    $$(".sl input").forEach((r) => r.style.setProperty("--v", ((r.value - r.min) / (r.max - r.min)) * 100 + "%"));
-  };
-  if (g("i-fr")) { ["i-fr", "i-la", "i-ml", "i-ns"].forEach((id) => g(id).addEventListener("input", calc)); calc(); }
 })();
