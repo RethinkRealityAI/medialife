@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- Test pictures for the Case Files demo: the flyer and the three booth witness panels. Tap one to show it full
+       screen, then point the phone at this screen. Unlisted pitch page. -->
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Case Files · Test pictures</title>
+  <style>
+    :root { --ink: #0d1026; --wh: #f6f7fb; --ye: #ffd23f; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--ink); color: var(--wh); font: 16px/1.4 system-ui, sans-serif; padding: 16px; }
+    h1 { font-size: 22px; margin: 4px 0 4px; } p { margin: 0 0 14px; opacity: .75; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+    button { border: 0; padding: 0; background: none; cursor: zoom-in; color: inherit; text-align: left; font: inherit; }
+    button img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 12px; display: block; }
+    button span { display: block; margin-top: 6px; font-weight: 700; }
+    #full { position: fixed; inset: 0; background: #fff; display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
+    #full img { max-width: 100%; max-height: 100%; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>Case Files · test pictures</h1>
+  <p>Tap a picture to fill the screen, then scan it with the phone. At the booth the flyer is handed out and the three panels hang on the walls.</p>
+  <div class="grid">
+    <button data-src="../targets/iz-flyer-print.jpg"><img src="../targets/iz-flyer_thumbnail.jpg" alt="" /><span>Flyer · Nova</span></button>
+    <button data-src="../targets/iz-rook.jpg"><img src="../targets/iz-rook_thumbnail.jpg" alt="" /><span>Panel · Rook</span></button>
+    <button data-src="../targets/iz-pip.jpg"><img src="../targets/iz-pip_thumbnail.jpg" alt="" /><span>Panel · Pip</span></button>
+    <button data-src="../targets/iz-orbi.jpg"><img src="../targets/iz-orbi_thumbnail.jpg" alt="" /><span>Panel · Orbi</span></button>
+  </div>
+  <div id="full" hidden><img alt="" /></div>
+  <script>
+    const full = document.getElementById('full');
+    document.querySelectorAll('[data-src]').forEach((b) => (b.onclick = () => { full.querySelector('img').src = b.dataset.src; full.hidden = false; try { full.requestFullscreen && full.requestFullscreen(); } catch (e) {} }));
+    full.onclick = () => { full.hidden = true; try { document.fullscreenElement && document.exitFullscreen(); } catch (e) {} };
+  </script>
+</body>
+</html>

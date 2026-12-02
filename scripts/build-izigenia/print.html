@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- Print art for the IZIGENIA "Case Files" demo: the flyer and three booth clue panels (1200x1600, 3:4).
+     Rendered by render.mjs (?t=flyer|rook|pip|orbi&qr=<url>). Flat colours only. Characters are original placeholders. -->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0D1026;--cy:#35E0F0;--mg:#FF3D8B;--ye:#FFD23F;--wh:#F6F7FB;--pu:#6B4BD8}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1200px;height:1600px;overflow:hidden}
+body{font-family:'M PLUS Rounded 1c',sans-serif;color:var(--wh);background:var(--ink);position:relative}
+.dots{display:none} /* a repeating dot grid makes identical feature points: the engine could not find the flyer with it */
+/* the radial-gradient above draws hard-edged dots (a pattern, no colour ramp) */
+.top{position:absolute;left:60px;right:60px;top:48px;display:flex;justify-content:space-between;align-items:center;font-family:'JetBrains Mono';font-size:30px;letter-spacing:.18em}
+.wm{font-family:'Dela Gothic One';font-size:44px;letter-spacing:.12em}
+.title{position:absolute;left:56px;top:140px;font-family:'Dela Gothic One';font-size:230px;line-height:.86;color:var(--wh);text-shadow:12px 12px 0 var(--mg)}
+.chip{position:absolute;left:60px;top:560px;background:var(--ye);color:var(--ink);font-weight:800;font-size:36px;padding:14px 26px;border-radius:14px;transform:rotate(-2deg)}
+.chip b{font-family:'JetBrains Mono';margin-right:12px}
+.char{position:absolute;object-fit:contain}
+.lead{position:absolute;left:60px;top:680px;width:520px;font-size:44px;font-weight:800;line-height:1.18}
+.lead i{font-style:normal;color:var(--cy)}
+.qr{position:absolute;left:60px;top:930px;background:var(--wh);padding:22px;border-radius:24px;width:300px;text-align:center;color:var(--ink);font-family:'JetBrains Mono';font-size:24px}
+.qr svg{display:block;width:256px;height:256px;margin-bottom:10px}
+.tape{position:absolute;left:-80px;right:-80px;top:1300px;height:82px;background:var(--ye);color:var(--ink);transform:rotate(-4deg);font-family:'Dela Gothic One';font-size:40px;line-height:82px;white-space:nowrap;overflow:hidden;border-top:8px solid var(--ink);border-bottom:8px solid var(--ink)}
+.wit{position:absolute;left:60px;right:60px;bottom:40px;display:flex;align-items:center;gap:26px}
+.wit p{font-family:'JetBrains Mono';font-size:26px;line-height:1.3;width:330px}
+.face{width:150px;height:150px;border-radius:50%;border:8px solid var(--wh);overflow:hidden;position:relative;background:var(--c)}
+.face img{position:absolute;width:var(--w);left:var(--x);top:var(--y)}
+.foot{position:absolute;right:60px;bottom:14px;font-family:'JetBrains Mono';font-size:18px;opacity:.7}
+/* panels */
+.pan .num{position:absolute;left:56px;top:120px;font-family:'Dela Gothic One';font-size:300px;line-height:.8;color:var(--ink)}
+.pan .lab{position:absolute;left:62px;top:100px;font-family:'JetBrains Mono';font-size:34px;letter-spacing:.2em;color:var(--ink)}
+.pan .plate{position:absolute;left:56px;top:420px;background:var(--ink);color:var(--wh);padding:18px 28px;border-radius:16px;font-family:'Dela Gothic One';font-size:64px}
+.pan .quote{position:absolute;left:56px;top:580px;width:470px;background:var(--wh);color:var(--ink);border:6px solid var(--ink);border-radius:30px;padding:30px;font-size:40px;font-weight:800;line-height:1.2}
+.pan .quote:after{content:'';position:absolute;right:-40px;top:60px;border:20px solid transparent;border-left:30px solid var(--ink)}
+.pan .scan{position:absolute;left:56px;bottom:60px;background:var(--ink);color:var(--wh);font-family:'JetBrains Mono';font-size:30px;padding:22px 30px;border-radius:999px;display:flex;align-items:center;gap:18px}
+.pan .scan svg{width:54px;height:54px}
+.pan .ev{position:absolute;right:50px;top:56px;font-family:'JetBrains Mono';font-size:26px;color:var(--ink);text-align:right;line-height:1.3}
+.pan .tag{position:absolute;left:56px;top:1000px;width:470px;font-family:'JetBrains Mono';font-size:26px;color:var(--ink);line-height:1.4}
+.ev-l{position:absolute;inset:0;overflow:hidden}.ev-l *{position:absolute;white-space:nowrap}
+.fp{position:absolute;border-radius:50%;border:6px solid var(--ink);opacity:.18}
+</style></head><body>
+<div id="root"></div>
+<script src="../../public/vendor/ar-kit/qrcode.min.js"></script>
+<script>
+const P = new URLSearchParams(location.search), T = P.get('t') || 'flyer', QR = P.get('qr') || 'https://medialife.ai/pitch/izigenia/case/';
+const C = '../../public/pitch/izigenia/case/chars/';
+const root = document.getElementById('root');
+const tape = Array(12).fill('CASE FILES ● DO NOT CROSS ●').join(' ');
+// Non-repeating "evidence board" texture for the flyer's empty dark areas: seeded random notes, rings, arrows and
+// case numbers in a mid tone. Every mark is different, so the engine gets unique features everywhere (a repeating
+// pattern or a flat dark field gives it nothing to lock on to).
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const WORDS = ['EXHIBIT A', '22:04', '?!', 'ALIBI', 'MOON?', 'NO.17', 'WHO?', 'SEEN 23:40', 'FOOTPRINT', 'X', '04-B', 'STAR', 'CHECK', 'zzz', 'LOG 3', '>>', 'MIDNIGHT', '#88', 'HUM?', 'Q', '7.2', 'MISSING'];
+const COLS = ['#3B4596', '#2E6E8E', '#7A3A6E', '#5D5A2E', '#46508F'];
+function evLayer(n) {
+  let h = '';
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * 1200, y = rnd() * 1600, r = (rnd() - .5) * 70, c = COLS[(rnd() * COLS.length) | 0], k = rnd();
+    if (k < .55) h += `<span style="left:${x}px;top:${y}px;transform:rotate(${r}deg);color:${c};font:700 ${18 + rnd() * 38 | 0}px 'JetBrains Mono'">${WORDS[(rnd() * WORDS.length) | 0]}</span>`;
+    else if (k < .8) { const d = 30 + rnd() * 120; h += `<i style="left:${x}px;top:${y}px;width:${d}px;height:${d * (.5 + rnd() * .6)}px;border:${3 + rnd() * 5 | 0}px solid ${c};border-radius:50%;transform:rotate(${r}deg)"></i>`; }
+    else { const w = 40 + rnd() * 160; h += `<i style="left:${x}px;top:${y}px;width:${w}px;height:${3 + rnd() * 6 | 0}px;background:${c};transform:rotate(${r * 2}deg)"></i>`; }
+  }
+  return `<div class="ev-l">${h}</div>`;
+}
+const face = (n, c, w, x, y) => `<div class="face" style="--c:${c}"><img src="${C}${n}.webp" style="--w:${w}px;--x:${x}px;--y:${y}px"></div>`;
+if (T === 'flyer') {
+  root.innerHTML = `${evLayer(170)}
+  <div class="top"><span class="wm">IZIGENIA</span><span>OFFKAI EXPO · BOOTH 000</span></div>
+  <h1 class="title">CASE<br>FILES</h1>
+  <img class="char" src="${C}nova.webp" style="right:10px;top:470px;height:900px">
+  <div class="chip"><b>CASE 01</b>THE STOLEN STAR SHARD</div>
+  <p class="lead">Scan this flyer.<br><i>Solve the case.</i><br>Meet the talents.</p>
+  <div class="qr"><div id="q"></div>SCAN TO START</div>
+  <div class="tape">${tape}</div>
+  <div class="wit"><p>3 WITNESSES ARE WAITING AT THE BOOTH →</p>${face('rook', '#C8283C', 520, -170, -40)}${face('pip', '#FFD23F', 470, -150, -40)}${face('orbi', '#6B4BD8', 560, -205, -40)}</div>
+  <div class="foot">Demo characters · Activated by MEDIALIFE</div>`;
+} else {
+  const D = { rook: ['02', '#E0384E', 'ROOK', 'Nobody walked past me... but something <u>floated</u> by.', 'Night guard · on duty since 22:00'],
+              pip: ['03', '#FFD23F', 'PIP', 'My scanner caught a <u>sleepy hum</u> at midnight!', 'Inventor · scanner v2.3'],
+              orbi: ['04', '#9C7BFF', 'ORBI', 'Mmm... five more minutes... zzz', 'Stargazer · last seen napping'] }[T];
+  document.body.classList.add('pan'); document.body.style.background = D[1];
+  root.innerHTML = `<div class="dots" style="--dc:rgba(13,16,38,.16)"></div>
+  <span class="fp" style="width:300px;height:300px;left:640px;top:180px"></span><span class="fp" style="width:200px;height:200px;left:690px;top:230px"></span>
+  <span class="fp" style="width:120px;height:120px;left:-30px;top:1180px"></span>
+  <img class="char" src="${C}${T}.webp" style="right:10px;bottom:30px;height:1220px">
+  <div class="lab">CLUE</div><div class="num">${D[0]}</div>
+  <div class="ev">EVIDENCE<br>#IZ-${D[0]}-${T.toUpperCase()}<br>CASE 01</div>
+  <div class="plate">WITNESS: ${D[2]}</div>
+  <div class="quote">“${D[3]}”</div>
+  <div class="tag">${D[4]}</div>
+  <div class="scan"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg>SCAN WITH YOUR CASE FILE</div>
+  <div class="tape" style="top:auto;bottom:250px;transform:rotate(3deg);left:-80px;right:560px;font-size:30px;height:60px;line-height:46px">${tape}</div>`;
+}
+if (T === 'flyer' && !P.has('noqr')) QRCode.toString(QR, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' }, (e, s) => { document.getElementById('q').innerHTML = s; });
+document.fonts.ready.then(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {})))).then(() => { document.body.dataset.ready = '1'; });
+</script></body></html>

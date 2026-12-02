@@ -164,5 +164,19 @@
       <input name="launch" type="text" />
       <textarea name="notes"></textarea>
     </form>
+    <!--
+      IZIGENIA "Case Files" booth demo (public/pitch/izigenia/case/): the detective report at the end of the case.
+      Field names MUST stay in sync with that index.html (`detective`, not the reserved `name`).
+    -->
+    <form name="izigenia-case" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="hidden" name="form-name" value="izigenia-case" />
+      <input name="bot-field" type="text" />
+      <input name="detective" type="text" />
+      <input name="email" type="email" />
+      <input name="oshi" type="text" />
+      <input name="updates" type="text" />
+      <input name="solve_secs" type="text" />
+      <input name="route" type="text" />
+    </form>
   </body>
 </html>
