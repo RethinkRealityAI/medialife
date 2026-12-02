@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Case Files: a MEDIALIFE proof of concept for IZIGENIA's OffKai Expo booth.
+         One QR on the flyer opens this page. Scan the flyer: the lead detective pops out and talks. Find the three
+         witness panels at the booth (image targets), collect a letter from each, unscramble the answer, name the
+         culprit, leave your details, then take a photo with the detective.
+         Image targets: open-source 8th Wall engine (@8thwall/engine 0.1.0, MIT), vendored at /evade/keychain-ar/vendor/xr/.
+         Characters are ORIGINAL placeholders (not IZIGENIA talents). Unlisted pitch demo: noindex, never linked. -->
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#0D1026" />
+    <title>Case Files · Activated by MEDIALIFE</title>
+    <meta name="description" content="Scan the flyer, find the witnesses, crack the case. A MEDIALIFE booth activity proof of concept." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/roblox/creators/vendor/three/build/three.module.js",
+          "three/addons/": "/roblox/creators/vendor/three/jsm/"
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="./style.css?v=2" />
+    <link rel="stylesheet" href="/vendor/ar-kit/hint.css?v=1" />
+  </head>
+  <body>
+    <canvas id="cam" aria-label="Camera view"></canvas>
+
+    <!-- ---------------------------------------------------------------- splash -->
+    <section id="splash" aria-labelledby="title">
+      <div class="brandrow"><span class="wm">IZIGENIA</span><span class="x">×</span><span class="ml">MEDIALIFE</span></div>
+      <div class="hero" aria-hidden="true">
+        <img class="c c1" src="chars/rook.webp" alt="" />
+        <img class="c c2" src="chars/pip.webp" alt="" />
+        <img class="c c3" src="chars/orbi.webp" alt="" />
+        <img class="c c0" src="chars/nova.webp" alt="" />
+        <span class="tape">CASE FILES ● DO NOT CROSS ● CASE FILES ● DO NOT CROSS ● CASE FILES ●</span>
+      </div>
+      <div class="copy">
+        <p class="kicker"><b>CASE 01</b> The Stolen Star Shard</p>
+        <h1 id="title">CASE <span>FILES</span></h1>
+        <p class="lead">Scan the flyer, find the witnesses at the booth and crack the case.</p>
+        <div id="desk" hidden>
+          <div id="qr" aria-label="QR code that opens this page on your phone"></div>
+          <p><b>Made for your phone.</b> It uses your phone's camera on the flyer. Scan to play there.</p>
+        </div>
+        <button id="b-start" class="primary" disabled>Loading…</button>
+        <div id="load" role="progressbar" aria-label="Loading"><i></i></div>
+        <img class="act-by" src="/activated-merch/media/ar/activated-by.webp" alt="Activated by MEDIALIFE" width="148" height="58" />
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------------------- in camera -->
+    <div id="hud" hidden>
+      <div class="tl"><b>CASE FILES</b><small>Case 01</small></div>
+      <button id="b-opts" class="ib" aria-haspopup="dialog" aria-controls="opts" aria-expanded="false" aria-label="Options">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
+      </button>
+
+      <ol id="board" aria-label="Clue letters"></ol>
+
+      <div id="guide" aria-hidden="true"><img id="guide-img" src="targets/iz-flyer_thumbnail.jpg" alt="" /></div>
+      <p id="hint" class="ml-hint" role="status" aria-live="polite"></p>
+
+      <div id="cap" hidden aria-live="polite"><span id="cap-who"></span><p id="cap-txt"></p></div>
+
+      <div id="act">
+        <button id="b-collect" class="primary big" hidden>Take the clue</button>
+        <button id="b-solve" class="primary big" hidden>Crack the case</button>
+      </div>
+      <button id="b-home" class="chip" hidden>No booth here? Meet the witnesses on the flyer</button>
+      <button id="shutter" hidden aria-label="Take a photo"></button>
+    </div>
+    <div id="flash" aria-hidden="true"></div>
+    <div id="fly" aria-hidden="true"></div>
+
+    <!-- options -->
+    <div id="opts" hidden role="dialog" aria-modal="true" aria-labelledby="opts-t">
+      <div class="scrim"></div>
+      <div class="panel">
+        <div class="ph"><h2 id="opts-t">Options</h2><button class="x ib" aria-label="Close">✕</button></div>
+        <button type="button" class="opt" id="o-sound" role="switch" aria-checked="true"><span>Sound</span><i></i></button>
+        <button type="button" class="opt" id="o-home"><span>Meet the witnesses on the flyer</span></button>
+        <button type="button" class="opt" id="o-restart"><span>Start the case again</span></button>
+        <a class="opt" href="target/" target="_blank" rel="noopener"><span>Test pictures (flyer + panels)</span></a>
+        <a class="opt" href="/evade/licences/" target="_blank" rel="noopener"><span>Licences</span></a>
+        <p class="fine">A MEDIALIFE proof of concept for IZIGENIA. The detectives are demo characters: your talents, their art and their own recorded voices replace them.</p>
+      </div>
+    </div>
+
+    <!-- solve the case -->
+    <div id="solve" class="sheet-wrap" hidden role="dialog" aria-modal="true" aria-labelledby="sv-t">
+      <div class="sheet">
+        <section data-step="word">
+          <p class="kick">Step 1 of 2 · Unscramble</p>
+          <h2 id="sv-t">Where is the Star Shard?</h2>
+          <p class="sub">Tap your four clue letters in the right order.</p>
+          <div class="slots" id="sv-slots"></div>
+          <div class="tiles" id="sv-tiles"></div>
+          <p class="msg" id="sv-msg" aria-live="polite"></p>
+          <button class="link" id="sv-clear">Clear</button>
+        </section>
+        <section data-step="who" hidden>
+          <p class="kick">Step 2 of 2 · Accuse</p>
+          <h2>Who has the shard?</h2>
+          <p class="sub">It was hugged like a <b>MOON</b> all night. Pick the witness who did it.</p>
+          <div class="sus" id="sv-sus"></div>
+          <p class="msg" id="sv-msg2" aria-live="polite"></p>
+        </section>
+        <section data-step="file" hidden>
+          <p class="kick stamp">Case closed</p>
+          <h2>File your report, detective</h2>
+          <p class="sub">Get your Detective badge and enter today's prize draw.</p>
+          <form id="sv-form" name="izigenia-case" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+            <input type="hidden" name="form-name" value="izigenia-case" />
+            <p hidden><label>Leave empty <input name="bot-field" /></label></p>
+            <label>Detective name<input name="detective" required maxlength="40" autocomplete="nickname" placeholder="What should Nova call you?" /></label>
+            <label>Email<input name="email" type="email" required autocomplete="email" placeholder="you@example.com" /></label>
+            <label>Your favourite<select name="oshi" required><option value="">Pick one</option><option>Nova</option><option>Rook</option><option>Pip</option><option>Orbi</option></select></label>
+            <input type="hidden" name="solve_secs" id="f-secs" />
+            <input type="hidden" name="route" id="f-route" />
+            <label class="chk"><input type="checkbox" name="updates" value="yes" /> <span>Send me news about the talents and their streams</span></label>
+            <button class="primary" type="submit">Close the case</button>
+            <p class="fine">Demo: entries go to MEDIALIFE's test inbox only.</p>
+          </form>
+        </section>
+        <section data-step="badge" hidden>
+          <p class="kick">Detective badge unlocked</p>
+          <canvas id="badge" width="900" height="1200" aria-label="Your detective badge"></canvas>
+          <div class="row">
+            <button class="primary" id="b-photo">Photo with Nova</button>
+            <button id="b-save">Save badge</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- photo result -->
+    <div id="shot" class="sheet-wrap" hidden role="dialog" aria-modal="true" aria-label="Your photo">
+      <div class="sheet">
+        <img id="shot-img" alt="Your photo with Nova" />
+        <div class="row"><button class="primary" id="shot-save">Save or share</button><button id="shot-close">Back</button></div>
+      </div>
+    </div>
+
+    <div id="error" class="sheet-wrap" hidden role="alert">
+      <div class="sheet">
+        <h2 id="err-title">Something went wrong</h2>
+        <p id="err-body"></p>
+        <div id="err-qr" hidden aria-label="QR code that opens this page on your phone"></div>
+        <button id="err-retry" class="primary">Try again</button>
+      </div>
+    </div>
+    <pre id="diagp" hidden></pre>
+
+    <script src="/vendor/ar-kit/qrcode.min.js"></script>
+    <script src="/evade/keychain-ar/vendor/xr/xr.js" async data-preload-chunks="slam"></script>
+    <script type="module" src="./main.js?v=2"></script>
+  </body>
+</html>
