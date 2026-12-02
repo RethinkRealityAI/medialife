@@ -207,7 +207,12 @@ function mount(t) {
   if (t.who === id && ACT[id].group.parent === t.anchor) return;
   if (t.who && ACT[t.who].group.parent === t.anchor) { t.anchor.remove(ACT[t.who].group); ACT[t.who].group.visible = false; }
   // a character can stand on one print at a time
-  const a = ACT[id]; if (a.group.parent && a.group.parent !== t.anchor) { a.group.parent.remove(a.group); }
+  const a = ACT[id];
+  if (a.group.parent && a.group.parent !== t.anchor) {
+    // the character was standing on another print: that print no longer owns it (a stale owner hid it every frame)
+    for (const o of Object.values(TS)) if (o !== t && o.who === id) o.who = null;
+    a.group.parent.remove(a.group); a.t = -1;
+  }
   t.anchor.add(a.group); t.who = id;
 }
 
@@ -217,7 +222,7 @@ function onTarget(d) {
   t.p.set(d.position.x, d.position.y, d.position.z); t.q.set(d.rotation.x, d.rotation.y, d.rotation.z, d.rotation.w);
   t.s = d.scale * (d.scaledHeight || 1);                       // 1 unit = the print's height
   const now = performance.now();
-  if (!t.tracked) { t.snap = true; diag.found[d.name] = (diag.found[d.name] || 0) + 1; mount(t); appear(ACT[t.who]); }
+  if (!t.tracked) { t.snap = true; t.foundAt = now; diag.found[d.name] = (diag.found[d.name] || 0) + 1; }
   else t.gap += (clamp(now - t.at, 8, 400) - t.gap) * 0.2;
   t.tracked = true; t.at = now;
 }
@@ -247,6 +252,7 @@ function appear(a) {
 let speaking = null;
 async function speak(a) {
   const id = a.id; const L = (id === 'nova' && S.solved) ? SOLVED_LINE : CAST[id];
+  if (speaking && speaking.a !== a) speaking.a.talk = false;      // cut the previous voice: one speaker at a time
   if (L === SOLVED_LINE) { S.saidSolved = true; save(); }
   speaking = { a, L, at: performance.now() }; a.talk = true;
   showCaption(id, L.words);
@@ -263,6 +269,7 @@ function endSpeech() {
 function speechTime() { if (!speaking) return -1; const t = sound.time(); return t >= 0 && speaking.audio ? t : (performance.now() - speaking.at) / 1000; }
 function giveClue(a) {
   if (a.gave || S.got.includes(a.id)) return;
+  if (pending && pending !== a) collect(pending);                  // earned but not tapped: bank it, don't drop it
   a.gave = true; a.tile.visible = true; a.tile.scale.setScalar(0.001); a.tile.userData.t = 0;
   sound.clue(); buzz(30);
   $('b-collect').hidden = false; $('b-home').hidden = true; $('b-collect').textContent = `Take ${CAST[a.id].name}'s clue: ${CAST[a.id].letter}`; pending = a;
@@ -274,7 +281,8 @@ function collect(a) {
   pending = null; $('b-collect').hidden = true;
   // fly the tile from where it is on screen into its slot on the board
   const p = new THREE.Vector3(); a.tile.getWorldPosition(p); p.project(camera);
-  const x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
+  const onScreen = a.group.visible && a.tile.visible && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1;
+  const x = onScreen ? (p.x + 1) / 2 * innerWidth : innerWidth / 2, y = onScreen ? (1 - p.y) / 2 * innerHeight : innerHeight / 2;
   const slot = $('board').children[ORDER.indexOf(a.id)].querySelector('.lt').getBoundingClientRect();
   const el = document.createElement('div'); el.className = 'ft'; el.textContent = CAST[a.id].letter; el.style.left = x + 'px'; el.style.top = y + 'px'; $('fly').appendChild(el);
   requestAnimationFrame(() => { el.style.transform = `translate(${slot.left + slot.width / 2 - x}px, ${slot.top + slot.height / 2 - y}px) scale(.7)`; });
@@ -289,11 +297,11 @@ function nextStep() {
   else hint(left.length ? `Find ${left.length} witness${left.length > 1 ? 'es' : ''} at the booth` : '');
   $('b-home').hidden = S.home || S.solved || !S.got.includes('nova') || !left.length;
 }
-function remountFlyer() { const t = TS['iz-flyer']; if (t) { const before = t.who; if (castFor('iz-flyer') !== before) { if (before) { ACT[before].group.visible = false; ACT[before].t = -1; } mount(t); if (t.tracked) appear(ACT[t.who]); } } }
+function remountFlyer() { const t = TS['iz-flyer']; if (t && t.who && castFor('iz-flyer') !== t.who) { ACT[t.who].group.visible = false; ACT[t.who].t = -1; t.onStage = false; } }   // tick re-casts and re-appears it
 
 // ---------------------------------------------------------------- per frame
 function tickActor(a, dt, time, show) {
-  if (!show) { if (a.t >= 0 && a.group.visible) { a.group.visible = false; } return; }
+  if (!show) { a.group.visible = false; return; }
   a.group.visible = true;
   if (a.t < 0) a.t = 0;
   a.t += dt; const t = a.t, U = a.mat.uniforms;
@@ -317,15 +325,23 @@ function tickActor(a, dt, time, show) {
 }
 function tick(dt) {
   const now = performance.now(), time = now / 1000;
-  let any = false;
+  // ONE print on stage at a time: the one found most recently. Two prints can be "tracked" together (the witness
+  // panels share a layout, and the engine holds a lost target for a moment), which stacked two characters on one spot.
+  let stage = null;
   for (const t of Object.values(TS)) {
     if (t.tracked && now - t.at > clamp(t.gap * 3, 120, 300)) { t.tracked = false; t.lostAt = now; }
-    const show = t.tracked || now - t.lostAt < 120;
+    t.live = t.tracked || now - t.lostAt < 120;
     if (t.tracked) follow(t);
-    if (!show) t.snap = true;
-    t.anchor.visible = show; if (show) any = true;
-    if (t.who) tickActor(ACT[t.who], dt, time, show && ACT[t.who].group.parent === t.anchor);
+    if (!t.live) t.snap = true;
+    if (t.live && (!stage || (t.foundAt || 0) > (stage.foundAt || 0))) stage = t;
   }
+  const any = !!stage;
+  for (const t of Object.values(TS)) {
+    const on = t === stage;
+    if (on && !t.onStage) { mount(t); appear(ACT[t.who]); }       // becomes the stage: cast, rise, talk
+    t.onStage = on; t.anchor.visible = on;
+  }
+  for (const id of ORDER) { const a = ACT[id]; const owner = Object.values(TS).find((t) => t.who === id && a.group.parent === t.anchor); tickActor(a, dt, time, !!owner && owner.onStage); }
   // characters that lost their print: stop their reveal so they rise again next time; keep talking (voice) though
   for (const id of ORDER) { const a = ACT[id]; const p = a.group.parent; if (p && !p.visible && a.t >= 0 && !(speaking && speaking.a === a)) a.t = -1; }
   $('guide').classList.toggle('off', any || photoMode);

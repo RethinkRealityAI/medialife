@@ -52,10 +52,11 @@ const tape = Array(12).fill('CASE FILES ● DO NOT CROSS ●').join(' ');
 let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const WORDS = ['EXHIBIT A', '22:04', '?!', 'ALIBI', 'MOON?', 'NO.17', 'WHO?', 'SEEN 23:40', 'FOOTPRINT', 'X', '04-B', 'STAR', 'CHECK', 'zzz', 'LOG 3', '>>', 'MIDNIGHT', '#88', 'HUM?', 'Q', '7.2', 'MISSING'];
 const COLS = ['#3B4596', '#2E6E8E', '#7A3A6E', '#5D5A2E', '#46508F'];
-function evLayer(n) {
+function evLayer(n, cols = COLS, sd = 7) {
+  seed = sd;
   let h = '';
   for (let i = 0; i < n; i++) {
-    const x = rnd() * 1200, y = rnd() * 1600, r = (rnd() - .5) * 70, c = COLS[(rnd() * COLS.length) | 0], k = rnd();
+    const x = rnd() * 1200, y = rnd() * 1600, r = (rnd() - .5) * 70, c = cols[(rnd() * cols.length) | 0], k = rnd();
     if (k < .55) h += `<span style="left:${x}px;top:${y}px;transform:rotate(${r}deg);color:${c};font:700 ${18 + rnd() * 38 | 0}px 'JetBrains Mono'">${WORDS[(rnd() * WORDS.length) | 0]}</span>`;
     else if (k < .8) { const d = 30 + rnd() * 120; h += `<i style="left:${x}px;top:${y}px;width:${d}px;height:${d * (.5 + rnd() * .6)}px;border:${3 + rnd() * 5 | 0}px solid ${c};border-radius:50%;transform:rotate(${r}deg)"></i>`; }
     else { const w = 40 + rnd() * 160; h += `<i style="left:${x}px;top:${y}px;width:${w}px;height:${3 + rnd() * 6 | 0}px;background:${c};transform:rotate(${r * 2}deg)"></i>`; }
@@ -79,7 +80,8 @@ if (T === 'flyer') {
               pip: ['03', '#FFD23F', 'PIP', 'My scanner caught a <u>sleepy hum</u> at midnight!', 'Inventor · scanner v2.3'],
               orbi: ['04', '#9C7BFF', 'ORBI', 'Mmm... five more minutes... zzz', 'Stargazer · last seen napping'] }[T];
   document.body.classList.add('pan'); document.body.style.background = D[1];
-  root.innerHTML = `<div class="dots" style="--dc:rgba(13,16,38,.16)"></div>
+  const PC = ['rgba(13,16,38,.30)', 'rgba(13,16,38,.22)', 'rgba(255,255,255,.45)', 'rgba(13,16,38,.38)'];
+  root.innerHTML = `${evLayer(150, PC, { rook: 101, pip: 202, orbi: 303 }[T])}
   <span class="fp" style="width:300px;height:300px;left:640px;top:180px"></span><span class="fp" style="width:200px;height:200px;left:690px;top:230px"></span>
   <span class="fp" style="width:120px;height:120px;left:-30px;top:1180px"></span>
   <img class="char" src="${C}${T}.webp" style="right:10px;bottom:30px;height:1220px">
