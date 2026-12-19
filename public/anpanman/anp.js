@@ -187,7 +187,7 @@
   const paySeg = $("#paySeg");
   function renderPay() {
     $$("[data-pay]", paySeg).forEach((b) => b.setAttribute("aria-pressed", b.dataset.pay === payMode));
-    $$(".pkg").forEach((card) => {
+    $$(".pkg[data-pkg]").forEach((card) => {
       const r = priceFor(PKG[card.dataset.pkg], payMode);
       $(".amt", card).textContent = r.amt;
       $(".unit", card).textContent = r.unit;
@@ -202,6 +202,58 @@
     renderPay();
   });
   renderPay();
+
+
+  /* ── Japan Parade pilot: build-your-package calculator ──────────────── */
+  // Prices match the deck slide (supplier cost + 25% on product, shipping at cost). Keychain shipping: $175 per 250.
+  const jp = $("#jpBuild");
+  if (jp) {
+    const FEE = 12000;
+    const ITEM = {
+      keychain: { q: 250, step: 250, min: 0, max: 5000, cost: (q) => (q ? q * 2.6 + 175 * Math.ceil(q / 250) : 0), name: "NFC keychains" },
+      standee: { q: 2, step: 1, min: 0, max: 50, design: 345, cost: (q, it) => q * (it.design + 75), name: "AR standees" },
+      sheet: { q: 500, step: 250, min: 0, max: 5000, cost: (q) => 460 * Math.floor(q / 500) + (q % 500 ? 260 : 0), name: "QR sticker sheets" },
+    };
+    const nfc = $("#jpNfc"), onsite = $("#jpOnsite");
+    function renderJp() {
+      let pieces = 0;
+      const lines = [`Pilot service fee: ${fmt(FEE)}`];
+      Object.entries(ITEM).forEach(([k, it]) => {
+        const row = $(`[data-item="${k}"]`, jp);
+        const c = it.cost(it.q, it);
+        pieces += c;
+        $("[data-q]", row).textContent = it.q.toLocaleString("en-US");
+        $("[data-line]", row).textContent = fmt(c);
+        $('[data-step^="-"]', row).disabled = it.q <= it.min;
+        $('[data-step]:not([data-step^="-"])', row).disabled = it.q >= it.max;
+        if (it.q) lines.push(`${it.name}: ${it.q.toLocaleString("en-US")}${k === "standee" ? ` (${it.design === 405 ? "detailed" : "standard"} design)` : ""}, ${fmt(c)}`);
+      });
+      if (onsite.checked) { pieces += 7500; lines.push("On-site parade-day support: $7,500"); }
+      if (nfc.checked) lines.push("NFC stickers: please quote");
+      const total = FEE + pieces;
+      $("#jpTotal").textContent = fmt(total);
+      $("#jpSplit").textContent = `${fmt(FEE)} pilot fee + ${fmt(pieces)} pieces${nfc.checked ? " + NFC stickers (quote)" : ""}`;
+      const body = `Hi Dapo,\n\nWe'd like to go ahead with the Anpanman Japan Parade pilot:\n\n${lines.join("\n")}\n\nEstimated total: ${fmt(total)} (USD, before tax)\n`;
+      $("#jpSend").href = "mailto:dapo@medialife.ai?subject=" + encodeURIComponent("Anpanman · Japan Parade pilot") + "&body=" + encodeURIComponent(body);
+    }
+    jp.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const row = b.closest("[data-item]");
+      if (!row) return;
+      const it = ITEM[row.dataset.item];
+      if (b.dataset.step) {
+        it.q = Math.max(it.min, Math.min(it.max, it.q + Number(b.dataset.step)));
+        if (row.dataset.item === "keychain" && it.q > 0 && it.q < 250) it.q = 250;
+      } else if (b.dataset.design) {
+        it.design = Number(b.dataset.design);
+        $$("[data-design]", row).forEach((d) => d.setAttribute("aria-pressed", d === b));
+      }
+      renderJp();
+    });
+    jp.addEventListener("change", renderJp);
+    renderJp();
+  }
 
   /* ── timeline fill ──────────────────────────────────────────────────── */
   const track = $("#track"),
