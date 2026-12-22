@@ -1,0 +1,21 @@
+{
+  "imagePath": "/pitch/vietnam/targets/vn-map_luminance.jpg",
+  "metadata": null,
+  "name": "vn-map",
+  "type": "PLANAR",
+  "properties": {
+    "left": 0,
+    "top": 0,
+    "width": 888,
+    "height": 1184,
+    "isRotated": false,
+    "originalWidth": 888,
+    "originalHeight": 1184
+  },
+  "resources": {
+    "luminanceImage": "vn-map_luminance.jpg",
+    "thumbnailImage": "vn-map_thumbnail.jpg"
+  },
+  "created": 1797910421188,
+  "updated": 1797910421188
+}

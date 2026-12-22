@@ -1,0 +1,21 @@
+{
+  "imagePath": "/pitch/vietnam/targets/vn-rider_luminance.jpg",
+  "metadata": null,
+  "name": "vn-rider",
+  "type": "PLANAR",
+  "properties": {
+    "left": 0,
+    "top": 0,
+    "width": 900,
+    "height": 1200,
+    "isRotated": false,
+    "originalWidth": 900,
+    "originalHeight": 1200
+  },
+  "resources": {
+    "luminanceImage": "vn-rider_luminance.jpg",
+    "thumbnailImage": "vn-rider_thumbnail.jpg"
+  },
+  "created": 1797910420927,
+  "updated": 1797910420927
+}

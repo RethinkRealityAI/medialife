@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Vietnam, Activated: souvenir keychains that pop out in 3D and hand off to your room, in one camera session.
+       Scooter: the rider lifts off the print, you place him on the floor and drive him (joystick, wheelie boost, horn,
+       ramps, ten bowls of pho against the clock). Train Street: the picture opens onto a 3D street and the train rushes
+       out. Map: Vietnam in relief with a guide who hops between six landmarks. Photo and video everywhere.
+       UNLISTED capability demo (noindex, robots Disallow /pitch/). The keychain art belongs to its maker (EZI Collection).
+       Image targets AND world tracking both come from 8th Wall's distributed engine binary
+       (@8thwall/engine-binary 1.0.0, Copyright (c) 2026 Niantic Spatial, Inc., XR Engine License Agreement:
+       https://github.com/8thwall/engine/blob/main/LICENSE), loaded unmodified from jsDelivr as the licence asks.
+       Credited on the Licences page linked from Options. -->
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#0f4a43" />
+    <title>Vietnam, Activated · AR keychains</title>
+    <meta name="description" content="Point your phone at a Vietnam keychain: drive the scooter, meet the train, tour the map." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700;800;900&display=swap" rel="stylesheet" />
+    <script type="importmap">
+      { "imports": { "three": "/roblox/creators/vendor/three/build/three.module.js", "three/addons/": "/roblox/creators/vendor/three/jsm/" } }
+    </script>
+    <link rel="stylesheet" href="./style.css?v=3" />
+    <link rel="stylesheet" href="/vendor/ar-kit/hint.css?v=1" />
+    <script src="/vendor/ar-kit/track.js"></script>
+    <script>try { ARTrack.init({ demo: 'vietnam-keychains' }); } catch (e) {}</script>
+  </head>
+  <body>
+    <canvas id="cam" aria-label="Camera view"></canvas>
+
+    <!-- ---------------------------------------------------------------- splash -->
+    <section id="splash" aria-labelledby="title">
+      <div class="hero">
+        <i class="sun" aria-hidden="true"></i>
+        <svg class="town" viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="#17665c"><path d="M0 120V62h34v58zM38 120V44h30v76zM72 120V70h40v50zM286 120V58h34v62zM324 120V40h30v80zM358 120V66h42v54z"/><path d="M34 44h38l-6-12H40zM282 58h42l-7-12h-28zM320 40h38l-6-12h-26z"/></g><g fill="#ffcd00"><path d="M8 74h8v12H8zM20 74h8v12h-8zM46 58h6v12h-6zM56 58h6v12h-6zM82 82h8v12h-8zM96 82h8v12h-8zM294 72h7v12h-7zM306 72h7v12h-7zM331 54h6v12h-6zM342 54h6v12h-6zM368 80h8v12h-8zM382 80h8v12h-8z"/></g></svg>
+        <i class="road" aria-hidden="true"></i>
+        <!-- the 3D rider, live; his keychain shows until he loads -->
+        <img id="hero-flat" class="hero-flat" src="./art/charm-rider.webp" alt="" width="746" height="1199" />
+        <canvas id="hero3d" aria-hidden="true"></canvas>
+      </div>
+      <div class="copy">
+        <h1 id="title">Vietnam, <b>Activated</b></h1>
+        <p class="lead">Your keychains come alive. Drive the scooter, meet the train, tour the map.</p>
+        <div id="desk" hidden>
+          <div id="qr" aria-label="QR code that opens this page on your phone"></div>
+          <p><b>Made for your phone.</b> It needs your phone's camera to find the keychain. Scan to open it there.</p>
+        </div>
+        <button id="b-start" class="primary" disabled>Loading…</button>
+        <div id="load" role="progressbar" aria-label="Loading"><i></i></div>
+        <img class="act-by" src="/activated-merch/media/ar/activated-by.webp" alt="Activated by MEDIALIFE" width="148" height="58" />
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------------------- in camera -->
+    <div id="hud" hidden data-mode="find" data-id="rider">
+      <div class="tl"><span class="tag">Việt Nam</span></div>
+      <div id="side">
+        <button id="b-opts" class="ib" aria-haspopup="dialog" aria-controls="opts" aria-expanded="false" aria-label="Options"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg></button>
+        <div id="switch" role="group" aria-label="Choose a keychain"></div>
+      </div>
+      <p id="score" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-5.5 8.2V21h-7v-1.800A9 9 0 0 1 3 11z" fill="#fff"/><path d="M14 9.5 20.5 3M10.5 9.5 18.5 2.5" stroke="#ffcd00" stroke-width="1.8" stroke-linecap="round"/><path d="M6 9.500c1-2 3-2 4 0" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg><span id="score-t">0 / 10</span></p>
+      <div id="result" hidden role="status"><span>All 10 bowls</span><b id="res-time"></b><small id="res-best"></small><button id="b-again" class="primary" type="button">Ride again</button></div>
+
+      <div id="card" hidden role="status"><button id="card-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button><b id="card-t"></b><p id="card-b"></p><small id="card-n"></small></div>
+
+      <div id="guide" aria-hidden="true"><img src="./art/charm-rider.webp" alt="" /></div>
+      <div id="arrow" hidden aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#da251d" stroke="#fff" stroke-width="3"/><path d="M18 14l12 10-12 10z" fill="#ffcd00"/></svg></div>
+      <p id="hint" class="ml-hint" role="status" aria-live="polite"></p>
+      <p id="size" hidden aria-live="polite"></p>
+
+      <div id="bottom">
+        <div class="b-left">
+          <button id="b-horn" class="tool" type="button" hidden aria-label="Beep the horn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l9 5V5l-9 5zM19.5 9a4 4 0 0 1 0 6"/></svg><span>Beep</span></button>
+          <button id="b-move" class="tool" type="button" hidden aria-label="Move it somewhere else"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" /></svg><span>Move</span></button>
+        </div>
+        <div id="mid">
+          <div id="sizes" hidden role="group" aria-label="Size"></div>
+          <button id="b-action" class="primary big" type="button" hidden></button>
+          <div id="stick" hidden role="application" aria-label="Drive. Drag, or use the arrow keys"><i id="knob"></i></div>
+        </div>
+        <button id="b-boost" class="tool" type="button" hidden aria-label="Boost and wheelie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span>Boost</span></button>
+        <div id="shoot">
+          <button id="b-shutter" aria-label="Take a photo. Press and hold to film">
+            <svg viewBox="0 0 72 72" aria-hidden="true"><circle class="ring" cx="36" cy="36" r="33" /><circle id="rec-prog" class="prog" cx="36" cy="36" r="33" /></svg><i></i>
+          </button>
+          <span id="rec-time" hidden>0:00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- options: a bottom sheet -->
+    <div id="opts" hidden role="dialog" aria-modal="true" aria-labelledby="opts-t">
+      <div class="scrim" data-close></div>
+      <div class="panel">
+        <div class="grab" aria-hidden="true"></div>
+        <header>
+          <h2 id="opts-t">Options</h2>
+          <button type="button" class="x" data-close aria-label="Close options"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </header>
+        <button class="opt" type="button" id="o-back" hidden>
+          <span class="oi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></span>
+          <span class="ol"><b>Back to the keychain</b><small>Scan it and pop it out again</small></span><i class="go" aria-hidden="true"></i>
+        </button>
+        <button class="opt" type="button" id="o-sound" role="switch" aria-checked="true">
+          <span class="oi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg></span>
+          <span class="ol"><b>Sound</b><small>Engines, horns and voices</small></span><i class="sw" aria-hidden="true"></i>
+        </button>
+        <button class="opt" type="button" id="o-how">
+          <span class="oi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01" /></svg></span>
+          <span class="ol"><b>How it works</b><small>Scanning, placing, playing</small></span><i class="go" aria-hidden="true"></i>
+        </button>
+        <a class="opt" href="./target/" target="_blank" rel="noopener">
+          <span class="oi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="13" rx="2" /><path d="M8 21h8M12 18v3" /></svg></span>
+          <span class="ol"><b>No keychain with you?</b><small>Open their pictures on another screen</small></span><i class="go" aria-hidden="true"></i>
+        </a>
+        <a class="lic" href="/evade/licences/" target="_blank" rel="noopener">Licences</a>
+      </div>
+    </div>
+
+    <div id="how" class="sheet-wrap" hidden role="dialog" aria-modal="true" aria-labelledby="how-t">
+      <div class="sheet">
+        <h2 id="how-t">How it works</h2>
+        <ol class="how-steps">
+          <li><b>Point at a keychain</b>, about a hand away, in good light and out of its plastic bag.</li>
+          <li><b>Put it in your room:</b> point at the floor, pick a size, tap Place it. Everything you place stays.</li>
+          <li><b>Scooter:</b> drive with the stick, Boost for a wheelie, collect 10 bowls of phở.</li>
+          <li><b>Train Street:</b> tap the train for its horn, the houses for the lanterns.</li>
+          <li><b>Map:</b> tap a place and your guide hops there.</li>
+          <li><b>Tap the white button</b> for a photo, hold it to film.</li>
+        </ol>
+        <button id="b-go" class="primary">Got it</button>
+      </div>
+    </div>
+
+    <div id="shot" class="sheet-wrap" hidden role="dialog" aria-modal="true" aria-labelledby="shot-t">
+      <div class="sheet">
+        <h2 id="shot-t">Your photo</h2>
+        <img id="shot-img" alt="Your photo" />
+        <div class="row">
+          <button id="shot-share" class="primary" hidden>Share</button>
+          <a id="shot-save" class="btn">Save</a>
+          <button id="shot-close">Back to camera</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="error" class="sheet-wrap" hidden role="alert">
+      <div class="sheet">
+        <h2 id="err-title">Something went wrong</h2>
+        <p id="err-body"></p>
+        <div id="err-qr" class="err-qr" hidden aria-label="QR code that opens this page on your phone"></div>
+        <button id="err-retry" class="primary">Try again</button>
+      </div>
+    </div>
+    <div id="pops" aria-hidden="true"></div>
+    <div id="flashw" aria-hidden="true"></div>
+    <pre id="diagp" hidden></pre>
+
+    <script src="/vendor/ar-kit/qrcode.min.js"></script>
+    <!-- 8th Wall distributed engine binary (image targets + SLAM), unmodified, pinned. -->
+    <script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js" async crossorigin="anonymous" data-preload-chunks="slam"></script>
+    <script type="module" src="./main.js?v=3"></script>
+  </body>
+</html>
