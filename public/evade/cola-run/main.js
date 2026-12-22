@@ -22,8 +22,8 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { addArcadeCabinet } from "./arcade-cabinet.js?v=2";
 import { setupHideoutPortal } from "./hideout-portal.js?v=6";
-import { worldHealth } from "/evade/xr/world-health.js?v=1";
-import { ColaCapture } from "/evade/cola-run-lab/assets/capture-core.js?v=4";
+import { worldHealth } from "/evade/xr/world-health.js?v=2";
+import { ColaCapture } from "/evade/cola-run-lab/assets/capture-core.js?v=5";
 import {
   OrbHuntGame,
   CollectorHubMode,
@@ -249,11 +249,12 @@ addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 
 /* ── canvas: the engine draws at the canvas's own size (300x150 unless set) ── */
 const canvas = $("cam");
-// World-tracking health (shared /evade/xr/world-health.js): draws at 1.5x and drops toward 1x when the frame
+// World-tracking health (shared /evade/xr/world-health.js), in sharp mode: asks for the best camera the phone should
+// hold (up to 1920x1440), draws at 2x, climbs to 1080 px across, and drops toward 1x when the frame
 // rate falls under 40 fps (SLAM needs every camera frame: slow frames and stalls make the room slide with the
 // phone), says when tracking has settled (Place the door waits for it), logs fps / tracking / stalls / camera.
 // Created before XR8.run: it wraps getUserMedia to record the camera the engine really got.
-const wh = worldHealth({ page: "cola-run", canvas, baseDpr: 1.5 });
+const wh = worldHealth({ page: "cola-run", canvas, hd: true, baseDpr: 2 });
 const sizeCanvas = () => wh.sizeCanvas();
 sizeCanvas();
 // The hideout room (~5 MB) comes down while the splash is up, so its load later is a cache hit, not a download.
@@ -427,12 +428,14 @@ async function buildScene(xr) {
       gameBus.connect(dest);
       return () => gameBus.disconnect(dest);
     },
+    beforeRecord: () => wh.boost(),
     isXR: () => false,
     on: (name, p) => {
       if (name === "error") diag.errors.push(`rec ${p.stage}: ${p.message}`);
     },
   });
   capture.settings.corner = "bottomCenter";
+  capture.settings.quality = "hd";
   capture.apply();
 
   /* the game, in the stand-in Mattercraft context, with the EVADE scene's settings */
@@ -907,11 +910,13 @@ startBtn.addEventListener("click", () => {
     showError("AR couldn't start", String(e?.message || e));
   }
   setTimeout(() => {
-    if (diag.status !== "hasVideo" && $("error").hidden)
+    if (diag.status !== "hasVideo" && $("error").hidden) {
+      wh.cameraStuck();
       showError(
         "The camera didn't start",
         "Allow camera and motion access, close other apps using the camera, then try again.",
       );
+    }
   }, 15000);
 });
 

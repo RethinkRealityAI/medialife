@@ -72,6 +72,8 @@ export interface ColaCaptureOptions {
   /** Route the game's sound into the recording; return a function that disconnects it. */
   connectAudio?: ((dest: MediaStreamAudioDestinationNode) => () => void) | null;
   audioContext?: AudioContext | null;
+  /** Called just before recording starts, e.g. to raise the canvas resolution (the clip is sized from it). */
+  beforeRecord?: (() => void) | null;
   /** True while a WebXR session is running (recording can't see the camera then). */
   isXR?: () => boolean;
   /** Fired for everything the UI does (analytics, pausing the game, Mattercraft Events). */
@@ -86,6 +88,12 @@ export interface CaptureSettings {
   /** Longest side of the recorded video in px (keeps phone uploads small). */
   maxLongSide: number;
   videoBitsPerSecond: number;
+  /**
+   * "hd": up to 1920 px on the long side, H.264 High profile and a bitrate that follows the clip's size
+   * (30 s is about 40 MB at most). maxLongSide and videoBitsPerSecond are then only the fallback for a
+   * phone whose encoder refuses the HD clip.
+   */
+  quality: "standard" | "hd";
   corner: CaptureCorner;
   /** Nudge from the corner, px. Defaults put it right under the game's menu button. */
   offsetX: number;
@@ -117,6 +125,7 @@ export const DEFAULT_SETTINGS: CaptureSettings = {
   fps: 30,
   maxLongSide: 1280,
   videoBitsPerSecond: 4_000_000,
+  quality: "standard",
   corner: "topRight",
   offsetX: 0,
   offsetY: 0,
@@ -149,6 +158,17 @@ const MIME_PREFERENCE = [
   "video/webm",
 ];
 
+// Level 4.0 covers 1920x1080 at 30 fps; the 42E01E above is Baseline level 3.0, meant for 480p.
+const HD_MIME = [
+  "video/mp4;codecs=avc1.640028,mp4a.40.2",
+  "video/mp4;codecs=avc1.4D0028,mp4a.40.2",
+  "video/mp4;codecs=avc1.42E028,mp4a.40.2",
+];
+const HD_LONG_SIDE = 1920;
+/** Bits per pixel per frame: enough for a moving camera picture without visible blocks. */
+const HD_BITS = 0.2;
+const HD_MAX_BPS = 12_000_000;
+
 /** Can this browser record a canvas at all? */
 export function recordingSupported(): boolean {
   return (
@@ -160,10 +180,11 @@ export function recordingSupported(): boolean {
   );
 }
 
-export function pickMime(): string | null {
+export function pickMime(hd = false): string | null {
   const MR = (window as any).MediaRecorder;
   if (!MR || typeof MR.isTypeSupported !== "function") return null;
-  for (const m of MIME_PREFERENCE) if (MR.isTypeSupported(m)) return m;
+  for (const m of hd ? [...HD_MIME, ...MIME_PREFERENCE] : MIME_PREFERENCE)
+    if (MR.isTypeSupported(m)) return m;
   return null;
 }
 
@@ -207,6 +228,11 @@ export class ClipRecorder {
   private _audioOff: (() => void) | null = null;
   private _stream: MediaStream | null = null;
   private _framed = false;
+  /** HD is on for the clip being recorded. */
+  private _hd = false;
+  /** This phone's encoder refused an HD clip: standard quality from then on. */
+  private _hdBroken = false;
+  private _nextDraw = 0;
 
   constructor(
     private readonly _src: HTMLCanvasElement,
@@ -225,18 +251,33 @@ export class ClipRecorder {
   /** Begin recording. Throws (synchronously) when the browser can't. */
   start() {
     if (this._rec) return;
-    const mime = pickMime();
-    if (!mime) throw new Error("This browser can't record video.");
     const s = this._settings();
+    if (s.quality === "hd" && !this._hdBroken) {
+      try {
+        this._begin(s, true);
+        return;
+      } catch {
+        this._hdBroken = true;
+        this._cleanup();
+      }
+    }
+    this._begin(s, false);
+  }
+
+  private _begin(s: CaptureSettings, hd: boolean) {
+    const mime = pickMime(hd);
+    if (!mime) throw new Error("This browser can't record video.");
+    this._hd = hd;
     // size the output once, from the canvas as it is now
     const sw = this._src.width || this._src.clientWidth || 720;
     const sh = this._src.height || this._src.clientHeight || 1280;
-    const k = Math.min(1, s.maxLongSide / Math.max(sw, sh));
+    const k = Math.min(1, (hd ? HD_LONG_SIDE : s.maxLongSide) / Math.max(sw, sh));
     this._out.width = even(sw * k);
     this._out.height = even(sh * k);
     this._ctx.fillStyle = "#000";
     this._ctx.fillRect(0, 0, this._out.width, this._out.height);
     this._framed = false;
+    this._nextDraw = 0;
 
     const stream: MediaStream = (this._out as any).captureStream(s.fps);
     const { ctx: ac, connect } = this._audio();
@@ -254,12 +295,22 @@ export class ClipRecorder {
     this._mime = mime;
     const rec = new MediaRecorder(stream, {
       mimeType: mime,
-      videoBitsPerSecond: s.videoBitsPerSecond,
+      videoBitsPerSecond: hd
+        ? Math.round(
+            Math.min(
+              HD_MAX_BPS,
+              Math.max(s.videoBitsPerSecond, this._out.width * this._out.height * s.fps * HD_BITS),
+            ),
+          )
+        : s.videoBitsPerSecond,
     });
     rec.ondataavailable = (e) => {
       if (e.data && e.data.size) this._parts.push(e.data);
     };
-    rec.onerror = () => this._fail("Recording stopped unexpectedly.");
+    rec.onerror = () => {
+      if (hd) this._hdBroken = true; // the next try records at standard quality
+      this._fail("Recording stopped unexpectedly. Please try again.");
+    };
     rec.onstop = () => this._finish();
     this._rec = rec;
     this._t0 = performance.now();
@@ -271,6 +322,12 @@ export class ClipRecorder {
   frame() {
     if (!this.recording) return;
     const s = this._settings();
+    if (this._hd) {
+      // An HD copy costs real GPU time: draw it at the clip's own rate, not at the screen's 60 or 120 Hz.
+      const now = performance.now();
+      if (now < this._nextDraw - 4) return;
+      this._nextDraw = Math.max(this._nextDraw + 1000 / s.fps, now);
+    }
     const c = this._ctx;
     const W = this._out.width;
     const H = this._out.height;
@@ -906,6 +963,11 @@ export class ColaCapture {
       return;
     }
     try {
+      try {
+        this._o.beforeRecord?.();
+      } catch {
+        /* a sharper picture is a bonus, never a reason not to record */
+      }
       this._rec.start();
     } catch (e: any) {
       this._onRecordError(e?.message || "Couldn't start recording.");
