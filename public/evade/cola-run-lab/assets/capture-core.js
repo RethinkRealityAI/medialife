@@ -7,6 +7,7 @@ const DEFAULT_SETTINGS = {
   fps: 30,
   maxLongSide: 1280,
   videoBitsPerSecond: 4e6,
+  quality: "standard",
   corner: "topRight",
   offsetX: 0,
   offsetY: 0,
@@ -34,13 +35,22 @@ const MIME_PREFERENCE = [
   "video/webm;codecs=vp8,opus",
   "video/webm"
 ];
+const HD_MIME = [
+  "video/mp4;codecs=avc1.640028,mp4a.40.2",
+  "video/mp4;codecs=avc1.4D0028,mp4a.40.2",
+  "video/mp4;codecs=avc1.42E028,mp4a.40.2"
+];
+const HD_LONG_SIDE = 1920;
+const HD_BITS = 0.2;
+const HD_MAX_BPS = 12e6;
 function recordingSupported() {
   return typeof window !== "undefined" && typeof window.MediaRecorder === "function" && typeof HTMLCanvasElement !== "undefined" && typeof HTMLCanvasElement.prototype.captureStream === "function" && pickMime() !== null;
 }
-function pickMime() {
+function pickMime(hd = false) {
   const MR = window.MediaRecorder;
   if (!MR || typeof MR.isTypeSupported !== "function") return null;
-  for (const m of MIME_PREFERENCE) if (MR.isTypeSupported(m)) return m;
+  for (const m of hd ? [...HD_MIME, ...MIME_PREFERENCE] : MIME_PREFERENCE)
+    if (MR.isTypeSupported(m)) return m;
   return null;
 }
 function even(n) {
@@ -76,6 +86,11 @@ class ClipRecorder {
     __publicField(this, "_audioOff", null);
     __publicField(this, "_stream", null);
     __publicField(this, "_framed", false);
+    /** HD is on for the clip being recorded. */
+    __publicField(this, "_hd", false);
+    /** This phone's encoder refused an HD clip: standard quality from then on. */
+    __publicField(this, "_hdBroken", false);
+    __publicField(this, "_nextDraw", 0);
   }
   get recording() {
     return !!this._rec && this._rec.state === "recording";
@@ -83,17 +98,31 @@ class ClipRecorder {
   /** Begin recording. Throws (synchronously) when the browser can't. */
   start() {
     if (this._rec) return;
-    const mime = pickMime();
-    if (!mime) throw new Error("This browser can't record video.");
     const s = this._settings();
+    if (s.quality === "hd" && !this._hdBroken) {
+      try {
+        this._begin(s, true);
+        return;
+      } catch {
+        this._hdBroken = true;
+        this._cleanup();
+      }
+    }
+    this._begin(s, false);
+  }
+  _begin(s, hd) {
+    const mime = pickMime(hd);
+    if (!mime) throw new Error("This browser can't record video.");
+    this._hd = hd;
     const sw = this._src.width || this._src.clientWidth || 720;
     const sh = this._src.height || this._src.clientHeight || 1280;
-    const k = Math.min(1, s.maxLongSide / Math.max(sw, sh));
+    const k = Math.min(1, (hd ? HD_LONG_SIDE : s.maxLongSide) / Math.max(sw, sh));
     this._out.width = even(sw * k);
     this._out.height = even(sh * k);
     this._ctx.fillStyle = "#000";
     this._ctx.fillRect(0, 0, this._out.width, this._out.height);
     this._framed = false;
+    this._nextDraw = 0;
     const stream = this._out.captureStream(s.fps);
     const { ctx: ac, connect } = this._audio();
     if (ac && connect) {
@@ -110,12 +139,20 @@ class ClipRecorder {
     this._mime = mime;
     const rec = new MediaRecorder(stream, {
       mimeType: mime,
-      videoBitsPerSecond: s.videoBitsPerSecond
+      videoBitsPerSecond: hd ? Math.round(
+        Math.min(
+          HD_MAX_BPS,
+          Math.max(s.videoBitsPerSecond, this._out.width * this._out.height * s.fps * HD_BITS)
+        )
+      ) : s.videoBitsPerSecond
     });
     rec.ondataavailable = (e) => {
       if (e.data && e.data.size) this._parts.push(e.data);
     };
-    rec.onerror = () => this._fail("Recording stopped unexpectedly.");
+    rec.onerror = () => {
+      if (hd) this._hdBroken = true;
+      this._fail("Recording stopped unexpectedly. Please try again.");
+    };
     rec.onstop = () => this._finish();
     this._rec = rec;
     this._t0 = performance.now();
@@ -126,6 +163,11 @@ class ClipRecorder {
   frame() {
     if (!this.recording) return;
     const s = this._settings();
+    if (this._hd) {
+      const now = performance.now();
+      if (now < this._nextDraw - 4) return;
+      this._nextDraw = Math.max(this._nextDraw + 1e3 / s.fps, now);
+    }
     const c = this._ctx;
     const W = this._out.width;
     const H = this._out.height;
@@ -660,6 +702,10 @@ class ColaCapture {
       return;
     }
     try {
+      try {
+        this._o.beforeRecord?.();
+      } catch {
+      }
       this._rec.start();
     } catch (e) {
       this._onRecordError(e?.message || "Couldn't start recording.");
