@@ -31,7 +31,7 @@ button.ghost{background:none;border:1px solid var(--line);backdrop-filter:none;-
 .copy{position:relative;display:flex;flex-direction:column;align-items:center;max-width:430px;z-index:3}
 h1{margin:0 0 6px;font:900 34px/1.1 "Be Vietnam Pro",system-ui,sans-serif;letter-spacing:-.02em;color:#0f3a35}
 h1 b{color:var(--red)}
-.lead{margin:0 auto 16px;max-width:30ch;color:#35605a;font-weight:500}
+.lead{text-wrap:balance;margin:0 auto 16px;max-width:30ch;color:#35605a;font-weight:500}
 #splash button.primary{background:var(--red);color:#fff;box-shadow:0 6px 0 #97140e}
 #b-start{min-width:230px;min-height:56px;font-size:17px}
 #load{width:160px;height:5px;border-radius:3px;background:#e5d9ba;margin:16px auto 0;overflow:hidden}
@@ -159,3 +159,19 @@ button.primary.quiet{background:var(--panel);color:#fff;font-size:15px;min-heigh
 }
 @media (prefers-reduced-motion:reduce){#opts .panel,#opts .scrim,#result{animation:none}#guide img,.road::after{animation:none}}
 #hud.driving .tl{display:none}
+/* the keychain switcher, under Options */
+#switch{display:flex;flex-direction:column;gap:8px;align-items:center}
+#switch button{position:relative;width:46px;height:58px;min-height:58px;padding:4px;border-radius:14px;border:2px solid transparent}
+#switch img{max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}
+#switch button[aria-pressed=true]{border-color:var(--gold);background:rgba(10,38,35,.92)}
+#switch .live::after,#switch .found::after{content:"";position:absolute;right:-3px;top:-3px;width:14px;height:14px;border-radius:50%;background:var(--gold);border:2px solid #fff}
+#switch .found{animation:found 1s ease-in-out infinite}
+@keyframes found{50%{transform:scale(1.1)}}
+#card{position:absolute;left:14px;top:calc(76px + env(safe-area-inset-top));width:min(290px,calc(100% - 92px));padding:14px 16px 14px;border-radius:18px;background:#fbf3df;color:#0f3a35;border-left:8px solid var(--red)}
+#card b{font:900 21px/1.15 "Be Vietnam Pro",sans-serif;color:var(--red);display:block;padding-right:34px}
+#card p{margin:5px 0 7px;font-size:14px;line-height:1.4;font-weight:500}
+#card small{font-weight:800;font-size:12px;color:#35605a}
+#card-x{position:absolute;right:4px;top:4px;width:44px;height:44px;min-height:44px;padding:12px;border:0;background:none;color:#35605a;backdrop-filter:none;-webkit-backdrop-filter:none}
+#hud[data-mode=play]:not(.driving) #hint{bottom:calc(172px + env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:reduce){#switch .found{animation:none}}
+@media (min-aspect-ratio:1/1) and (max-height:520px){#side{flex-direction:row-reverse}#switch{flex-direction:row}}

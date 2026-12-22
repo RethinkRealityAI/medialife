@@ -1,5 +1,5 @@
 // Vietnam, Activated: souvenir keychains (image targets) that pop into 3D and hand off to the room, in ONE camera
-// session. Each keychain is a "charm" module (rider.js first; more keychains plug into CHARMS below) with the same life:
+// session. Each keychain is a "charm" module (rider.js, train.js, guide.js; add more to CHARMS below) with the same life:
 //   find -> reveal (scan line, cut-out) -> ready (alive on the print) -> grow -> placing -> drop -> play (in the room)
 // Several charms can be alive at once; `cur` is the one the buttons talk to. The switcher on the right picks it.
 // ONE ENGINE: 8th Wall's distributed engine binary runs image targets and SLAM together (Bobo Hoops / Monkey Quest Hub
@@ -9,7 +9,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ColaCapture } from '/evade/cola-run-lab/assets/capture-core.js';
 import { worldHealth } from '/evade/xr/world-health.js';
-import { makeRider, buildRider } from './rider.js?v=1';
+import { makeRider, buildRider } from './rider.js?v=3';
+import { makeTrain } from './train.js?v=3';
+import { makeGuide } from './guide.js?v=3';
 
 window.THREE = THREE;                         // XR8.Threejs.pipelineModule() looks for a global THREE
 
@@ -64,19 +66,22 @@ const sound = {
   beep() { for (const w of [0, 0.16]) { this.tone(620, 610, 0.11, 0.07, 'square', w); this.tone(780, 770, 0.11, 0.05, 'square', w); } },
   rev() { this.tone(70, 210, 0.5, 0.12, 'sawtooth'); this.noise(0.4, 0.05, 200, 1800); },
   pick(n) { const f = 520 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][(n - 1) % 10] / 12); this.tone(f, f, 0.16, 0.1, 'triangle'); this.tone(f * 1.5, f * 1.5, 0.2, 0.06, 'sine', 0.07); },
+  horn() { for (const f of [311, 370, 466]) { this.tone(f, f * 0.99, 0.55, 0.05, 'sawtooth'); } },
+  train() { this.horn(); this.noise(2.6, 0.12, 50, 420, 0.1); for (let i = 0; i < 9; i++) this.noise(0.06, 0.1, 200, 1600, 0.35 + i * 0.24 + (i % 2 ? 0.08 : 0)); },
   win() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, 0.22, 0.09, 'triangle', i * 0.09)); },
   click() { this.tone(1200, 900, 0.05, 0.05, 'triangle'); },
   shutter() { this.noise(0.05, 0.22, 2000, 9000); this.noise(0.07, 0.16, 1200, 6000, 0.08); },
 };
 const voices = {};
-function loadVoices() { for (const n of ['dithoi', 'tuyetvoi']) fetch(`${BASE}audio/${n}.mp3`).then((r) => r.arrayBuffer()).then((b) => sound.ctx.decodeAudioData(b)).then((b) => { voices[n] = b; }).catch(() => {}); }
-function voice(n) { if (!sound.on || !voices[n]) return; const s = sound.ctx.createBufferSource(); s.buffer = voices[n]; s.connect(sound.master); s.start(); }
+function loadVoices() { for (const n of ['dithoi', 'tuyetvoi', 'welcome', 'hanoi', 'halong', 'hue', 'danang', 'hoian', 'saigon']) fetch(`${BASE}audio/${n}.mp3`).then((r) => r.arrayBuffer()).then((b) => sound.ctx.decodeAudioData(b)).then((b) => { voices[n] = b; }).catch(() => {}); }
+let speaking = null;
+function voice(n) { if (!sound.on || !voices[n]) return; try { if (speaking) speaking.stop(); } catch (e) { /* ended */ } const s = speaking = sound.ctx.createBufferSource(); s.buffer = voices[n]; s.connect(sound.master); s.start(); }
 
 // ---------------------------------------------------------------- the charms
 let camera, scene, renderer, wh = null;
 const clock = { t: 0 }, joy = { x: 0, y: 0, id: null };
-const ctx = { THREE, sound, store, track, buzz, clock, joy, voice, camera: () => camera, pop: popWord, score: drawScore, confetti };
-const CHARMS = [makeRider(ctx)];
+const ctx = { THREE, sound, store, track, buzz, clock, joy, voice, camera: () => camera, pop: popWord, score: drawScore, confetti, card };
+const CHARMS = [makeRider(ctx), makeTrain(ctx), makeGuide(ctx)];
 let cur = CHARMS[0];
 for (const c of CHARMS) {
   Object.assign(c, {
@@ -95,8 +100,9 @@ const gl = new GLTFLoader();
 const assets = Promise.all([
   gl.loadAsync(BASE + 'models/rider.glb'),
   Promise.all(CHARMS.map((c) => getJson(`${BASE}targets/${c.target}.json`))),
-  Promise.all(CHARMS.map((c) => loadTex(BASE + c.sil))),
-]).then(([rider, targets, sils]) => ({ rider, targets, sils }));
+  Promise.all(CHARMS.map((c) => (c.sil ? loadTex(BASE + c.sil) : null))),
+  gl.loadAsync(BASE + 'models/girl.glb'), getJson(BASE + 'models/map.json'), loadTex(BASE + 'art/train-window.webp'),
+]).then(([rider, targets, sils, girl, map, trainArt]) => ({ rider, targets, sils, girl, map, trainArt }));
 const xrReady = new Promise((res) => (window.XR8 ? res() : window.addEventListener('xrloaded', () => res(), { once: true })));
 let loaded = false;
 Promise.all([assets, xrReady]).then(() => { loaded = true; $('b-start').disabled = false; $('b-start').textContent = 'Start'; $('load').hidden = true; })
@@ -151,7 +157,7 @@ function buildScene(xr, data) {
   const q = new THREE.PlaneGeometry(1, 1);
   CHARMS.forEach((c, i) => {
     const map = data.sils[i], mk = (col, s, z, ro) => { const m = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ map, color: col, transparent: true, alphaTest: 0.5, depthWrite: false, clippingPlanes: [c.clip], toneMapped: false })); m.scale.set(c.w * s, c.h * s, 1); m.position.z = z; m.renderOrder = ro; c.A.add(m); return m; };
-    c.rimM = mk(0xffcd00, 1.055, 0.0002, 2); c.silM = mk(0x0f4a43, 1, 0.0004, 3);
+    if (map) { c.rimM = mk(0xffcd00, 1.055, 0.0002, 2); c.silM = mk(0x0f4a43, 1, 0.0004, 3); }
     c.bar = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: 0xffcd00, transparent: true, depthWrite: false, toneMapped: false })); c.bar.scale.set(c.w * 1.3, c.h * 0.02, 1); c.bar.position.z = 0.0008; c.bar.renderOrder = 4; c.A.add(c.bar);
     c.build(data, scene); c.A.add(c.body); c.A.visible = false; scene.add(c.A);
     c.shadow = new THREE.Mesh(shadowG, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false })); c.shadow.rotation.set(-Math.PI / 2, 0, 0, 'YXZ'); c.shadow.renderOrder = 1; c.shadow.visible = false; scene.add(c.shadow);
@@ -210,13 +216,16 @@ function updatePose(c, now) {
 
 // ---------------------------------------------------------------- the flow
 function setMode(c, m) { c.mode = m; diag.steps.push([c.id + ':' + m, Math.round(performance.now())]); if (diag.steps.length > 60) diag.steps.shift(); syncUi(); }
-function select(c) { if (c === cur) return; cur.quiet(); joyEnd(); cur = c; syncUi(); drawScore(); }
+function select(c) { if (c === cur) return; if (cur.mode === 'grow' || cur.mode === 'placing') backToPrint(); cur.quiet(); if (cur.away) cur.away(); joyEnd(); keys.clear(); cur = c; tipUntil = 0; findSince = performance.now(); syncUi(); drawScore(); }
 const SCAN_S = 0.9, SHIVER_S = 0.4, POP_S = 0.95;
 function lie(c, wig, lift, zk, spin = 0, tilt = 0) { c.body.position.copy(c.base); c.body.position.z = lift; c.body.rotation.set(tilt, spin, c.tilt * (1 - clamp(lift / c.pop, 0, 1)) + wig); c.body.scale.set(c.unit, c.unit, c.unit * zk); }
 function tickPrint(c, dt) {
   if (!c.onPrint || (c.mode !== 'reveal' && c.mode !== 'ready') || !c.A.visible) { if (c.onPrint && c.mode === 'find') c.body.visible = false; return; }
   const t = clock.t;
-  if (c.mode === 'reveal') {
+  if (c.stage) {                                  // keychains with their own reveal (a window, a rising map)
+    if (c.mode === 'reveal') { c.rv.t += dt; if (c.rv.t >= c.revealS) { c.readyAt = t; setMode(c, 'ready'); } }
+    const u = c.mode === 'reveal' ? c.rv.t : 99, k = clamp(u / SCAN_S, 0, 1); scanCut(c, k); c.bar.visible = k < 1; c.bar.position.y = (k - 0.5) * c.h; c.stage(u, t, dt, c.mode === 'ready');
+  } else if (c.mode === 'reveal') {
     c.rv.t += dt; const u = c.rv.t, k = clamp(u / SCAN_S, 0, 1); scanCut(c, k);
     c.bar.visible = k < 1; c.bar.position.y = (k - 0.5) * c.h; c.body.visible = u > SCAN_S; const tz = c.flatZ;
     if (u <= SCAN_S) { /* scanning */ } else if (u < SCAN_S + SHIVER_S) { const w = (u - SCAN_S) / SHIVER_S; lie(c, Math.sin(u * 42) * 0.05 * w, 0.0012, tz); c.print(0, t, dt, false); } else {
@@ -226,7 +235,7 @@ function tickPrint(c, dt) {
       if (k2 >= 1) { c.revealed = true; setMode(c, 'ready'); }
     }
   } else { scanCut(c, 1); c.body.visible = true; c.bar.visible = false; lie(c, 0, c.pop + Math.sin(t * 2.2) * 0.001, 1, Math.sin(t * 0.9) * 0.35, -0.1); c.print(1, t, dt, true); }
-  c.rimM.material.color.setHex(0xffcd00).lerp(_c.set(0xb07a00), 0.5 + 0.5 * Math.sin(t * 4));
+  if (c.rimM) c.rimM.material.color.setHex(0xffcd00).lerp(_c.set(0xb07a00), 0.5 + 0.5 * Math.sin(t * 4));
 }
 
 // off the print and into the room; without a keychain he starts half a metre in front of the camera
@@ -257,10 +266,10 @@ function tickRoom(c, dt) {
   else if (c.mode === 'drop') {
     const D = c.dropA; D.t += dt; _q.setFromEuler(_e.set(0, c.placed.yaw, 0)); const k = Math.min(D.t / DROP_S, 1);
     b.position.lerpVectors(D.from, c.placed.pos, k * k); b.quaternion.slerpQuaternions(D.q0, _q, easeOut(k)); b.scale.setScalar(c.size);
-    if (k >= 1) { sound.thud(); buzz([30, 30, 20]); dust.visible = true; dust.position.copy(c.placed.pos).y = 0.003; dust.userData = { t: 0, s: c.size * c.foot }; b.rotation.set(0, c.placed.yaw, 0); const first = !c.everPlaced; c.everPlaced = true; c.land(c.placed, first); setMode(c, 'play'); drawScore(); if (first) { tip(c.id === 'rider' ? 'Use the stick to ride' : ''); } }
+    if (k >= 1) { sound.thud(); buzz([30, 30, 20]); dust.visible = true; dust.position.copy(c.placed.pos).y = 0.003; dust.userData = { t: 0, s: c.size * c.foot }; b.rotation.set(0, c.placed.yaw, 0); const first = !c.everPlaced; c.everPlaced = true; c.land(c.placed, first); setMode(c, 'play'); drawScore(); if (first) { tip(c.tipText); } }
   } else if (c.mode === 'play') c.play(dt, t);
   const s = c.shadow, h = Math.max(b.position.y, 0), on = c.mode === 'play' || c.mode === 'drop' || (reticle.visible && c.mode !== 'grow');
-  s.visible = on; if (on) { _e.setFromQuaternion(b.quaternion, 'YXZ'); s.position.set(b.position.x, 0.0015, b.position.z); s.rotation.y = _e.y; const f = c.size * (1 - 0.35 * clamp(h / c.size, 0, 1)); s.scale.set(c.shadowR[0] * f, c.shadowR[1] * f, 1); s.material.opacity = 0.32 * clamp(1 - h / (c.size * 1.5), 0.2, 1); }
+  s.visible = on && !!c.shadowR; if (s.visible) { _e.setFromQuaternion(b.quaternion, 'YXZ'); s.position.set(b.position.x, 0.0015, b.position.z); s.rotation.y = _e.y; const f = c.size * (1 - 0.35 * clamp(h / c.size, 0, 1)); s.scale.set(c.shadowR[0] * f, c.shadowR[1] * f, 1); s.material.opacity = 0.32 * clamp(1 - h / (c.size * 1.5), 0.2, 1); }
   if (c.fx) c.fx(dt);
 }
 // the floor: a ray from just below the middle of the screen to the plane y = 0 (8th Wall's world-effects approach)
@@ -289,7 +298,7 @@ function tapAt(x, y) {
 }
 
 // ---------------------------------------------------------------- the buttons
-$('b-action').onclick = () => { sound.init(); if (cur.mode === 'ready') launch(cur); else if (cur.mode === 'placing') placeIt(); else if (cur.mode === 'find') launch(cur, true); };
+$('b-action').onclick = () => { sound.init(); if (cur.mode === 'ready') launch(cur); else if (cur.mode === 'placing') placeIt(); else if (cur.mode === 'play' && cur.send) cur.send(); else if (cur.mode === 'find') launch(cur, true); };
 $('b-move').onclick = toPlacing;
 $('b-horn').onclick = () => { sound.init(); if (cur.horn) cur.horn(); };
 $('b-boost').addEventListener('pointerdown', (e) => { e.preventDefault(); sound.init(); if (cur.boost && cur.mode === 'play') cur.boost(); });
@@ -308,13 +317,19 @@ function syncUi() {
   if (!driving && joy.id != null) joyEnd();
   const lonely = m === 'find' && camStartAt && now - findSince > 7000;
   let act = '', off = false;
-  if (m === 'ready' && c.A.visible) act = c.action; else if (m === 'placing') { act = 'Place it'; off = !reticle.visible || !steady(); } else if (lonely) act = 'No keychain? Ride without it';
-  show('b-action', !!act); if (act) { text('b-action', act); $('b-action').disabled = off; $('b-action').classList.toggle('quiet', m === 'find'); }
-  if (m === 'placing') { if ($('sizes').dataset.id !== c.id) setSizes(); [...$('sizes').children].forEach((b, i) => b.setAttribute('aria-pressed', String(Math.abs(c.sizes[i][1] - c.size) < 0.01))); text('size', `${Math.round(c.size * 100)} cm long · pinch to resize`); }
+  if (m === 'ready' && c.A.visible) act = c.action; else if (m === 'placing') { act = 'Place it'; off = !reticle.visible || !steady(); } else if (lonely) act = c.free; else if (m === 'play' && c.playAction) act = c.playAction;
+  show('b-action', !!act); if (act) { text('b-action', act); $('b-action').disabled = off; $('b-action').classList.toggle('quiet', m === 'find' || m === 'play'); }
+  if (m === 'placing') { if ($('sizes').dataset.id !== c.id) setSizes(); [...$('sizes').children].forEach((b, i) => b.setAttribute('aria-pressed', String(Math.abs(c.sizes[i][1] - c.size) < 0.01))); text('size', `${c.size >= 1 ? c.size.toFixed(1) + ' m' : Math.round(c.size * 100) + ' cm'} long · pinch to resize`); }
   let h = ''; const slip = !c.onPrint && limitedSince && now - limitedSince > 1500;
-  if (slip) h = 'Move your phone slowly'; else if (m === 'find') h = camStartAt ? c.find : ''; else if (m === 'ready' && !c.A.visible) h = 'Point at your keychain again'; else if (m === 'placing') h = !reticle.visible ? 'Point at the floor' : steady() ? '' : 'Hold still a moment'; else if (now < tipUntil) h = tipText;
+  if (slip) h = 'Move your phone slowly'; else if (m === 'find') h = camStartAt ? c.find : ''; else if (m === 'ready' && !c.A.visible) h = c.again; else if (m === 'placing') h = !reticle.visible ? 'Point at the floor' : steady() ? '' : 'Hold still a moment'; else if (now < tipUntil) h = tipText;
   hint(h);
+  CHARMS.forEach((o, i) => { const b = $('switch').children[i]; if (!b) return; b.setAttribute('aria-pressed', String(o === c)); b.classList.toggle('live', !o.onPrint); b.classList.toggle('found', o !== c && o.onPrint && o.A.visible); });
 }
+// the keychain switcher: pick what the buttons control. Everything you have placed stays where it is
+CHARMS.forEach((c) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', c.name); b.innerHTML = `<img src="${BASE}${c.thumb}" alt="">`; b.onclick = () => { sound.init(); sound.click(); select(c); track('vn_switch', { id: c.id }); }; $('switch').appendChild(b); });
+// what the guide says about a place
+function card(o) { show('card', !!o); if (o) { text('card-t', o.title); text('card-b', o.body); text('card-n', `${o.n} of ${o.of} stamps`); } }
+$('card-x').onclick = () => { sound.click(); card(null); };
 function drawScore() {
   const s = cur.score && cur.mode === 'play' ? cur.score() : null; show('score', !!s && !s.done); show('result', !!s && s.done);
   if (s) { text('score-t', s.text); if (s.done) { text('res-time', s.time); text('res-best', s.best ? `Best ${s.best}` : ''); } }
@@ -442,7 +457,7 @@ const appModule = (data) => ({
   onException: (e) => {
     diag.errors.push('XR: ' + (typeof e === 'object' ? JSON.stringify(e) : String(e)).slice(0, 200)); flushDiag(true, true); const msg = String((e && e.message) || (typeof e === 'object' ? JSON.stringify(e) : e));
     if (!camStartAt && /session manager|not supported|unsupported|device/i.test(msg)) return openOnPhone();
-    if (e && e.type === 'permission') return showError('Motion access is needed', 'Your phone\'s motion sensors keep the scooter on your floor. Allow motion and orientation access (on iPhone, tap Allow when asked), then try again.');
+    if (e && e.type === 'permission') return showError('Motion access is needed', 'Your phone\'s motion sensors keep everything in place on your floor. Allow motion and orientation access (on iPhone, tap Allow when asked), then try again.');
     showError('Something went wrong', msg);
   },
   listeners: [

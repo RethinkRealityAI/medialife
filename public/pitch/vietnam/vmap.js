@@ -6,7 +6,7 @@ import { Kit, flat, poly, roundRect, decal, flag, FONT } from './kit.js';
 export const PLATE = { w: 0.9, h: 1.18, x: 0.04, z: 0.035 };
 const TOP = 0.05;                                 // land height
 export const PLACES = [
-  { id: 'hanoi', name: 'Hà Nội', at: [-0.03, 0.345], fact: 'The capital for more than a thousand years. The red pavilion is Khuê Văn Các, at the Temple of Literature.' },
+  { id: 'hanoi', name: 'Hà Nội', at: [-0.03, 0.345], fact: 'The capital, founded as Thăng Long in 1010. The red pavilion is Khuê Văn Các, at the Temple of Literature.' },
   { id: 'halong', name: 'Vịnh Hạ Long', at: [0.13, 0.285], sea: true, fact: 'Limestone islands rising out of a green sea. A UNESCO World Heritage Site since 1994.' },
   { id: 'hue', name: 'Huế', at: [0.052, 0.085], fact: 'The old imperial city on the Perfume River. Its monuments joined the UNESCO list in 1993.' },
   { id: 'danang', name: 'Đà Nẵng', at: [0.215, 0.035], sea: true, fact: 'Beaches, mountains and the Golden Bridge, held up by two giant stone hands.' },

@@ -35,7 +35,7 @@ export function star(r = 1, inner = 0.382) { const a = []; for (let i = 0; i < 1
 export function decal(w, px, py, draw, opt = {}) {
   const c = document.createElement('canvas'); c.width = px; c.height = py; const g = c.getContext('2d'); draw(g, px, py);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * py / px), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.02, side: opt.side || THREE.FrontSide, toneMapped: false }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * py / px), new THREE.MeshBasicMaterial({ map: t, transparent: !opt.solid, alphaTest: opt.solid ? 0.5 : 0.02, side: opt.side || THREE.FrontSide, toneMapped: false }));
   m.frustumCulled = false; m.userData.redraw = (fn) => { g.clearRect(0, 0, px, py); fn(g, px, py); t.needsUpdate = true; }; return m;
 }
 // the red flag with the gold star, as a waving cloth: hoist edge at x = 0, cloth runs to -x

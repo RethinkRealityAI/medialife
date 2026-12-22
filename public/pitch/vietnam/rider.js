@@ -50,7 +50,7 @@ function rampMesh() {
 
 export function makeRider(C) {
   const def = {
-    id: 'rider', target: 'vn-rider', name: 'Scooter', action: 'Take it for a ride', find: 'Point at the scooter keychain',
+    id: 'rider', target: 'vn-rider', name: 'Scooter', action: 'Take it for a ride', find: 'Point at the scooter keychain', again: 'Point at the scooter keychain', free: 'No keychain? Ride without it', thumb: 'art/thumb-rider.webp', tipText: 'Use the stick to ride',
     w: 0.0436, h: 0.070, frameH: 0.070, sil: 'art/sil-rider.png',
     base: new THREE.Vector3(0, -0.034, 0), tilt: -0.05, unit: 0.0436, pop: 0.013, flatZ: 0.05,
     size: 0.35, min: 0.18, max: 1.9, sizes: [['Toy', 0.35], ['Big', 0.9], ['Life size', 1.9]], foot: 0.5, rise: 0.35, yawOff: 0,

@@ -66,7 +66,7 @@ export function buildStreet(L, { base = true } = {}) {
   const body = k.mesh(), glowMat = flat({ emissive: '#ffb84a', emissiveIntensity: 0, roughness: 0.35 }), lanMat = flat({ emissive: '#ff8a3a', emissiveIntensity: 0.15, roughness: 0.6 });
   const glow = g.mesh(glowMat), lanterns = lan.mesh(lanMat);
   // the Le Duan sign, as on the print
-  const sign = decal(0.42, 420, 215, (c, w, h) => { c.fillStyle = '#1467b8'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 7; c.strokeRect(9, 9, w - 18, h - 18); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `700 50px ${FONT}`; c.fillText('PHỐ', w / 2, 78); c.font = `800 74px ${FONT}`; c.fillText('LÊ DUẨN', w / 2, 160); }, { side: THREE.DoubleSide });
+  const sign = decal(0.42, 420, 215, (c, w, h) => { c.fillStyle = '#1467b8'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 7; c.strokeRect(9, 9, w - 18, h - 18); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `700 50px ${FONT}`; c.fillText('PHỐ', w / 2, 78); c.font = `800 74px ${FONT}`; c.fillText('LÊ DUẨN', w / 2, 160); }, { side: THREE.DoubleSide, solid: true });
   sign.position.set(0.72, 1.02, 0.03);
   root.add(body, glow, lanterns, sign);
   root.userData = { lights(kv) { glowMat.emissiveIntensity = kv * 0.95; lanMat.emissiveIntensity = 0.15 + kv * 0.85; }, tapMeshes: [body, glow, lanterns] };
@@ -102,12 +102,12 @@ export function buildTrain(cars = 2) {
     const z0 = -LL - 0.05 - c * 0.93; k.shape('#1b7bb0', prof(Wd - 0.02, 0.64, 0.2), 0.86, 0, H0, z0 - 0.87, undefined, 0.01); k.box('#2b2b33', 0.06, 0.05, 0.09, 0, 0.17, z0 + 0.03); side(z0 - 0.01, 0.86, false); k.box(BLUED, Wd, 0.05, 0.86, 0, H0 - 0.01, z0 - 0.435);
     k.box('#d7e7ee', 0.2, 0.03, 0.5, 0, 0.775, z0 - 0.43);
   }
-  const mat = flat({ roughness: 0.42 }), gm = flat({ emissive: '#ffd98a', emissiveIntensity: 0.12, roughness: 0.25 });
+  const mat = flat({ roughness: 0.75 }), gm = flat({ emissive: '#ffd98a', emissiveIntensity: 0.12, roughness: 0.25 });
   const body = k.mesh(mat), glow = g.mesh(gm);
   const wk = new Kit(); wk.cyl('#22313c', 0.062, 0.062, 0.035, 0, 0, 0, [0, 0, Math.PI / 2], 18); wk.cyl('#8fd0ea', 0.036, 0.036, 0.042, 0, 0, 0, [0, 0, Math.PI / 2], 12); wk.box('#22313c', 0.044, 0.1, 0.014); const wg = wk.mesh(mat);
   const zs = [-0.16, -0.3, -0.66, -0.8]; for (let c = 0; c < cars; c++) for (const z of [-0.14, -0.28, -0.58, -0.72]) zs.push(-LL - 0.05 - c * 0.93 + z);
   const inst = new THREE.InstancedMesh(wg.geometry, mat, zs.length * 2); inst.frustumCulled = false;
-  const plate = decal(0.115, 230, 60, (c, w, h) => { c.fillStyle = '#17324a'; c.beginPath(); c.roundRect(2, 2, w - 4, h - 4, 26); c.fill(); c.fillStyle = '#fff'; c.font = `800 38px ${FONT}`; c.textAlign = 'center'; c.fillText('D19E', w / 2, 44); }); plate.position.set(0, 0.452, Zf + 0.014);
+  const plate = decal(0.115, 230, 60, (c, w, h) => { c.fillStyle = '#17324a'; c.beginPath(); c.roundRect(2, 2, w - 4, h - 4, 26); c.fill(); c.fillStyle = '#fff'; c.font = `800 38px ${FONT}`; c.textAlign = 'center'; c.fillText('D19E', w / 2, 44); }, { solid: true }); plate.position.set(0, 0.452, Zf + 0.014);
   root.add(body, glow, inst, plate);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), ax = new THREE.Vector3(1, 0, 0), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   root.userData = {
@@ -126,7 +126,7 @@ export function buildGate(back) {
   k.box(RED, 0.8, 0.13, 0.05, 0, 1.03, 0);
   const t = decal(0.72, 720, 110, (c, w, h) => { c.fillStyle = '#fff4dd'; c.font = `900 82px ${FONT}`; c.textAlign = 'center'; c.fillText('HÀ NỘI', w / 2, 85); }); t.position.set(0, 1.03, 0.027);
   const t2 = t.clone(); t2.rotation.y = Math.PI; t2.position.z = -0.027;
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.96), new THREE.MeshBasicMaterial({ color: '#58b4dd', side: THREE.DoubleSide, toneMapped: false })); sky.position.set(0, 0.49, back ? -0.012 : 0.012);
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.96), new THREE.MeshBasicMaterial({ color: '#58b4dd', side: THREE.DoubleSide, toneMapped: false })); sky.position.set(0, 0.49, -0.012);
   const cl = new Kit(); for (const [x, y, r] of [[-0.18, 0.78, 0.07], [-0.1, 0.8, 0.09], [-0.01, 0.77, 0.06], [0.2, 0.62, 0.05], [0.26, 0.64, 0.06]]) cl.add(new THREE.CircleGeometry(r, 18), '#d7eef8', [x, y, 0]);
   const clouds = cl.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false })); clouds.position.z = back ? -0.008 : 0.016; const c2 = clouds.clone(); c2.position.z = back ? -0.016 : 0.008;
   g.add(k.mesh(), t, t2, sky, clouds, c2); return g;
