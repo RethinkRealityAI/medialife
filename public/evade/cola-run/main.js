@@ -20,15 +20,15 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { addArcadeCabinet } from "./arcade-cabinet.js?v=2";
-import { setupHideoutPortal } from "./hideout-portal.js?v=6";
+import { addArcadeCabinet } from "./arcade-cabinet.js?v=3";
+import { setupHideoutPortal } from "./hideout-portal.js?v=7";
 import { worldHealth } from "/evade/xr/world-health.js?v=2";
 import { ColaCapture } from "/evade/cola-run-lab/assets/capture-core.js?v=5";
 import {
   OrbHuntGame,
   CollectorHubMode,
   LabContext,
-} from "/evade/cola-run-lab/assets/orb-hunt-game.js?v=9";
+} from "/evade/cola-run-lab/assets/orb-hunt-game.js?v=10";
 
 window.THREE = THREE; // XR8.Threejs.pipelineModule() looks for a global THREE
 
@@ -195,10 +195,17 @@ const xrReady = new Promise((res) =>
 );
 const boboReady = loader.loadAsync(BOBO_URL);
 const startBtn = $("start");
+let loaded = 0;
+for (const part of [xrReady, boboReady, document.fonts?.ready])
+  Promise.resolve(part).then(
+    () => ($("load").firstElementChild.style.width = `${8 + (++loaded / 3) * 92}%`),
+    () => {},
+  );
 Promise.all([xrReady, boboReady])
   .then(() => {
     startBtn.disabled = false;
     startBtn.textContent = "Start";
+    $("load").classList.add("done");
   })
   .catch((e) => showError("Couldn't load the game", String(e?.message || e)));
 setTimeout(() => {
@@ -330,6 +337,47 @@ function setEmote(name) {
   if (emote) emoteActs[emote].reset();
 }
 
+// The look and the words of the game's own screens (the TypeScript holds the layout). Pictures are rendered from
+// the real Bobo and Eclipse can models by scripts/cola-run-art/, no generated images.
+const ART = "/evade/cola-run/assets/";
+function dressGame(g) {
+  g.introImage.value = ART + "intro.webp";
+  g.timeoutImage.value = ART + "timeout.webp";
+  // Mode colours: gold for the round, can blue for the lounge, lamp orange for Bobo's room.
+  g.uiAccent.value = [0.957, 0.784, 0.384];
+  g.loungeAccent.value = [0.56, 0.78, 0.918];
+  g.hideoutAccent.value = [0.91, 0.6, 0.31];
+  // Painted rings on the floor under each can, and the swirl that opens when you win.
+  g.beaconColor.value = [0.984, 0.965, 0.918];
+  g.beaconIntensity.value = 0.95;
+  g.portalColorInner.value = [0.56, 0.78, 0.918];
+  g.portalColorMid.value = [0.247, 0.455, 0.788];
+  g.portalColorEdge.value = [0.984, 0.965, 0.918];
+  for (const k of ["rewardColorA", "rewardColorB", "rewardIconColor"]) g[k].value = "#f4c862";
+  g.rewardElectric.value = false;
+  g.rewardModalAnimate.value = false;
+
+  g.introBody.value = "Bobo's cans are all over your floor. Grab enough before time runs out!";
+  g.introButtonLabel.value = "Let's go";
+  const rows = [
+    ["Grab the cans", "Run into one to pick it up. Look for the ring on the floor."],
+    ["Fill the bar", "Your cans so far, and your goal."],
+    ["Beat the clock", "It turns red when time is nearly up."],
+    ["Need a break?", "Tap the pause button, top right."],
+  ];
+  rows.forEach(([title, text], i) => {
+    g[`legend${i + 1}Title`].value = title;
+    g[`legend${i + 1}Text`].value = text;
+  });
+  g.legend1IconImage.value = ART + "can.webp";
+  g.legend4IconImage.value = ART + "pause.svg";
+  g.placeHintText.value = "Point at the floor, then tap Place";
+  g.placeHintTip.value = "Pinch to make the board bigger or smaller";
+  g.timeoutTitle.value = "Time's up!";
+  g.timeoutBody.value = "Bobo needs a nap. Give it another go?";
+  g.timeoutRetryLabel.value = "Try again";
+}
+
 async function buildScene(xr) {
   ({ scene, camera, renderer } = xr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -368,13 +416,13 @@ async function buildScene(xr) {
 
   anchor.visible = false;
   scene.add(anchor);
-  // Arena edge: where Bobo can run (the joystick stops him there).
+  // Arena edge: where Bobo can run (the joystick stops him there). Chalk white, like a court line.
   const edge = new THREE.Mesh(
     new THREE.RingGeometry(ARENA - 0.15, ARENA, 96),
     new THREE.MeshBasicMaterial({
-      color: 0x4fd6e8,
+      color: 0xfbf6ea,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.8,
       depthWrite: false,
     }),
   );
@@ -455,7 +503,12 @@ async function buildScene(xr) {
   for (const [id, name] of Object.entries(EMOTE_FOR))
     ctx.addClip(id, { play: () => setEmote(name), stop: () => emote === name && setEmote(null) });
 
-  game = new OrbHuntGame(ctx, { maxOrbs: 32, orbDetail: 32, pickupModel: COLA_URL });
+  game = new OrbHuntGame(ctx, {
+    maxOrbs: 32,
+    orbDetail: 32,
+    pickupModel: COLA_URL,
+    rewardModalImage: ART + "win.webp",
+  });
   anchor.add(game.element);
   ctx.addComponent("game", game);
   game.playerNode.value = "player";
@@ -465,7 +518,7 @@ async function buildScene(xr) {
   game.placementEnabled.value = true;
   game.placementAnchor.value = "anchor";
   game.logoImage.value = "/brand/medialife-wordmark.webp";
-  game.introImage.value = "/evade/cola-run-lab/assets/cola-run-intro.webp";
+  dressGame(game);
   game.licencesUrl.value = "/evade/licences/";
   // Bottom row (Dapo, 2026-11-17): Reset placement bottom left (always on), joystick centred, record + Bobo's
   // actions bottom right. The quick mute would share the bottom-left corner: Music / Sound stay in the menu.

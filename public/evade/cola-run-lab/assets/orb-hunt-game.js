@@ -504,21 +504,18 @@ uniform float uPhase;
 void main(){
   vec2  p = (vUv - 0.5) * 2.0;
   float r = length(p);
-  float outer = 1.0 - smoothstep(0.95, 1.0, r);
+  float aa = fwidth(r) * 1.2;
 
-  // static ring near the rim
-  float hw   = max(uRingWidth, 0.01);
-  float ring = 1.0 - smoothstep(0.0, hw, abs(r - 0.78));
-
-  // soft pool filling the middle
-  float pool = (1.0 - smoothstep(0.0, 0.85, r)) * uPoolStrength;
-
-  // one wave travelling outward
+  // Flat, like paint on the floor: a solid ring, a dot in the middle, and one
+  // thin ring that walks outward so a can still catches the eye across a room.
+  float hw   = max(uRingWidth, 0.01) * 0.5;
+  float ring = 1.0 - smoothstep(hw, hw + aa, abs(r - 0.74));
+  float pool = (1.0 - smoothstep(0.62, 0.62 + aa, r)) * uPoolStrength;
   float w    = fract(uTime * uWaveSpeed + uPhase);
-  float wave = (1.0 - smoothstep(0.0, 0.13, abs(r - w))) * (1.0 - w);
+  float wave = (1.0 - smoothstep(0.02, 0.02 + aa, abs(r - mix(0.74, 0.96, w)))) * (1.0 - w);
 
-  float a = (ring + pool + wave * 0.85) * uIntensity * outer;
-  gl_FragColor = vec4(uColor * a, a * uOpacity);
+  float a = clamp(max(max(ring, pool), wave * 0.8) * uIntensity, 0.0, 1.0);
+  gl_FragColor = vec4(uColor, a * uOpacity);
 }`
 );
 var PORTAL_VERT = (
@@ -588,51 +585,25 @@ vec2 rot(vec2 p, float t){
   return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
 }
 void main(){
+  // A flat, hand-painted swirl: three solid colours with hard edges, no glow.
+  // The core darkness, halo and star settings are kept as uniforms so saved
+  // scenes still load; only Radius, Swirl, Speed, Wobble and the colours draw.
   vec2  p = (vUv - 0.5) * 2.0;
   float r = length(p);
   float a = atan(p.y, p.x);
   float t = uTime * uSpeed;
-  vec2  ring = vec2(cos(a), sin(a)) * 2.4;
-  float wob  = fbm(ring + vec2(t * uEdgeWobbleSpeed)) - 0.5;
-  float R    = max(uRadius * (1.0 + wob * uEdgeWobble), 0.001);
-  float nr   = r / R;
-  float disc = 1.0 - smoothstep(0.93, 1.0, nr);
-  float twist = uSwirl * log(max(nr, 0.05)) - t;
-  vec2  sp    = rot(p / R, twist);
-  vec2 warp = vec2(
-    fbm(sp * uNoiseScale + vec2(0.0, t * 0.35)),
-    fbm(sp * uNoiseScale + vec2(5.2, 1.3) - t * 0.22)
-  );
-  float n = fbm(sp * uNoiseScale + (warp - 0.5) * uTurbulence);
-  float arms = 1.0 - abs(n * 2.0 - 1.0);
-  arms = pow(clamp(arms, 0.0, 1.0), uArmSharpness);
-  float hole = smoothstep(0.0, max(uCoreSize, 0.001), nr);
-  float rim  = pow(clamp(nr, 0.0, 1.0), uRimPower);
-  float body = arms * hole * (0.30 + 0.70 * rim);
-  float lip  = smoothstep(0.55, 1.0, nr) * rim * uRimIntensity;
-  float energy = (body + lip) * disc;
-  vec2  g  = p * uStarDensity;
-  vec2  gi = floor(g);
-  vec2  gf = fract(g) - 0.5;
-  float h  = hash21(gi);
-  vec2  jitter = (vec2(hash21(gi + 1.7), hash21(gi + 4.3)) - 0.5) * 0.7;
-  float star = step(0.90, h) * smoothstep(0.16, 0.0, length(gf - jitter));
-  star *= 0.45 + 0.55 * sin(uTime * 2.6 + h * TAU * 9.0);
-  star *= disc * smoothstep(0.0, 0.35, nr) * (1.0 - smoothstep(0.75, 1.0, nr));
-  float halo = exp(-pow(max(nr - 0.92, 0.0) / max(uHaloSize, 0.001), 1.6)) *
-               smoothstep(0.45, 1.0, nr) * uHaloIntensity;
-  float k = clamp(energy, 0.0, 1.6);
-  float hueMix = smoothstep(uHueBlend - 0.35, uHueBlend + 0.35, nr);
-  vec3 hue = mix(uColorInner, uColorMid, hueMix);
-  vec3 col = mix(uColorCore, hue,        smoothstep(0.02, 0.50, k));
-  col      = mix(col,        uColorEdge, smoothstep(0.50, 1.10, k));
-  col *= energy;
-  col += uColorEdge * (star * uStarIntensity + halo);
-  col += hue * halo * 0.45;
-  col *= uBrightness;
-  float alpha = clamp(energy + halo + star * uStarIntensity, 0.0, 1.0);
-  alpha = max(alpha, disc * uCoreDarkness);
-  gl_FragColor = vec4(col, alpha * uOpacity);
+  float wob = fbm(vec2(cos(a), sin(a)) * 2.4 + vec2(t * uEdgeWobbleSpeed)) - 0.5;
+  float R   = max(uRadius * (1.0 + wob * uEdgeWobble), 0.001);
+  float nr  = r / R;
+  float aa  = fwidth(nr) * 1.2;
+  float disc = 1.0 - smoothstep(1.0 - aa, 1.0, nr);
+  // Two arms, a little uneven so the curl looks drawn rather than computed.
+  float s = sin(a * 2.0 + uSwirl * 2.6 * nr - t * 5.0 + (fbm(p * 2.0) - 0.5) * 0.9);
+  float sa = fwidth(s) * 1.2;
+  vec3 col = mix(uColorMid, uColorInner, smoothstep(0.05 - sa, 0.05 + sa, s));
+  col = mix(uColorCore, col, smoothstep(0.16 - aa, 0.16 + aa, nr));
+  col = mix(col, uColorEdge, smoothstep(0.88 - aa, 0.88 + aa, nr));
+  gl_FragColor = vec4(col, disc * uOpacity);
 }`
 );
 function setColor(target, v) {
@@ -1530,10 +1501,10 @@ var _OrbHuntGame = class _OrbHuntGame extends Group2 {
      * @zgrouppriority 195
      * @zpriority 38
      * @ztype text-multiline
-     * @zdefault Lose tracking later? Tap Reset placement, bottom right.
+     * @zdefault Lose tracking later? Tap Reset placement.
      */
     __publicField(this, "placeHintTip", new Observable(
-      "Lose tracking later? Tap Reset placement, bottom right.",
+      "Lose tracking later? Tap Reset placement.",
       () => this._syncPlacement()
     ));
     /**
@@ -3174,6 +3145,17 @@ var _OrbHuntGame = class _OrbHuntGame extends Group2 {
      */
     __publicField(this, "timeoutTitle", new Observable("Out of time", () => this._syncTimeoutModal()));
     /**
+     * Picture at the top of the panel, instead of the drawn clock. Pick a
+     * project file or paste a URL. Leave empty for the clock.
+     *
+     * @zui
+     * @zgroup Game Timeout
+     * @zgrouppriority 163
+     * @zpriority 85
+     * @ztype file *.png *.jpg *.jpeg *.webp
+     */
+    __publicField(this, "timeoutImage", new Observable("", () => this._syncTimeoutModal()));
+    /**
      * The line under the heading. Say what happened in the player's terms.
      *
      * @zui
@@ -4061,7 +4043,7 @@ var _OrbHuntGame = class _OrbHuntGame extends Group2 {
     });
     __publicField(this, "_portalU", {
       uTime: { value: 0 },
-      uColorCore: { value: new THREE2.Color(0.02, 0.04, 0.09) },
+      uColorCore: { value: new THREE2.Color(0.09, 0.075, 0.06) },
       uColorInner: { value: new THREE2.Color(0.08, 0.82, 0.76) },
       uColorMid: { value: new THREE2.Color(0.11, 0.44, 0.94) },
       uColorEdge: { value: new THREE2.Color(0.81, 0.91, 1) },
@@ -4223,7 +4205,6 @@ var _OrbHuntGame = class _OrbHuntGame extends Group2 {
       fragmentShader: BEACON_FRAG,
       transparent: true,
       depthWrite: false,
-      blending: THREE2.AdditiveBlending,
       side: THREE2.DoubleSide
     });
     this._beaconMat.toneMapped = false;
@@ -5484,6 +5465,17 @@ var _OrbHuntGame = class _OrbHuntGame extends Group2 {
     if (!this._toWrap) return;
     const q = (sel) => this._toWrap.querySelector(sel);
     q(".ohg-toTitle").textContent = this.timeoutTitle.value;
+    const art = q(".ohg-toArt");
+    const src = this.timeoutImage.value.trim();
+    let img = art.querySelector("img");
+    if (src && !img) {
+      img = document.createElement("img");
+      img.alt = "";
+      art.appendChild(img);
+    }
+    if (src && img && img.getAttribute("src") !== src) img.src = src;
+    if (!src) img?.remove();
+    art.classList.toggle("ohg-photo", !!src);
     const body = q(".ohg-toBody");
     body.textContent = this.timeoutBody.value;
     body.style.display = this.timeoutBody.value.trim() ? "" : "none";
@@ -5618,44 +5610,16 @@ var _OrbHuntGame = class _OrbHuntGame extends Group2 {
     this._rwModalWrap.classList.toggle("ohg-rwmFrosted", this.rewardModalGlass.value);
   }
   /**
-   * The default artwork: a gold medallion, drawn rather than shipped.
-   *
-   * A bundled PNG would be another asset to load and would blur when the modal
-   * scales up on a tablet. The metal read comes from three things a flat gold
-   * fill doesn't give you: a diagonal gradient with a light band across the
-   * middle, a darker rim with a bright inner edge, and a specular highlight
-   * that sits off-centre.
+   * The default artwork: a flat gold medal, drawn rather than shipped, for a
+   * scene with no Reward Modal Image. Solid colours only (house rule).
    */
   static _goldBadgeSvg() {
     return `
     <svg viewBox="0 0 120 120" class="ohg-rwmBadge" aria-hidden="true">
-      <defs>
-        <linearGradient id="ohgGold" x1="18%" y1="0%" x2="82%" y2="100%">
-          <stop offset="0%"   stop-color="#fff3c4"/>
-          <stop offset="22%"  stop-color="#f7d982"/>
-          <stop offset="24%"  stop-color="#f2ca63"/>
-          <stop offset="46%"  stop-color="#c9922b"/>
-          <stop offset="55%"  stop-color="#ffe9a8"/>
-          <stop offset="70%"  stop-color="#d9a13c"/>
-          <stop offset="100%" stop-color="#8a5f16"/>
-        </linearGradient>
-        <linearGradient id="ohgRim" x1="0%" y1="0%" x2="60%" y2="100%">
-          <stop offset="0%"   stop-color="#ffe9a8"/>
-          <stop offset="50%"  stop-color="#a4761f"/>
-          <stop offset="100%" stop-color="#6d4a12"/>
-        </linearGradient>
-        <radialGradient id="ohgSpec" cx="34%" cy="28%" r="42%">
-          <stop offset="0%"   stop-color="#ffffff" stop-opacity=".85"/>
-          <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <circle cx="60" cy="60" r="52" fill="url(#ohgRim)"/>
-      <circle cx="60" cy="60" r="45" fill="url(#ohgGold)"/>
-      <circle cx="60" cy="60" r="45" fill="none" stroke="#fff2c9"
-              stroke-opacity=".55" stroke-width="1.5"/>
+      <circle cx="60" cy="60" r="52" fill="#a8741d"/>
+      <circle cx="60" cy="60" r="44" fill="#f4c862"/>
       <path d="M60 30l7.6 15.9 17.2 2.5-12.5 12.4 3 17.4L60 70l-15.3 8.2 3-17.4
-               L35.2 48.4l17.2-2.5L60 30z" fill="#fff6d8" fill-opacity=".92"/>
-      <circle cx="60" cy="60" r="52" fill="url(#ohgSpec)"/>
+               L35.2 48.4l17.2-2.5L60 30z" fill="#fff6d8"/>
     </svg>`;
   }
   _duckHud(on) {
@@ -7141,7 +7105,7 @@ var _OrbHuntGame = class _OrbHuntGame extends Group2 {
       const main = hint.querySelector(".ohg-hintMain");
       const tip = hint.querySelector(".ohg-hintTip");
       const mainTxt = this.placeHintText.value;
-      const tipTxt = this._shell && this.placeHintTip.value.trim() ? "Lose tracking later? Open BOBO OS and tap Move scene." : this.placeHintTip.value;
+      const tipTxt = this.placeHintTip.value;
       if (main) {
         main.textContent = mainTxt;
         main.style.display = mainTxt.trim() ? "" : "none";
@@ -7584,31 +7548,32 @@ var _OrbHuntGame = class _OrbHuntGame extends Group2 {
 };
 __publicField(_OrbHuntGame, "_STYLE_ID", "ohg-styles");
 __publicField(_OrbHuntGame, "_CSS", `
+@font-face{font-family:"EV Montserrat";src:url(/evade/cola-run/assets/montserrat.woff2) format("woff2");font-weight:600 900;font-style:normal;font-display:swap}
+@font-face{font-family:"EV Montserrat";src:url(/evade/cola-run/assets/montserrat-black-italic.woff2) format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
 /* Scoped box-sizing reset. This CSS is injected into the host page, which may
    not have a global reset \u2014 without this, padding is added on top of the
    modal's max-height and a short landscape viewport overflows. */
 .ohg-root,.ohg-anchor,.ohg-layer,.ohg-rwLayer,.ohg-cdLayer,
 .ohg-root *,.ohg-anchor *,.ohg-layer *,.ohg-rwLayer *,.ohg-cdLayer *{box-sizing:border-box}
 /* ---- 3-2-1 before a round (pointer-transparent: the joystick stays live) ---- */
-.ohg-cdLayer{--ohg-accent:#4fd6e8;--ohg-accentRgb:79,214,232;position:absolute;left:0;top:0;width:100%;height:100%;
+.ohg-cdLayer{--ohg-accent:#f4c862;--ohg-accentRgb:244,200,98;position:absolute;left:0;top:0;width:100%;height:100%;
   display:grid;place-items:center;pointer-events:none!important;opacity:0;visibility:hidden;
   transition:opacity .3s,visibility 0s .3s;
-  background:radial-gradient(ellipse at 50% 45%,rgba(6,9,14,.55) 0%,rgba(6,9,14,.22) 45%,transparent 75%);
-  font:500 13px/1.4 ui-sans-serif,-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
+  background:rgba(6,9,14,.55);
+  font:600 13px/1.4 "EV Montserrat",-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
 .ohg-cdLayer *{pointer-events:none!important}
 .ohg-cdLayer.on{opacity:1;visibility:visible;transition:opacity .2s}
 .ohg-cd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 24px;margin-top:-6vh;text-align:center;color:#fff}
-.ohg-cdTitle{font-size:13px;font-weight:800;letter-spacing:.26em;text-transform:uppercase;color:var(--ohg-accent);
-  text-shadow:0 1px 10px rgba(0,0,0,.6)}
+.ohg-cdTitle{font-size:13px;font-weight:800;letter-spacing:.26em;text-transform:uppercase;color:var(--ohg-accent);}
 .ohg-cdNum{font-size:120px;line-height:1.05;font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
-  color:#fff;text-shadow:0 0 28px rgba(var(--ohg-accentRgb),.75),0 6px 26px rgba(0,0,0,.45)}
-.ohg-cdGo .ohg-cdNum{font-size:92px;color:var(--ohg-accent);text-shadow:0 0 30px rgba(var(--ohg-accentRgb),.9),0 6px 26px rgba(0,0,0,.45)}
-.ohg-cdSub{font-size:15px;font-weight:700;color:#eef8fb;max-width:300px;text-shadow:0 1px 10px rgba(0,0,0,.7)}
+  color:#fff;}
+.ohg-cdGo .ohg-cdNum{font-size:92px;color:var(--ohg-accent);}
+.ohg-cdSub{font-size:15px;font-weight:700;color:#ffffff;max-width:300px;}
 .ohg-cdPop{animation:ohgCdPop .9s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes ohgCdPop{0%{transform:scale(1.7);opacity:0}22%{transform:scale(1);opacity:1}100%{transform:scale(.96);opacity:1}}
 @media (prefers-reduced-motion:reduce){.ohg-cdPop{animation:none}}
-.ohg-root,.ohg-anchor{--ohg-accent:#4fd6e8;--ohg-accentRgb:79,214,232;padding:14px;
-  font:500 13px/1.4 ui-sans-serif,-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
+.ohg-root,.ohg-anchor{--ohg-accent:#f4c862;--ohg-accentRgb:244,200,98;padding:14px;
+  font:600 13px/1.4 "EV Montserrat",-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
 /* Overrides #zcomponent-overlay > * { pointer-events:auto } from core CSS \u2014
    an ID selector we can't outrank with a class, and letting the HUD or a
    hidden modal layer eat canvas taps would break joystick input. */
@@ -7616,19 +7581,15 @@ __publicField(_OrbHuntGame, "_CSS", `
 /* Reads as a menu button at a glance \u2014 three bars \u2014 but the orb glows behind
    them so it still belongs to the game rather than to a settings dialog.
    The bars morph into a close X while the menu is open. */
-.ohg-icon{position:relative;width:54px;height:54px;border-radius:16px;cursor:pointer;padding:0;
+.ohg-icon{position:relative;width:54px;height:54px;border-radius:6px;cursor:pointer;padding:0;
   display:grid;place-items:center;overflow:hidden;
-  border:1px solid rgba(var(--ohg-accentRgb),.34);background:rgba(20,22,26,.86);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  transition:transform .18s,border-color .18s,box-shadow .18s}
-.ohg-icon:hover,.ohg-icon.on{transform:scale(1.06);border-color:var(--ohg-accent);
-  box-shadow:0 0 18px 2px rgba(var(--ohg-accentRgb),.28)}
+  border:1px solid rgba(var(--ohg-accentRgb),.34);background:rgba(28,26,25,.86);
+  transition:transform .18s,border-color .18s}
+.ohg-icon:hover,.ohg-icon.on{transform:scale(1.06);border-color:var(--ohg-accent);}
 .ohg-orb{position:absolute;width:34px;height:34px;border-radius:50%;
-  background:radial-gradient(circle at 36% 32%,#f2fbff 0%,rgb(var(--ohg-accentRgb)) 38%,rgba(var(--ohg-accentRgb),.45) 74%,#06121a 100%);
-  filter:blur(5px);opacity:.85;animation:ohgPulse 2.6s ease-in-out infinite}
+  background:rgb(var(--ohg-accentRgb));opacity:.85;animation:ohgPulse 2.6s ease-in-out infinite}
 .ohg-bars{position:relative;display:flex;flex-direction:column;gap:4px;align-items:center}
-.ohg-bars i{display:block;width:20px;height:2.5px;border-radius:2px;background:#f2fbff;
-  box-shadow:0 0 6px rgba(234,252,255,.9);transition:width .18s,transform .18s,opacity .18s}
+.ohg-bars i{display:block;width:20px;height:2.5px;border-radius:2px;background:#ffffff;transition:width .18s,transform .18s,opacity .18s}
 .ohg-bars i:nth-child(2){width:14px}
 .ohg-icon:hover .ohg-bars i:nth-child(2){width:20px}
 .ohg-icon.on .ohg-bars i:nth-child(1){transform:translateY(6.5px) rotate(45deg)}
@@ -7654,9 +7615,8 @@ __publicField(_OrbHuntGame, "_CSS", `
 .ohg-logo.ohg-logoTap .ohg-logoLink,
 .ohg-logo.ohg-logoTap .ohg-logoImg{pointer-events:auto}
 .ohg-logo.ohg-logoTap .ohg-logoImg{cursor:pointer;
-  transition:transform .16s ease,filter .16s ease}
-.ohg-logo.ohg-logoTap .ohg-logoImg:hover{transform:scale(1.04);
-  filter:drop-shadow(0 2px 14px rgba(0,0,0,.55))}
+  transition:transform .16s ease}
+.ohg-logo.ohg-logoTap .ohg-logoImg:hover{transform:scale(1.04);}
 .ohg-logo.ohg-logoTap .ohg-logoLink{display:block}
 .ohg-logo.ohg-logoTap .ohg-logoLink:focus-visible{outline:2px solid var(--ohg-accent);
   outline-offset:3px;border-radius:6px;pointer-events:auto}
@@ -7665,15 +7625,14 @@ __publicField(_OrbHuntGame, "_CSS", `
 }
 /* min(vmin, px) is set inline. vmin tracks the SHORTER viewport side, so the
    logo holds its size through a rotation instead of doubling in landscape. */
-.ohg-logoImg{display:block;height:auto;width:22vmin;
-  filter:drop-shadow(0 2px 10px rgba(0,0,0,.45))}
+.ohg-logoImg{display:block;height:auto;width:22vmin;}
 /* Kept as state hooks only \u2014 the offset itself is applied by the single
    .ohg-timeAnchor margin rule below, so these must NOT set margin. */
 /* @end logo */
 
-.ohg-hud{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 14px;border-radius:12px;
-  background:rgba(20,22,26,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid #2a2f38}
+.ohg-hud{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 14px;border-radius:6px;
+  background:rgba(28,26,25,.82);
+  border:1px solid #6d6964}
 .ohg-hud.ohg-centre{align-items:center}
 /* Drop the centred timer clear of the corner score block. A percentage in
    \`top\` resolves against the overlay's height, which is what we want; a
@@ -7718,11 +7677,10 @@ __publicField(_OrbHuntGame, "_CSS", `
 .ohg-hudLeft .ohg-lbl{text-align:left}
 .ohg-hudRight .ohg-hud{align-items:flex-end}
 .ohg-hudRight .ohg-lbl{text-align:right}
-.ohg-lbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#8a93a3;line-height:1}
+.ohg-lbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#c9c2b8;line-height:1}
 .ohg-valRow{display:flex;align-items:center;gap:8px}
 .ohg-hudOrb{width:22px;height:22px;border-radius:50%;flex:0 0 auto;
-  background:radial-gradient(circle at 36% 32%,#f2fbff 0%,rgb(var(--ohg-accentRgb)) 38%,rgba(var(--ohg-accentRgb),.45) 74%,#06121a 100%);
-  box-shadow:0 0 10px 2px rgba(var(--ohg-accentRgb),.5);animation:ohgPulse 2.6s ease-in-out infinite}
+  background:rgb(var(--ohg-accentRgb));animation:ohgPulse 2.6s ease-in-out infinite}
 .ohg-val{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ohg-accent);line-height:1.15}
 .ohg-val.ohg-big{font-size:38px}
 .ohg-val.ohg-warn{color:#ff8a6b}
@@ -7730,58 +7688,51 @@ __publicField(_OrbHuntGame, "_CSS", `
 .ohg-fill{height:100%;width:0%;border-radius:4px;background:var(--ohg-accent);
   transition:width .25s cubic-bezier(.4,0,.2,1)}
 
-.ohg-layer{--ohg-accent:#4fd6e8;--ohg-accentRgb:79,214,232;position:absolute;left:0;top:0;width:100%;height:100%;
+.ohg-layer{--ohg-accent:#f4c862;--ohg-accentRgb:244,200,98;position:absolute;left:0;top:0;width:100%;height:100%;
   pointer-events:none!important;opacity:0;transition:opacity .22s;
-  font:500 13px/1.4 ui-sans-serif,-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
+  font:600 13px/1.4 "EV Montserrat",-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
 .ohg-layer.on{opacity:1;pointer-events:auto!important}
-.ohg-scrim{position:absolute;inset:0;background:rgba(5,7,11,.66);
-  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.ohg-scrim{position:absolute;inset:0;background:rgba(14,11,9,.66);}
 .ohg-modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   max-height:calc(100% - 28px);overflow-y:auto;-webkit-overflow-scrolling:touch;
-  border-radius:20px;border:1px solid #2a2f38;box-shadow:0 26px 80px rgba(0,0,0,.72);color:#e8ecf2}
+  border-radius:8px;border:1px solid #6d6964;color:#ffffff}
 .ohg-legal{display:block;margin:14px auto 0;width:max-content;font-size:12px;color:rgba(255,255,255,.55);text-decoration:underline;text-underline-offset:2px}
 .ohg-legal[hidden]{display:none}
 .ohg-menu{position:relative;width:min(340px,calc(100% - 40px));padding:24px 22px 20px;
   display:flex;flex-direction:column;gap:9px;overflow:hidden;
-  background:
-    radial-gradient(120% 70% at 50% -18%, rgba(var(--ohg-accentRgb),.16) 0%, transparent 62%),
-    rgba(18,20,24,.975);
-  border-color:rgba(var(--ohg-accentRgb),.22);
-  box-shadow:0 26px 80px rgba(0,0,0,.72), 0 0 0 1px rgba(var(--ohg-accentRgb),.06) inset;
-  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  background:rgba(28,26,25,.975);
+  border-color:rgba(var(--ohg-accentRgb),.22);}
 /* hairline of accent light along the top edge */
 .ohg-menuGlow{position:absolute;top:0;left:0;right:0;height:1px;
-  background:linear-gradient(90deg,transparent,var(--ohg-accent),transparent);opacity:.85}
+  background:var(--ohg-accent);opacity:.85}
 .ohg-menuHead{display:flex;align-items:center;gap:11px}
 .ohg-menuOrb{width:26px;height:26px;border-radius:50%;flex:0 0 auto;
-  background:radial-gradient(circle at 36% 32%,#f2fbff 0%,rgb(var(--ohg-accentRgb)) 38%,rgba(var(--ohg-accentRgb),.45) 74%,#06121a 100%);
-  box-shadow:0 0 14px 3px rgba(var(--ohg-accentRgb),.45);animation:ohgPulse 2.6s ease-in-out infinite}
+  background:rgb(var(--ohg-accentRgb));animation:ohgPulse 2.6s ease-in-out infinite}
 .ohg-title{font-size:22px;font-weight:800;letter-spacing:-.01em}
 /* Status pill \u2014 this is what tells the player the clock has stopped, now that
    there's no Pause button to imply it. */
 .ohg-status{display:none;align-items:center;gap:8px;align-self:flex-start;
-  margin-top:2px;padding:7px 13px 7px 11px;border-radius:999px;
+  margin-top:2px;padding:7px 13px 7px 11px;border-radius:6px;
   font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
   color:var(--ohg-accent);background:rgba(var(--ohg-accentRgb),.13);
   border:1px solid rgba(var(--ohg-accentRgb),.38)}
 .ohg-status.ohg-on{display:flex}
 .ohg-status.ohg-good{color:#7ff0b8;background:rgba(127,240,184,.12);border-color:rgba(127,240,184,.38)}
 .ohg-status.ohg-warn{color:#ff8a6b;background:rgba(255,138,107,.12);border-color:rgba(255,138,107,.38)}
-.ohg-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:0 0 auto;
-  box-shadow:0 0 9px currentColor;animation:ohgBlink 1.6s ease-in-out infinite}
+.ohg-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:0 0 auto;animation:ohgBlink 1.6s ease-in-out infinite}
 @keyframes ohgBlink{0%,100%{opacity:1}50%{opacity:.28}}
-.ohg-msg{font-size:13px;color:#98a2b1;line-height:1.55;margin-bottom:8px}
+.ohg-msg{font-size:13px;color:#c9c2b8;line-height:1.55;margin-bottom:8px}
 /* One label treatment for every button: centred, white. Colour-coding the
    labels made Resume teal, Restart white and Claim near-black, which read as
    three different kinds of control rather than one menu. Emphasis now comes
    from the fill, the border and the glow \u2014 not from the text. */
-.ohg-btn{padding:14px 18px;border-radius:12px;border:1px solid #2a2f38;background:#1b1e24;color:#fff;
+.ohg-btn{padding:14px 18px;border-radius:6px;border:1px solid #6d6964;background:#3a3330;color:#fff;
   font:600 15px/1 inherit;cursor:pointer;transition:.15s;text-align:center;width:100%;
   /* The menu is a flex column that scrolls; without this, a short landscape
      viewport squashes every button instead of scrolling the list. */
   flex:0 0 auto}
 /* Hover brightens the frame, not the text \u2014 the label stays white. */
-.ohg-btn:hover:not(:disabled){border-color:var(--ohg-accent);background:#22262e}
+.ohg-btn:hover:not(:disabled){border-color:var(--ohg-accent);background:#3a3330}
 .ohg-btn:disabled{opacity:.32;cursor:default}
 .ohg-btn.ohg-primary{background:rgba(var(--ohg-accentRgb),.18);border-color:rgba(var(--ohg-accentRgb),.48);
   color:#fff}
@@ -7815,28 +7766,24 @@ __publicField(_OrbHuntGame, "_CSS", `
   --ohg-rowRgb:var(--ohg-loungeRgb,var(--ohg-altRgb,255,92,180));
   background:rgba(var(--ohg-rowRgb),.18);
   border-color:rgba(var(--ohg-rowRgb),.62);
-  color:#fff;
-  box-shadow:0 0 18px rgba(var(--ohg-rowRgb),.34),
-             inset 0 1px 0 rgba(255,255,255,.14)}
-.ohg-menu .ohg-btn.ohg-start{--ohg-rowRgb:var(--ohg-uiRgb,var(--ohg-altRgb,79,214,232))}
-.ohg-btn.ohg-hideout{--ohg-rowRgb:var(--ohg-hideRgb,255,196,46);
+  color:#fff;}
+.ohg-menu .ohg-btn.ohg-start{--ohg-rowRgb:var(--ohg-uiRgb,var(--ohg-altRgb,244,200,98))}
+.ohg-btn.ohg-hideout{--ohg-rowRgb:var(--ohg-hideRgb,244,200,98);
   display:flex;align-items:center;justify-content:center;gap:9px}
 .ohg-btn.ohg-hideout svg{width:18px;height:18px;flex:0 0 auto}
 .ohg-btn.ohg-lounge:hover:not(:disabled),
 .ohg-menu .ohg-btn.ohg-start:hover:not(:disabled),
 .ohg-btn.ohg-hideout:hover:not(:disabled){
   background:rgba(var(--ohg-rowRgb),.28);
-  border-color:rgba(var(--ohg-rowRgb),.85);
-  box-shadow:0 0 26px rgba(var(--ohg-rowRgb),.48),
-             inset 0 1px 0 rgba(255,255,255,.18)}
+  border-color:rgba(var(--ohg-rowRgb),.85);}
 
 
 /* The menu's close affordance. A 44px target in the corner, plus the scrim,
    replaces a Close row at the bottom of a list people had to scroll past. */
 .ohg-menuX{position:absolute;top:10px;right:10px;z-index:2;
-  width:38px;height:38px;padding:8px;border-radius:11px;
+  width:38px;height:38px;padding:8px;border-radius:5px;
   display:grid;place-items:center;cursor:pointer;
-  background:rgba(255,255,255,.05);border:1px solid #2a2f38;color:#c3ccd9}
+  background:rgba(255,255,255,.05);border:1px solid #6d6964;color:#eae3d8}
 .ohg-menuX:hover{background:rgba(255,255,255,.11);color:#fff;
   border-color:var(--ohg-accent)}
 .ohg-menuX svg{width:18px;height:18px}
@@ -7861,12 +7808,7 @@ __publicField(_OrbHuntGame, "_CSS", `
      clears 4.5:1 \u2014 see shadeForWhiteText. The hue still reads as the mode;
      the glow below carries it at full strength, where nothing has to be
      legible on top of it. */
-  background:linear-gradient(135deg,
-    var(--ohg-claimA,#2f6bff) 0%, var(--ohg-claimA,#2467f0) 46%,
-    var(--ohg-claimB,#1a63dd) 100%);
-  box-shadow:0 0 0 1px rgba(255,255,255,.34) inset,
-             0 8px 26px -6px rgba(var(--ohg-accentRgb),.75),
-             0 0 34px -8px rgba(var(--ohg-accentRgb),.65);
+  background:var(--ohg-claimA,#2467f0);
   animation:ohgClaimPulse 2.8s ease-in-out infinite}
 .ohg-btn.ohg-claim:hover:not(:disabled){color:#fff;filter:brightness(1.12)}
 .ohg-claimLbl{position:relative;z-index:1}
@@ -7877,48 +7819,43 @@ __publicField(_OrbHuntGame, "_CSS", `
    defect now that it's white. Keeping the highlight above the text band gets
    the same "this is live" read with none of that. */
 .ohg-claimGlow{position:absolute;top:0;height:30%;width:38%;left:-50%;
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+  background:rgba(255,255,255,.55);
   transform:skewX(-18deg);animation:ohgClaimSheen 3.6s ease-in-out infinite}
 /* The pulse animates the glow, so it has to carry the mode colour too \u2014 a
    hardcoded blue here left the button's halo blue in every mode while the
    fill changed underneath it. */
 @keyframes ohgClaimPulse{
-  0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.34) inset,
-                     0 8px 26px -6px rgba(var(--ohg-accentRgb),.75),
-                     0 0 34px -8px rgba(var(--ohg-accentRgb),.65)}
-  50%    {box-shadow:0 0 0 1px rgba(255,255,255,.5) inset,
-                     0 8px 30px -4px rgba(var(--ohg-accentRgb),.95),
-                     0 0 52px -6px rgba(var(--ohg-accentRgb),.85)}}
+  0%,100%{}
+  50%    {}}
 @keyframes ohgClaimSheen{0%{left:-50%}55%,100%{left:120%}}
 
 /* @end claim */
-.ohg-div{height:1px;background:#2a2f38;margin:4px 0}
+.ohg-div{height:1px;background:#6d6964;margin:4px 0}
 .ohg-toggle{display:flex;align-items:center;justify-content:space-between;padding:7px 2px;
   font-size:14px;cursor:pointer}
-.ohg-sw{position:relative;width:44px;height:26px;border-radius:999px;background:#2a2f38;
+.ohg-sw{position:relative;width:44px;height:26px;border-radius:6px;background:#6d6964;
   transition:background .18s;flex:0 0 auto}
 .ohg-sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
   background:#8892a4;transition:.18s}
 .ohg-sw.on{background:rgba(var(--ohg-accentRgb),.4)}
 .ohg-sw.on::after{left:21px;background:var(--ohg-accent)}
 
-.ohg-intro{width:min(560px,calc(100% - 28px));background:#14161a}
-.ohg-hero{position:relative;aspect-ratio:16/9;background:#10141a;overflow:hidden}
+.ohg-intro{width:min(560px,calc(100% - 28px));background:#1c1a19}
+.ohg-hero{position:relative;aspect-ratio:16/9;background:#1c1a19;overflow:hidden}
 .ohg-hero img{width:100%;height:100%;object-fit:cover;display:block}
 .ohg-hero::after{content:"";position:absolute;inset:0;
-  background:linear-gradient(to bottom,transparent 55%,#14161a 100%)}
+  background:#1c1a19}
 .ohg-introBody{padding:4px 24px 24px;position:relative;z-index:1;margin-top:-26px}
 .ohg-h1{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:0 0 8px}
-.ohg-lead{font-size:14px;line-height:1.6;color:#b8c1cf;margin:0 0 18px;white-space:pre-line}
+.ohg-lead{font-size:14px;line-height:1.6;color:#eae3d8;margin:0 0 18px;white-space:pre-line}
 .ohg-legend{display:flex;flex-direction:column;gap:13px;margin-bottom:22px}
 .ohg-row{display:flex;gap:13px;align-items:flex-start}
 .ohg-row strong{display:block;font-size:13.5px;font-weight:700;margin-bottom:2px}
-.ohg-row div>span{display:block;font-size:12.5px;line-height:1.5;color:#8a93a3}
-.ohg-ic{flex:0 0 42px;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;
-  background:#1b1e24;border:1px solid #2a2f38}
+.ohg-row div>span{display:block;font-size:12.5px;line-height:1.5;color:#c9c2b8}
+.ohg-ic{flex:0 0 42px;width:42px;height:42px;border-radius:5px;display:grid;place-items:center;
+  background:#3a3330;border:1px solid #6d6964}
 .ohg-legOrb{width:22px;height:22px;border-radius:50%;
-  background:radial-gradient(circle at 36% 32%,#f2fbff 0%,rgb(var(--ohg-accentRgb)) 38%,rgba(var(--ohg-accentRgb),.45) 74%,#06121a 100%);
-  box-shadow:0 0 10px 2px rgba(var(--ohg-accentRgb),.44)}
+  background:rgb(var(--ohg-accentRgb));}
 .ohg-legOrb.ohg-sm{width:15px;height:15px}
 /* Drinks can. Tinted from --ohg-accent so it follows the UI colour, built from
    flat shapes rather than gradients because it has to read at 26px: a necked
@@ -7935,13 +7872,11 @@ __publicField(_OrbHuntGame, "_CSS", `
 .ohg-legMenu{display:flex;flex-direction:column;gap:3px;align-items:center}
 .ohg-legMenu i{display:block;width:16px;height:2px;border-radius:2px;background:var(--ohg-accent)}
 .ohg-legMenu i:nth-child(2){width:11px}
-.ohg-legPad{width:22px;height:22px;border-radius:50%;border:1.5px solid #8a93a3;position:relative}
+.ohg-legPad{width:22px;height:22px;border-radius:50%;border:1.5px solid #c9c2b8;position:relative}
 .ohg-legPad::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;
   margin:-5px 0 0 -5px;border-radius:50%;background:rgba(var(--ohg-accentRgb),.6)}
 .ohg-legPortal{width:22px;height:22px;border-radius:50%;
-  background:conic-gradient(from 0deg,#eafcff,#1b6ff0,#37e0d8,#eafcff);
-  -webkit-mask:radial-gradient(circle,transparent 42%,#000 46%);
-  mask:radial-gradient(circle,transparent 42%,#000 46%)}
+  background:#37e0d8;}
 .ohg-noIc{background:none;border-color:transparent}
 
 /* \u2500\u2500 placement: hint + Place button, bottom-centre \u2500\u2500 */
@@ -7962,16 +7897,15 @@ __publicField(_OrbHuntGame, "_CSS", `
    it at two, and 92vw keeps the margins on a 360px screen. The lift is a
    margin under the card rather than a change to the bar's gap, so the button
    stays exactly where the thumb expects it. */
-.ohg-hint{width:100%;text-align:center;font-size:13px;line-height:1.5;color:#e8ecf2;
-  white-space:pre-line;padding:10px 16px;border-radius:12px;
+.ohg-hint{width:100%;text-align:center;font-size:13px;line-height:1.5;color:#ffffff;
+  white-space:pre-line;padding:10px 16px;border-radius:6px;
   margin-bottom:var(--ohg-hintLift,18px);
   display:flex;flex-direction:column;gap:5px;
-  background:rgba(20,22,26,.82);border:1px solid #2a2f38;
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  background:rgba(28,26,25,.82);border:1px solid #6d6964;}
 /* The tip is advice about a control that isn't on screen yet, so it reads
    quieter than the instruction it sits under \u2014 and a hairline keeps the two
    from running together as one paragraph. */
-.ohg-hintTip{font-size:12px;line-height:1.45;color:#9aa4b2;
+.ohg-hintTip{font-size:12px;line-height:1.45;color:#c9c2b8;
   padding-top:5px;border-top:1px solid rgba(255,255,255,.09)}
 /* With nothing above it there is nothing to divide. */
 .ohg-hintMain[style*="none"] + .ohg-hintTip{border-top:0;padding-top:0}
@@ -7982,37 +7916,33 @@ __publicField(_OrbHuntGame, "_CSS", `
   .ohg-hintTip{font-size:11.5px}
 }
 .ohg-place{pointer-events:auto!important;display:flex;align-items:center;gap:9px;cursor:pointer;
-  padding:15px 30px;border-radius:999px;font:700 16px/1 inherit;
-  color:var(--ohg-onTint,#04121b);
+  padding:15px 30px;border-radius:6px;font:700 16px/1 inherit;
+  color:var(--ohg-onTint,#17130f);
   border:1px solid rgba(255,255,255,.55);
   /* All three stops derive from the mode's accent, and the label colour is
      picked by contrast \u2014 a hardcoded pale stop left this pill half cyan in
      a pink interface. */
-  background:linear-gradient(180deg,var(--ohg-tintLight,#7ceaf6) 0%,
-    var(--ohg-accent) 55%,var(--ohg-tintDeep,#25b6d6) 100%);
-  box-shadow:0 0 22px 3px rgba(var(--ohg-accentRgb),.4),0 6px 22px rgba(0,0,0,.45);
+  background:var(--ohg-accent);
   animation:ohgPlacePulse 2.4s ease-in-out infinite;transition:transform .15s}
 .ohg-place:hover{transform:scale(1.04)}
 .ohg-place:active{transform:scale(.97)}
 .ohg-place svg{width:19px;height:19px}
 /* A World Tracker anchor hasn't found a floor under the reticle yet. */
 .ohg-place.ohg-placeWait,.ohg-place:disabled{opacity:.5;filter:saturate(.4);animation:none;cursor:default;transform:none}
-@keyframes ohgPlacePulse{0%,100%{box-shadow:0 0 22px 3px rgba(var(--ohg-accentRgb),.4),0 6px 22px rgba(0,0,0,.45)}
-  50%{box-shadow:0 0 34px 7px rgba(var(--ohg-accentRgb),.6),0 6px 22px rgba(0,0,0,.45)}}
+@keyframes ohgPlacePulse{0%,100%{}
+  50%{}}
 
 /* \u2500\u2500 placement: circular Reset \u2500\u2500 */
 .ohg-resetBox{display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none}
 .ohg-round{pointer-events:auto!important;width:54px;height:54px;border-radius:50%;cursor:pointer;padding:0;
   display:grid;place-items:center;color:var(--ohg-accent);
-  border:1px solid rgba(var(--ohg-accentRgb),.34);background:rgba(20,22,26,.86);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  transition:transform .18s,border-color .18s,box-shadow .18s}
-.ohg-round:hover{transform:scale(1.07);border-color:var(--ohg-accent);
-  box-shadow:0 0 18px 2px rgba(var(--ohg-accentRgb),.28)}
+  border:1px solid rgba(var(--ohg-accentRgb),.34);background:rgba(28,26,25,.86);
+  transition:transform .18s,border-color .18s}
+.ohg-round:hover{transform:scale(1.07);border-color:var(--ohg-accent);}
 .ohg-round:active{transform:scale(.95)}
 .ohg-round svg{width:24px;height:24px}
-.ohg-roundLbl{font-size:11px;font-weight:600;letter-spacing:.02em;color:#c3ccd9;text-align:center;
-  max-width:96px;line-height:1.3;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.ohg-roundLbl{font-size:11px;font-weight:600;letter-spacing:.02em;color:#eae3d8;text-align:center;
+  max-width:96px;line-height:1.3;}
 
 /* @section rwmodal */
 /* \u2500\u2500 reward modal \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
@@ -8021,15 +7951,13 @@ __publicField(_OrbHuntGame, "_CSS", `
    light, the glass itself, a bevel drawn as inset shadows (light from the top
    left, shadow from the bottom right, which is what makes an edge read as
    chamfered), and a slow specular sweep. */
-.ohg-rwmShell{--ohg-rwmA:#4fe3d0;--ohg-rwmB:#2f8fff;
+.ohg-rwmShell{--ohg-rwmA:#f4c862;--ohg-rwmB:#2f8fff;
   --ohg-rwmArgb:79,227,208;--ohg-rwmBrgb:47,143,255;
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.92);
   width:min(390px,calc(100% - 34px));max-height:calc(100% - 28px);
   padding:1.6px;                       /* the border light shows through here */
-  border-radius:30px;overflow:hidden;opacity:0;
-  transition:opacity .26s ease, transform .42s cubic-bezier(.16,.9,.3,1);
-  box-shadow:0 30px 90px rgba(0,0,0,.62),
-             0 0 60px -12px rgba(var(--ohg-rwmArgb),.55)}
+  border-radius:8px;overflow:hidden;opacity:0;
+  transition:opacity .26s ease,transform .42s cubic-bezier(.16,.9,.3,1);}
 .ohg-layer.on .ohg-rwmShell{opacity:1;transform:translate(-50%,-50%) scale(1)}
 
 /* Border light. A conic gradient on a square twice the panel's diagonal,
@@ -8037,47 +7965,33 @@ __publicField(_OrbHuntGame, "_CSS", `
    @property, which isn't safe to rely on in a WebView. */
 .ohg-rwmSpin{position:absolute;top:50%;left:50%;width:220%;aspect-ratio:1;
   margin:-110% 0 0 -110%;
-  background:conic-gradient(from 0deg,
-    rgba(var(--ohg-rwmArgb),0) 0deg, var(--ohg-rwmA) 55deg,
-    var(--ohg-rwmB) 120deg, rgba(var(--ohg-rwmBrgb),0) 190deg,
-    rgba(var(--ohg-rwmArgb),0) 250deg, var(--ohg-rwmA) 320deg,
-    rgba(var(--ohg-rwmArgb),0) 360deg)}
+  background:var(--ohg-rwmB)}
 .ohg-rwmSpinning .ohg-rwmSpin{animation:ohgRwmSpin 7s linear infinite}
 @keyframes ohgRwmSpin{to{transform:rotate(1turn)}}
 
-.ohg-rwmGlass{position:relative;border-radius:28.4px;overflow:hidden;
+.ohg-rwmGlass{position:relative;border-radius:8px;overflow:hidden;
   padding:26px 24px 20px;display:flex;flex-direction:column;align-items:center;
   max-height:calc(100vh - 34px);overflow-y:auto;-webkit-overflow-scrolling:touch;
   /* Opaque base under the tint: this panel carries text, and a camera feed
      behind a purely translucent surface makes it unreadable. */
-  background:
-    linear-gradient(160deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.03) 38%,
-                    rgba(var(--ohg-rwmArgb),.07) 100%),
-    linear-gradient(rgba(16,22,28,.90), rgba(10,14,19,.94))}
-.ohg-rwmFrosted .ohg-rwmGlass{backdrop-filter:blur(22px) saturate(1.35);
-  -webkit-backdrop-filter:blur(22px) saturate(1.35)}
+  background:rgba(28,26,25,.94)}
+.ohg-rwmFrosted .ohg-rwmGlass{}
 /* The bevel. Inset highlight top-left, inset shade bottom-right, plus a
    hairline of the accent \u2014 an edge lit from one side reads as chamfered where
    a plain border reads as a sticker. */
-.ohg-rwmBevel{position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.34),
-             inset -1.5px -1.5px 0 rgba(0,0,0,.42),
-             inset 0 0 0 1px rgba(var(--ohg-rwmArgb),.18),
-             inset 0 22px 44px -26px rgba(255,255,255,.5)}
+.ohg-rwmBevel{position:absolute;inset:0;border-radius:inherit;pointer-events:none;}
 /* Specular sweep across the glass. */
 /* Taller than the panel on purpose: at 70% height its lower edge cut a hard
    horizontal line across the glass, which read as a rendering artefact rather
    than as light. */
 .ohg-rwmSheen{position:absolute;top:-40%;height:180%;width:46%;left:-60%;
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);
+  background:rgba(255,255,255,.16);
   transform:skewX(-16deg);pointer-events:none}
 .ohg-rwmSpinning .ohg-rwmSheen{animation:ohgRwmSheen 6.5s ease-in-out infinite}
 @keyframes ohgRwmSheen{0%{left:-60%}45%,100%{left:150%}}
 
 .ohg-rwmArt{position:relative;width:min(150px,42vw);aspect-ratio:1;
-  display:grid;place-items:center;margin:2px 0 14px;
-  filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))
-         drop-shadow(0 0 26px rgba(var(--ohg-rwmArgb),.35))}
+  display:grid;place-items:center;margin:2px 0 14px;}
 .ohg-rwmArt img,.ohg-rwmBadge{width:100%;height:100%;object-fit:contain;display:block}
 .ohg-layer.on .ohg-rwmArt{animation:ohgRwmPop .7s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes ohgRwmPop{0%{opacity:0;transform:scale(.55)}100%{opacity:1;transform:none}}
@@ -8089,7 +8003,7 @@ __publicField(_OrbHuntGame, "_CSS", `
   font-size:clamp(21px,5.6vw,26px);font-weight:800;letter-spacing:-.01em;color:#fff;
   line-height:1.2}
 .ohg-rwmBody{position:relative;margin:0 0 20px;text-align:center;font-size:14px;
-  line-height:1.6;color:#c2cddb;max-width:30ch}
+  line-height:1.6;color:#eae3d8;max-width:30ch}
 .ohg-rwmReplay,.ohg-rwmClaim,.ohg-rwmLounge,.ohg-rwmClose{position:relative}
 /* \u2500\u2500 Three destinations, three colours \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
    Replay keeps the panel accent, Claim takes its own pale blue, Lounge takes
@@ -8098,34 +8012,22 @@ __publicField(_OrbHuntGame, "_CSS", `
    and outlining the other two keeps the hierarchy intact now there are three
    of them rather than one. */
 .ohg-btn.ohg-claim.ohg-rwmClaim{
-  color:var(--ohg-rwmClaimOn,#04121b);
-  background:linear-gradient(135deg,
-    var(--ohg-rwmClaimLight,#b6e4fe) 0%,
-    rgb(var(--ohg-rwmClaimRgb,140,209,250)) 52%,
-    var(--ohg-rwmClaimDeep,#79b4d8) 100%);
-  box-shadow:0 0 0 1px rgba(255,255,255,.4) inset,
-             0 8px 26px -6px rgba(var(--ohg-rwmClaimRgb,140,209,250),.75),
-             0 0 34px -8px rgba(var(--ohg-rwmClaimRgb,140,209,250),.6);
+  color:var(--ohg-rwmClaimOn,#17130f);
+  background:rgb(var(--ohg-rwmClaimRgb,140,209,250));
   animation:ohgRwmClaimPulse 2.8s ease-in-out infinite}
 .ohg-btn.ohg-claim.ohg-rwmClaim:hover:not(:disabled){
-  color:var(--ohg-rwmClaimOn,#04121b);filter:brightness(1.06)}
+  color:var(--ohg-rwmClaimOn,#17130f);filter:brightness(1.06)}
 /* The sheen is a white band. On a pale fill it is invisible at .55 and, more
    to the point, the label here is DARK \u2014 so the band has to be dimmed or it
    washes out the one thing that has to stay readable. */
 .ohg-rwmClaim .ohg-claimGlow{
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent)}
+  background:rgba(255,255,255,.3)}
 @keyframes ohgRwmClaimPulse{
-  0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.4) inset,
-                     0 8px 26px -6px rgba(var(--ohg-rwmClaimRgb,140,209,250),.75),
-                     0 0 34px -8px rgba(var(--ohg-rwmClaimRgb,140,209,250),.6)}
-  50%    {box-shadow:0 0 0 1px rgba(255,255,255,.62) inset,
-                     0 8px 30px -4px rgba(var(--ohg-rwmClaimRgb,140,209,250),.95),
-                     0 0 52px -6px rgba(var(--ohg-rwmClaimRgb,140,209,250),.8)}}
+  0%,100%{}
+  50%    {}}
 .ohg-rwmLounge{margin-top:2px;color:#fff;font-weight:700;
   background:rgba(var(--ohg-rwmLoungeRgb,255,92,180),.16);
-  border-color:rgba(var(--ohg-rwmLoungeRgb,255,92,180),.58);
-  box-shadow:0 0 16px -4px rgba(var(--ohg-rwmLoungeRgb,255,92,180),.5),
-             inset 0 1px 0 rgba(255,255,255,.12)}
+  border-color:rgba(var(--ohg-rwmLoungeRgb,255,92,180),.58);}
 .ohg-rwmLounge:hover:not(:disabled){
   background:rgba(var(--ohg-rwmLoungeRgb,255,92,180),.26);
   border-color:rgba(var(--ohg-rwmLoungeRgb,255,92,180),.88)}
@@ -8137,9 +8039,7 @@ __publicField(_OrbHuntGame, "_CSS", `
    treatment on it. */
 .ohg-rwmReplay{margin-top:2px;color:#fff;font-weight:700;
   background:rgba(var(--ohg-rwmArgb),.14);
-  border-color:rgba(var(--ohg-rwmArgb),.55);
-  box-shadow:0 0 16px -4px rgba(var(--ohg-rwmArgb),.5),
-             inset 0 1px 0 rgba(255,255,255,.12)}
+  border-color:rgba(var(--ohg-rwmArgb),.55);}
 .ohg-rwmReplay:hover:not(:disabled){background:rgba(var(--ohg-rwmArgb),.24);
   border-color:rgba(var(--ohg-rwmArgb),.85)}
 
@@ -8184,7 +8084,7 @@ __publicField(_OrbHuntGame, "_CSS", `
 .ohg-ins{position:relative;width:min(460px,calc(100% - 28px));
   max-height:calc(100% - 32px);padding:22px 20px 18px;overflow:hidden;
   display:flex;flex-direction:column;text-align:left;
-  background:linear-gradient(180deg,#171a20 0%,#101318 100%)}
+  background:#1c1a19}
 .ohg-insTitle{font-size:20px;font-weight:800;margin:0 0 14px;color:#fff;
   letter-spacing:-.01em;position:relative;z-index:1}
 .ohg-steps{list-style:none;margin:0 0 16px;padding:0;overflow-y:auto;
@@ -8195,14 +8095,13 @@ __publicField(_OrbHuntGame, "_CSS", `
    starts on the same line however many steps there are. */
 .ohg-stepNum{flex:0 0 26px;width:26px;height:26px;border-radius:50%;
   display:grid;place-items:center;font-size:13px;font-weight:800;
-  color:#04121a;background:var(--ohg-accent);
-  box-shadow:0 0 12px rgba(var(--ohg-accentRgb),.45)}
+  color:#17130f;background:var(--ohg-accent);}
 .ohg-stepBody{flex:1 1 auto;min-width:0}
-.ohg-stepText{margin:2px 0 0;font-size:14px;line-height:1.55;color:#cfd6e2}
+.ohg-stepText{margin:2px 0 0;font-size:14px;line-height:1.55;color:#eae3d8}
 .ohg-stepImg{display:block;width:100%;height:auto;margin-top:10px;
-  border-radius:10px;border:1px solid #2a2f38;background:#0d1014}
+  border-radius:5px;border:1px solid #6d6964;background:#1c1a19}
 .ohg-stepLink{display:inline-block;margin-top:9px;padding:9px 14px;
-  border-radius:10px;font-size:13.5px;font-weight:700;color:#fff;
+  border-radius:5px;font-size:13.5px;font-weight:700;color:#fff;
   text-decoration:none;background:rgba(var(--ohg-accentRgb),.16);
   border:1px solid rgba(var(--ohg-accentRgb),.5);min-height:40px;line-height:22px}
 .ohg-stepLink:hover{background:rgba(var(--ohg-accentRgb),.26)}
@@ -8210,8 +8109,8 @@ __publicField(_OrbHuntGame, "_CSS", `
    apart \u2014 this one gets retyped into another app by hand. */
 .ohg-stepCode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
   font-size:13.5px;font-weight:700;letter-spacing:.04em;color:#fff;
-  background:rgba(255,255,255,.07);border:1px dashed #4b5563;
-  border-radius:7px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+  background:rgba(255,255,255,.07);border:1px dashed #6d6964;
+  border-radius:5px;padding:3px 8px;cursor:pointer;white-space:nowrap}
 .ohg-stepCode:hover{background:rgba(255,255,255,.13);border-color:var(--ohg-accent)}
 .ohg-stepCode.ohg-copied{color:#7ff0b8;border-color:#7ff0b8;border-style:solid}
 /* In the reward panel the steps sit in a centred column, so they get their
@@ -8222,7 +8121,7 @@ __publicField(_OrbHuntGame, "_CSS", `
    button chrome of its own \u2014 the image IS the affordance \u2014 but it does get a
    focus ring, because an invisible focus stop is worse than no focus stop. */
 .ohg-shot{display:block;width:100%;padding:0;margin:0;border:0;background:none;
-  position:relative;cursor:zoom-in;border-radius:10px;-webkit-tap-highlight-color:transparent}
+  position:relative;cursor:zoom-in;border-radius:5px;-webkit-tap-highlight-color:transparent}
 .ohg-shot:focus-visible{outline:2px solid var(--ohg-accent);outline-offset:3px}
 .ohg-shot .ohg-stepImg{transition:border-color .16s ease,transform .16s ease}
 .ohg-shot:hover .ohg-stepImg{border-color:rgba(var(--ohg-accentRgb),.75)}
@@ -8230,9 +8129,8 @@ __publicField(_OrbHuntGame, "_CSS", `
    something a still picture communicates on a phone. Small, dark and out of
    the way \u2014 it sits over a screenshot, not over content anyone is reading. */
 .ohg-shotHint{position:absolute;right:8px;bottom:8px;width:30px;height:30px;
-  border-radius:9px;display:grid;place-items:center;color:#fff;pointer-events:none;
-  background:rgba(8,12,18,.72);border:1px solid rgba(255,255,255,.22);
-  box-shadow:0 2px 10px rgba(0,0,0,.4)}
+  border-radius:5px;display:grid;place-items:center;color:#fff;pointer-events:none;
+  background:rgba(28,26,25,.72);border:1px solid rgba(255,255,255,.22);}
 .ohg-shotHint svg{width:16px;height:16px}
 @media (prefers-reduced-motion:reduce){.ohg-shot .ohg-stepImg{transition:none}}
 @media (max-height:430px){
@@ -8247,7 +8145,7 @@ __publicField(_OrbHuntGame, "_CSS", `
 /* \u2500\u2500 The image viewer \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
    Opens at fit, one tap goes to 2\xD7, and the frame scrolls at 2\xD7 so panning
    is the platform's own scrolling rather than drag maths of ours. */
-.ohg-lightLayer .ohg-lightScrim{background:rgba(2,5,9,.9)}
+.ohg-lightLayer .ohg-lightScrim{background:rgba(14,11,9,.9)}
 .ohg-lightBox{position:absolute;inset:0;display:flex;
   align-items:center;justify-content:center;padding:0}
 /* The frame is the viewport onto the image. At fit it clips nothing; zoomed,
@@ -8263,8 +8161,7 @@ __publicField(_OrbHuntGame, "_CSS", `
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .ohg-lightImg{display:block;flex:0 0 auto;max-width:100%;max-height:100%;
   width:auto;height:auto;object-fit:contain;cursor:zoom-in;
-  border-radius:12px;background:#0d1014;
-  box-shadow:0 24px 70px -18px rgba(0,0,0,.9)}
+  border-radius:6px;background:#1c1a19;}
 /* Zoomed: the image stops fitting and starts overflowing, which is what makes
    the frame scrollable. place-items goes to start so the top-left of an
    overflowing image isn't centred out of reach of the scroll range. */
@@ -8284,10 +8181,9 @@ __publicField(_OrbHuntGame, "_CSS", `
    picture gets the whole screen. Both are 44px targets. */
 .ohg-lightBar{position:absolute;top:calc(10px + env(safe-area-inset-top));
   right:calc(10px + env(safe-area-inset-right));display:flex;gap:8px;z-index:2}
-.ohg-lightZoom,.ohg-lightX{width:44px;height:44px;padding:11px;border-radius:12px;
-  display:grid;place-items:center;cursor:pointer;color:#e8ecf2;
-  background:rgba(10,14,20,.78);border:1px solid rgba(255,255,255,.2);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ohg-lightZoom,.ohg-lightX{width:44px;height:44px;padding:11px;border-radius:6px;
+  display:grid;place-items:center;cursor:pointer;color:#ffffff;
+  background:rgba(28,26,25,.78);border:1px solid rgba(255,255,255,.2);}
 .ohg-lightZoom:hover,.ohg-lightX:hover{background:rgba(255,255,255,.14);color:#fff;
   border-color:var(--ohg-accent)}
 .ohg-lightZoom:focus-visible,.ohg-lightX:focus-visible{
@@ -8302,15 +8198,13 @@ __publicField(_OrbHuntGame, "_CSS", `
    landscape phone \u2014 holds here for free. This block is only what differs. */
 .ohg-toArt{width:74px;height:74px;margin:2px 0 12px;display:grid;place-items:center;
   border-radius:50%;color:var(--ohg-rwmA);
-  background:radial-gradient(circle at 50% 40%,rgba(var(--ohg-rwmArgb),.26),
-    rgba(var(--ohg-rwmArgb),.05) 70%,transparent);
-  filter:drop-shadow(0 0 18px rgba(var(--ohg-rwmArgb),.4))}
+  background:rgba(var(--ohg-rwmArgb),.26);}
 .ohg-toArt svg{width:40px;height:40px}
 .ohg-layer.on .ohg-toArt{animation:ohgRwmPop .7s cubic-bezier(.2,1.5,.4,1) both}
 /* Two real choices, so the second one is a visible button rather than the
    near-invisible dismissal a ghost usually means. */
 .ohg-toLayer .ohg-btn.ohg-ghost{background:rgba(255,255,255,.05);
-  border-color:#39414e;font-size:14px}
+  border-color:#6d6964;font-size:14px}
 .ohg-toLayer .ohg-btn.ohg-ghost:hover:not(:disabled){border-color:var(--ohg-rwmA);
   background:rgba(255,255,255,.09)}
 @media (max-height:430px){
@@ -8342,10 +8236,9 @@ __publicField(_OrbHuntGame, "_CSS", `
 .ohg-loungeBtn svg{width:27px;height:27px}
 .ohg-loungeBtn .ohg-rwOrb{width:26px;height:26px}
 .ohg-loungeExit{pointer-events:auto!important;cursor:pointer;
-  padding:7px 15px;border-radius:999px;font:600 12.5px/1 inherit;letter-spacing:.02em;
-  color:#fff;background:rgba(20,22,26,.82);
+  padding:7px 15px;border-radius:6px;font:600 12.5px/1 inherit;letter-spacing:.02em;
+  color:#fff;background:rgba(28,26,25,.82);
   border:1px solid rgba(var(--ohg-accentRgb),.3);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   transition:border-color .18s,transform .18s}
 .ohg-loungeExit:hover{border-color:var(--ohg-accent);transform:translateY(-1px)}
 /* Lift the whole row off the bottom edge. A percentage in the bottom property
@@ -8375,15 +8268,14 @@ __publicField(_OrbHuntGame, "_CSS", `
 /* @end lounge */
 
 /* \u2500\u2500 quick mute \u2500\u2500 */
-.ohg-mute{pointer-events:auto!important;width:46px;height:46px;border-radius:14px;cursor:pointer;padding:0;
+.ohg-mute{pointer-events:auto!important;width:46px;height:46px;border-radius:6px;cursor:pointer;padding:0;
   display:grid;place-items:center;color:var(--ohg-accent);
-  border:1px solid rgba(var(--ohg-accentRgb),.28);background:rgba(20,22,26,.82);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(var(--ohg-accentRgb),.28);background:rgba(28,26,25,.82);
   transition:transform .18s,border-color .18s,color .18s}
 .ohg-mute:hover{transform:scale(1.06);border-color:var(--ohg-accent)}
 .ohg-mute svg{width:21px;height:21px;grid-area:1/1}
 .ohg-mute .ohg-off{display:none}
-.ohg-mute.ohg-muted{color:#8a93a3}
+.ohg-mute.ohg-muted{color:#c9c2b8}
 .ohg-mute.ohg-muted .ohg-on{display:none}
 .ohg-mute.ohg-muted .ohg-off{display:block}
 .ohg-legNum{font-size:13px;font-weight:700;color:var(--ohg-accent);font-variant-numeric:tabular-nums}
@@ -8398,61 +8290,54 @@ __publicField(_OrbHuntGame, "_CSS", `
   --ohg-rwArgb:111,242,255;--ohg-rwBrgb:160,123,255;
   position:absolute;left:0;top:0;width:100%;height:100%;
   pointer-events:none!important;overflow:hidden;
-  font:500 13px/1.4 ui-sans-serif,-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
+  font:600 13px/1.4 "EV Montserrat",-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
 .ohg-noAnim,.ohg-noAnim *{transition:none!important;animation:none!important}
 
 /* ---- wordmark ---- */
 .ohg-rwWord{position:absolute;inset:0;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:10px;padding:0 18px;
-  opacity:0;visibility:hidden;transition:opacity .45s ease, visibility 0s .45s}
+  opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}
 .ohg-rwWord.on{opacity:1;visibility:visible;transition:opacity .38s ease}
 /* Light behind the type. Sized in vmax so it fills the frame in either
    orientation instead of leaving a visible disc edge in landscape. */
 .ohg-rwRays{position:absolute;width:150vmax;height:150vmax;border-radius:50%;
-  background:radial-gradient(circle,
-    rgba(var(--ohg-rwArgb),.26) 0%,
-    rgba(var(--ohg-rwBrgb),.12) 26%,transparent 58%);
+  background:rgba(var(--ohg-rwArgb),.26);
   opacity:0;transform:scale(.4)}
 .ohg-rwWord.on .ohg-rwRays{animation:ohgRwRays 1.5s cubic-bezier(.16,.84,.32,1) forwards}
 @keyframes ohgRwRays{0%{opacity:0;transform:scale(.35)}
   22%{opacity:1}100%{opacity:.5;transform:scale(1)}}
-.ohg-rwEmblem{position:relative;color:var(--ohg-rwIc);
-  filter:drop-shadow(0 0 16px rgba(var(--ohg-rwArgb),.7))}
+.ohg-rwEmblem{position:relative;color:var(--ohg-rwIc);}
 .ohg-rwEmblem svg{width:clamp(38px,8vmin,58px);height:clamp(38px,8vmin,58px);display:block}
 .ohg-rwWord.on .ohg-rwEmblem{animation:ohgRwPop .7s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes ohgRwPop{0%{opacity:0;transform:scale(.3) rotate(-16deg)}
   100%{opacity:1;transform:scale(1) rotate(0)}}
 .ohg-rwOrb{display:block;width:clamp(38px,8vmin,58px);height:clamp(38px,8vmin,58px);border-radius:50%;
-  background:radial-gradient(circle at 36% 32%,#f2fbff 0%,rgb(var(--ohg-accentRgb)) 38%,rgba(var(--ohg-accentRgb),.45) 74%,#06121a 100%);
-  box-shadow:0 0 26px 6px rgba(var(--ohg-accentRgb),.5)}
+  background:rgb(var(--ohg-accentRgb));}
 .ohg-rwKicker{position:relative;font-size:clamp(11px,2.4vmin,14px);font-weight:800;
   letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;color:var(--ohg-rwIc);
-  opacity:.92;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+  opacity:.92;}
 .ohg-rwWord.on .ohg-rwKicker{animation:ohgRwUp .6s cubic-bezier(.16,.84,.32,1) .08s both}
 
 /* The plate is what stops a bright gradient wordmark from disappearing into
    a bright camera feed \u2014 the reference frame does the same thing. */
 .ohg-rwPlate{position:relative;overflow:hidden;max-width:100%;
-  padding:.16em .4em .2em;border-radius:14px;
-  background:linear-gradient(180deg,rgba(12,13,17,.9),rgba(12,13,17,.82));
-  box-shadow:0 18px 60px rgba(0,0,0,.6)}
+  padding:.16em .4em .2em;border-radius:6px;
+  background:rgba(28,26,25,.9);}
 .ohg-rwWord.on .ohg-rwPlate{animation:ohgRwUp .62s cubic-bezier(.16,.84,.32,1) .12s both}
 .ohg-rwTitle{font-size:calc(clamp(26px,10.5vw,84px) * var(--ohg-rwScale,1));
   line-height:1;font-weight:900;letter-spacing:.03em;white-space:nowrap;
-  background:linear-gradient(180deg,var(--ohg-rwA) 4%,var(--ohg-rwB) 96%);
-  -webkit-background-clip:text;background-clip:text;color:transparent;
+  background:var(--ohg-rwB);color:transparent;
   -webkit-text-fill-color:transparent}
 /* Sweep is masked by the plate's overflow, so it reads as light crossing the
    letters rather than a bar flying over the screen. */
 .ohg-rwSweep{display:none;position:absolute;top:-40%;bottom:-40%;width:30%;left:-40%;
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);
-  transform:skewX(-16deg);mix-blend-mode:overlay}
+  background:rgba(255,255,255,.75);
+  transform:skewX(-16deg);}
 .ohg-electric .ohg-rwWord.on .ohg-rwSweep{display:block;
   animation:ohgRwSweep 1.15s cubic-bezier(.4,0,.25,1) .34s 2}
 @keyframes ohgRwSweep{0%{left:-40%}100%{left:120%}}
 .ohg-rwMsg{position:relative;max-width:min(520px,88%);text-align:center;
-  font-size:clamp(13px,2.9vmin,17px);font-weight:600;color:#e8ecf2;
-  text-shadow:0 2px 14px rgba(0,0,0,.85)}
+  font-size:clamp(13px,2.9vmin,17px);font-weight:600;color:#ffffff;}
 .ohg-rwWord.on .ohg-rwMsg{animation:ohgRwUp .6s cubic-bezier(.16,.84,.32,1) .2s both}
 @keyframes ohgRwUp{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}
 
@@ -8462,8 +8347,7 @@ __publicField(_OrbHuntGame, "_CSS", `
 .ohg-electric .ohg-rwWord.on .ohg-rwArcs{display:block}
 .ohg-rwArcs i{position:absolute;left:0;top:0;width:2px;height:clamp(40px,9vmin,80px);
   margin-left:-1px;border-radius:2px;transform-origin:50% 0;opacity:0;
-  background:linear-gradient(180deg,var(--ohg-rwA),transparent);
-  filter:drop-shadow(0 0 6px var(--ohg-rwA))}
+  background:var(--ohg-rwA);}
 .ohg-electric .ohg-rwWord.on .ohg-rwArcs i{animation:ohgRwArc .9s ease-out both}
 .ohg-rwArcs i:nth-child(1){transform:rotate(18deg)  translateY(6vmin);animation-delay:.30s}
 .ohg-rwArcs i:nth-child(2){transform:rotate(74deg)  translateY(7vmin);animation-delay:.38s}
@@ -8483,36 +8367,28 @@ __publicField(_OrbHuntGame, "_CSS", `
      --ohg-rwLift is the lounge bar's measured height when that's on screen. */
   bottom:calc(var(--safe-area-inset-bottom, 0px) + 104px + var(--ohg-rwLift, 0px));
   width:min(430px,calc(100% - 28px));display:flex;align-items:center;gap:13px;
-  padding:11px 20px 11px 11px;border-radius:999px;
+  padding:11px 20px 11px 11px;border-radius:6px;
   transform:translate(-50%,26px);opacity:0;visibility:hidden;
-  transition:opacity .34s ease, transform .44s cubic-bezier(.16,.84,.32,1), visibility 0s .44s;
+  transition:opacity .34s ease,transform .44s cubic-bezier(.16,.84,.32,1),visibility 0s .44s;
   /* Two layers, not color-mix: the tint rides on an OPAQUE base so the pill
      still paints on WebViews without color-mix support. Content sits on this
      surface, so a transparent fallback would be unreadable, not just off-hue. */
-  background:
-    linear-gradient(135deg,rgba(var(--ohg-rwArgb),.22) 0%,transparent 58%,
-                    rgba(var(--ohg-rwBrgb),.24) 100%),
-    linear-gradient(rgba(14,16,20,.94),rgba(14,16,20,.94));
-  border:1px solid rgba(var(--ohg-rwArgb),.42);
-  box-shadow:0 14px 44px rgba(0,0,0,.6),
-             0 0 42px -10px rgba(var(--ohg-rwArgb),.8);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  background:rgba(28,26,25,.94);
+  border:1px solid rgba(var(--ohg-rwArgb),.42);}
 .ohg-rwBadge.on{opacity:1;visibility:visible;transform:translate(-50%,0);
-  transition:opacity .3s ease, transform .5s cubic-bezier(.16,.84,.32,1)}
+  transition:opacity .3s ease,transform .5s cubic-bezier(.16,.84,.32,1)}
 .ohg-rwBadgeIc{width:46px;height:46px;border-radius:50%;flex:0 0 auto;
   display:grid;place-items:center;color:var(--ohg-rwIc);
-  background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.92) 0%,
-    var(--ohg-rwA) 42%,var(--ohg-rwB) 100%);
-  box-shadow:0 0 20px -2px rgba(var(--ohg-rwArgb),.85)}
+  background:var(--ohg-rwB);}
 .ohg-rwBadgeIc svg{width:25px;height:25px}
-.ohg-rwBadgeIc .ohg-rwOrb{width:30px;height:30px;box-shadow:none}
+.ohg-rwBadgeIc .ohg-rwOrb{width:30px;height:30px;}
 .ohg-electric .ohg-rwBadge.on .ohg-rwBadgeIc{animation:ohgRwSpark 1.8s ease-in-out 2}
-@keyframes ohgRwSpark{0%,100%{box-shadow:0 0 20px -2px rgba(var(--ohg-rwArgb),.85)}
-  50%{box-shadow:0 0 34px 2px rgba(var(--ohg-rwArgb),.95)}}
+@keyframes ohgRwSpark{0%,100%{}
+  50%{}}
 .ohg-rwBadgeTxt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .ohg-rwBadgeTitle{font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
-  color:#f2f7ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ohg-rwBadgeSub{font-size:12.5px;font-weight:500;color:#b8c3d2;line-height:1.35}
+  color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ohg-rwBadgeSub{font-size:12.5px;font-weight:500;color:#c9c2b8;line-height:1.35}
 /* @end reward */
 
 /* HUD ducked behind the wordmark. Not display:none \u2014 it fades, and it has to
@@ -8567,6 +8443,164 @@ __publicField(_OrbHuntGame, "_CSS", `
    choices are on screen without scrolling the card. */
 @media (min-height:561px) and (max-height:940px){
   .ohg-intro.ohg-three .ohg-hero{aspect-ratio:auto;height:clamp(130px,24vh,260px)}
+}
+/* \u2550\u2550\u2550\u2550 EVADE lobby look \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+   Flat and homemade, after EVADE's own Roblox menus: warm black plates with a
+   thin grey outline, Montserrat in heavy capitals, rectangular buttons with a
+   darker line just inside the edge, photos stuck on with tape. No gradients,
+   glows or blur. The only shadows below are hard inset lines. */
+.ohg-root,.ohg-anchor,.ohg-layer,.ohg-rwLayer,.ohg-cdLayer{
+  --ev-plate:#1c1a19;--ev-head:#3a3330;--ev-line:#6d6964;--ev-text:#fff;--ev-mute:#c9c2b8;
+  --ev-green:#55e04f;--ev-greenD:#2f9a2c;--ev-gold:#f4c862;--ev-goldD:#b98c2c;--ev-cream:#f1e6cf;--ev-creamD:#b9a888;--ev-red:#b4474a;--ev-ink:#17130f;
+  font-family:"EV Montserrat",ui-sans-serif,system-ui,sans-serif}
+.ohg-root button,.ohg-anchor button,.ohg-layer button{font-family:inherit}
+.ohg-orb,.ohg-menuGlow,.ohg-claimGlow,.ohg-rwmSpin,.ohg-rwmSheen,.ohg-rwmBevel,.ohg-rwRays,.ohg-rwSweep,.ohg-rwArcs,.ohg-menuOrb{display:none!important}
+.ohg-scrim{background:rgba(14,11,9,.7)}
+
+/* buttons */
+.ohg-btn,.ohg-menu .ohg-btn.ohg-start{--b:var(--ev-cream);--d:var(--ev-creamD);--t:var(--ev-ink);
+  min-height:52px;padding:0 18px;border:0;border-radius:6px 5px 7px 5px;background:var(--b);color:var(--t);
+  box-shadow:inset 0 0 0 3px var(--b),inset 0 0 0 5px var(--d);
+  font-weight:800;font-size:16px;line-height:1.1;letter-spacing:.02em;text-transform:uppercase;animation:none;transition:transform .1s}
+.ohg-btn + .ohg-btn{margin-top:8px}
+.ohg-menu .ohg-btn + .ohg-btn{margin-top:0}
+.ohg-btn:active:not(:disabled){transform:translateY(2px)}
+.ohg-btn:hover:not(:disabled){background:var(--b);color:var(--t);filter:none;opacity:.94}
+.ohg-btn:focus-visible,.ohg-round:focus-visible,.ohg-place:focus-visible,.ohg-menuX:focus-visible,.ohg-icon:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ohg-btn.ohg-primary,.ohg-menu .ohg-btn.ohg-start,.ohg-btn.ohg-rwmReplay{--b:var(--ev-green);--d:var(--ev-greenD);background:var(--b);color:var(--ev-ink)}
+.ohg-btn.ohg-hideout,.ohg-btn.ohg-claim,.ohg-btn.ohg-claim.ohg-rwmClaim{--b:var(--ev-gold);--d:var(--ev-goldD);background:var(--b);color:var(--ev-ink);animation:none}
+.ohg-btn.ohg-lounge,.ohg-btn.ohg-rwmLounge,.ohg-toLayer .ohg-btn.ohg-ghost{--b:var(--ev-cream);--d:var(--ev-creamD);background:var(--b);color:var(--ev-ink)}
+.ohg-btn.ohg-primary:hover:not(:disabled),.ohg-btn.ohg-hideout:hover:not(:disabled),.ohg-btn.ohg-claim:hover:not(:disabled),.ohg-btn.ohg-claim.ohg-rwmClaim:hover:not(:disabled),
+.ohg-btn.ohg-lounge:hover:not(:disabled),.ohg-btn.ohg-rwmLounge:hover:not(:disabled),.ohg-btn.ohg-rwmReplay:hover:not(:disabled),.ohg-toLayer .ohg-btn.ohg-ghost:hover:not(:disabled){background:var(--b);color:var(--ev-ink)}
+.ohg-btn.ohg-ghost{background:none;box-shadow:none;color:#fff;min-height:44px;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.ohg-btn.ohg-ghost:hover:not(:disabled){background:none;color:#fff}
+.ohg-toLayer .ohg-btn.ohg-ghost{box-shadow:inset 0 0 0 3px var(--b),inset 0 0 0 5px var(--d);min-height:52px;font-size:16px;font-weight:800;text-transform:uppercase;text-decoration:none}
+
+/* plates */
+.ohg-modal{border:2px solid var(--ev-line);border-radius:7px 9px 6px 8px;background:var(--ev-plate);color:#fff}
+.ohg-menu{padding:0 16px 16px;gap:8px;overflow-y:auto}
+.ohg-menu .ohg-menuHead,.ohg-insTitle{margin:0 -16px 6px;padding:14px 56px 13px 16px;background:var(--ev-head);border-bottom:2px solid var(--ev-line)}
+.ohg-title,.ohg-insTitle{font-size:20px;font-weight:900;letter-spacing:.01em;text-transform:uppercase}
+.ohg-ins{padding:0 16px 16px;background:var(--ev-plate)}
+.ohg-menuX{top:5px;right:6px;width:44px;height:44px;padding:11px;border:0;background:none;color:#fff}
+.ohg-menuX:hover{background:none}
+.ohg-menuX svg{width:22px;height:22px;stroke-width:3.2}
+.ohg-div{background:var(--ev-head);height:2px}
+.ohg-toggle{font-weight:700;min-height:44px}
+.ohg-sw,.ohg-sw.on{width:50px;height:28px;border-radius:5px;border:2px solid var(--ev-line);background:var(--ev-plate)}
+.ohg-sw::after{top:3px;left:3px;width:18px;height:18px;border-radius:3px;background:var(--ev-line)}
+.ohg-sw.on{border-color:var(--ev-green)}
+.ohg-sw.on::after{left:25px;background:var(--ev-green)}
+.ohg-status,.ohg-status.ohg-good,.ohg-status.ohg-warn{border:0;border-radius:4px;background:var(--ev-head);color:#fff;letter-spacing:.03em}
+.ohg-dot{border-radius:2px;background:var(--ev-gold);animation:none}
+.ohg-legal{color:var(--ev-mute)}
+
+/* photos: a print with a white edge, held on with a strip of tape */
+.ohg-hero,.ohg-rwmArt,.ohg-toArt.ohg-photo{position:relative;overflow:visible;box-sizing:border-box;padding:0;border:6px solid #fbf6ea;border-bottom-width:14px;border-radius:2px;background:#fbf6ea}
+.ohg-hero::after,.ohg-rwmArt::after,.ohg-toArt.ohg-photo::after{content:"";position:absolute;inset:auto;left:50%;top:-18px;width:92px;height:24px;margin-left:-46px;background:#e3cf9a;opacity:.94;transform:rotate(-3deg);
+  clip-path:polygon(0 0,3% 20%,0 40%,3% 60%,0 80%,3% 100%,97% 100%,100% 80%,97% 60%,100% 40%,97% 20%,100% 0)}
+.ohg-hero img,.ohg-rwmArt img,.ohg-toArt img{display:block;width:100%;height:100%;object-fit:cover}
+
+/* how to play */
+.ohg-intro{padding:26px 18px 18px;background:var(--ev-plate)}
+.ohg-hero{aspect-ratio:16/9;margin:0 4px;transform:rotate(-1.1deg)}
+.ohg-introBody{margin:0;padding:18px 0 0}
+.ohg-h1{font-size:30px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.01em;color:var(--ev-gold);margin:0 0 6px}
+.ohg-lead{font-size:15px;line-height:1.45;color:#fff;font-weight:600;margin-bottom:14px}
+.ohg-legend{gap:10px;margin-bottom:18px}
+.ohg-row{align-items:center}
+.ohg-row strong{font-size:14.5px;font-weight:800;margin-bottom:1px}
+.ohg-row div>span{font-size:13px;line-height:1.35;color:var(--ev-mute)}
+.ohg-ic{flex-basis:44px;width:44px;height:44px;border:0;border-radius:5px;background:var(--ev-head)}
+.ohg-legImg{width:36px;height:36px;border-radius:0}
+.ohg-legNum{font-weight:900;color:#fff}
+.ohg-legCan .ohg-cb{fill:#8fc7ea;opacity:1}.ohg-legCan .ohg-cd{fill:#a3224a;opacity:1}.ohg-legCan .ohg-cl{fill:#dfe3e8}
+.ohg-legCan .ohg-cr{fill:#17130f;opacity:.5}.ohg-legCan .ohg-cs{display:none}
+.ohg-legOrb{background:var(--ev-gold)}
+.ohg-legPad{border:3px solid #fff}
+.ohg-legPad::after{background:#fff}
+.ohg-legPortal{background:none;border:5px solid #3f74c9}
+.ohg-legMenu i{height:3px;background:#fff}
+
+/* timer + score: the small dark boxes at the top of an EVADE round */
+.ohg-hud{padding:6px 14px 8px;border:2px solid var(--ev-line);border-radius:5px 6px 5px 7px;background:var(--ev-plate)}
+.ohg-lbl{font-size:11px;font-weight:800;letter-spacing:.04em;color:var(--ev-mute)}
+.ohg-val{font-weight:900;color:#fff}
+.ohg-val.ohg-big{font-size:34px;color:#fff}
+.ohg-val.ohg-warn{color:#ff7a70}
+.ohg-hudOrb{animation:none;border-radius:0;width:16px;height:24px;background:url(/evade/cola-run/assets/can.webp) center/contain no-repeat}
+.ohg-bar{height:8px;border-radius:2px;background:var(--ev-head)}
+.ohg-fill{border-radius:0;background:var(--ev-green)}
+.ohg-icon,.ohg-round,.ohg-mute{border:2px solid var(--ev-line);border-radius:7px 6px 8px 6px;background:var(--ev-plate);color:#fff}
+.ohg-icon:hover,.ohg-icon.on,.ohg-round:hover{border-color:#fff;transform:none}
+.ohg-roundLbl{padding:3px 7px;border-radius:4px;background:var(--ev-plate);color:#fff;font-weight:700}
+
+/* placing */
+.ohg-hint{padding:10px 14px;border:1px solid rgba(255,255,255,.16);border-radius:6px;background:rgba(8,8,10,.72);font-size:14px;font-weight:700;color:#fff}
+.ohg-hintTip{border:0;padding:0;color:#e6e0d6;font-weight:600}
+.ohg-place{--b:var(--ev-green);--d:var(--ev-greenD);min-width:190px;min-height:60px;justify-content:center;padding:0 28px;border:0;border-radius:7px 6px 8px 6px;background:var(--b);color:var(--ev-ink);
+  box-shadow:inset 0 0 0 3px var(--b),inset 0 0 0 5px var(--d);font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:.02em;animation:none}
+.ohg-place:hover{transform:none}
+.ohg-place:active{transform:translateY(2px)}
+.ohg-place.ohg-placeWait,.ohg-place:disabled{--b:#8d877f;--d:#6a645d;opacity:1;filter:none}
+
+/* 3-2-1 */
+.ohg-cdLayer{background:rgba(14,11,9,.34)}
+.ohg-cdTitle{padding:6px 12px;border-radius:4px;background:var(--ev-plate);color:#fff;font-size:15px;font-weight:800;letter-spacing:.02em}
+.ohg-cdNum{font-style:italic;font-size:150px;color:var(--ev-gold);-webkit-text-stroke:10px var(--ev-ink);paint-order:stroke fill;transform:rotate(-4deg)}
+.ohg-cdGo .ohg-cdNum{font-size:112px;color:var(--ev-green)}
+.ohg-cdSub{padding:6px 12px;border-radius:4px;background:var(--ev-plate);font-weight:700}
+
+/* win + time's up */
+.ohg-rwmShell{padding:0;overflow:visible;border:2px solid var(--ev-line);border-radius:7px 9px 6px 8px;background:var(--ev-plate)}
+.ohg-rwmGlass{padding:28px 18px 18px;border-radius:6px;background:var(--ev-plate)}
+.ohg-rwmArt,.ohg-toArt.ohg-photo{width:calc(100% - 8px);height:auto;aspect-ratio:16/9;margin:0 0 16px;transform:rotate(1.2deg)}
+.ohg-toArt.ohg-photo{transform:rotate(-1.4deg)}
+.ohg-toArt.ohg-photo>svg{display:none}
+.ohg-rwmArt:has(svg){width:120px;aspect-ratio:1;border:0;background:none}
+.ohg-rwmArt:has(svg)::after{display:none}
+.ohg-layer.on .ohg-rwmArt,.ohg-layer.on .ohg-toArt{animation:none}
+.ohg-rwmKicker{font-size:14px;letter-spacing:.02em;text-indent:0;color:var(--ev-green);font-weight:800;margin-bottom:2px}
+.ohg-rwmTitle{font-size:clamp(25px,7vw,31px);font-weight:900;font-style:italic;text-transform:uppercase;color:var(--ev-gold);line-height:1.05;margin-bottom:8px}
+.ohg-rwmBody{color:#fff;font-weight:600;font-size:15px;line-height:1.45;margin-bottom:16px}
+.ohg-rwmGlass .ohg-btn{flex:0 0 auto}
+
+/* win banner */
+.ohg-rwEmblem{color:var(--ev-gold)}
+.ohg-rwEmblem svg{width:52px;height:52px}
+.ohg-rwKicker{padding:5px 12px;border-radius:4px;background:var(--ev-plate);color:var(--ev-green);letter-spacing:.02em;text-indent:0;font-size:16px;opacity:1}
+.ohg-rwPlate{border:2px solid var(--ev-line);border-radius:6px 8px 6px 7px;background:var(--ev-plate);padding:.28em .5em .3em}
+.ohg-rwWord .ohg-rwPlate{rotate:-2.5deg}
+.ohg-rwTitle{background:none;color:var(--ev-gold);-webkit-text-fill-color:currentColor;font-style:italic;letter-spacing:-.01em;text-transform:uppercase}
+.ohg-rwMsg{padding:6px 12px;border-radius:4px;background:var(--ev-plate);color:#fff;font-weight:700}
+.ohg-rwBadge{border:2px solid var(--ev-line);border-radius:7px 9px 6px 8px;background:var(--ev-plate);padding:10px 16px 10px 10px}
+.ohg-rwBadgeIc{border-radius:5px;background:var(--ev-gold);color:var(--ev-ink)}
+.ohg-rwBadgeTitle{letter-spacing:0;font-weight:900}
+.ohg-rwBadgeSub{color:var(--ev-mute)}
+
+/* lounge */
+.ohg-loungeBtn{border-radius:7px 6px 8px 6px}
+.ohg-loungeExit{--b:var(--ev-green);--d:var(--ev-greenD);min-height:44px;padding:0 18px;border:0;border-radius:6px 5px 7px 5px;background:var(--b);color:var(--ev-ink);box-shadow:inset 0 0 0 3px var(--b),inset 0 0 0 5px var(--d);font-weight:800;font-size:14px;text-transform:uppercase}
+.ohg-loungeExit:hover{transform:none}
+
+@media (max-width:520px){
+  .ohg-hero{aspect-ratio:16/9}
+  .ohg-introBody{padding:14px 0 0}
+  .ohg-h1{font-size:27px}
+  .ohg-lead{font-size:14.5px;margin-bottom:12px}
+  .ohg-legend{gap:9px;margin-bottom:14px}
+  .ohg-ic{flex-basis:40px;width:40px;height:40px}
+  .ohg-menu{padding:0 14px 14px}
+  .ohg-menu .ohg-menuHead{margin:0 -14px 6px}
+}
+@media (min-height:561px) and (max-height:940px){.ohg-intro.ohg-three .ohg-hero{aspect-ratio:auto;height:clamp(110px,21vh,230px)}}
+@media (max-height:560px){
+  .ohg-hero{aspect-ratio:auto;height:112px}
+  .ohg-introBody{margin-top:0}
+  .ohg-rwmGlass{padding:22px 16px 12px}
+  .ohg-rwmArt,.ohg-toArt.ohg-photo{width:170px;aspect-ratio:auto;height:96px;margin-bottom:8px}
+  .ohg-rwmBody{margin-bottom:8px;font-size:13.5px}
+  .ohg-btn{min-height:46px}
 }
 `);
 var OrbHuntGame = _OrbHuntGame;
@@ -8721,57 +8755,46 @@ var ICON = {
   )
 };
 var APPS = [
-  // Flat tile (no gradients, house rule): both stops are the same colour.
+  // Flat tiles (no gradients, house rule): both stops are the same colour.
   {
     id: "arcade",
     name: "Bobo's Arcade",
-    color: "#ff5b5b",
-    g: ["#e3243a", "#e3243a"],
+    color: "#b4474a",
+    g: ["#b4474a", "#b4474a"],
     w: 560,
     h: 680
   },
-  { id: "alerts", name: "Alerts", color: "#ff4fa3", g: ["#ff7ab8", "#c2186a"], w: 420, h: 520 },
+  { id: "alerts", name: "Alerts", color: "#d9823b", g: ["#d9823b", "#d9823b"], w: 420, h: 520 },
   {
     id: "globe",
     name: "Where's Bobo?",
-    color: "#36e3ff",
-    g: ["#2a5bd7", "#0b1f6b"],
+    color: "#3f74c9",
+    g: ["#3f74c9", "#3f74c9"],
     w: 820,
     h: 560
   },
   {
     id: "leaderboard",
     name: "Leaderboard",
-    color: "#ffc42e",
-    g: ["#7a3cff", "#2b0d77"],
+    color: "#7a4a2c",
+    g: ["#7a4a2c", "#7a4a2c"],
     w: 460,
     h: 560
   },
-  { id: "colarun", name: "Cola Run", color: "#ff5b5b", g: ["#ffd84d", "#ff7a1a"], w: 440, h: 500 },
+  { id: "colarun", name: "Cola Run", color: "#8fc7ea", g: ["#8fc7ea", "#8fc7ea"], w: 440, h: 500 },
   {
     id: "collection",
     name: "Digital Collection",
-    color: "#9b7bff",
-    g: ["#1e2a4f", "#070b1e"],
+    color: "#54408f",
+    g: ["#54408f", "#54408f"],
     w: 980,
     h: 640
   },
-  { id: "shop", name: "Shop", color: "#4fe0a5", g: ["#3df0b0", "#078a61"], w: 420, h: 460 },
-  { id: "me", name: "Me", color: "#8fb3ff", g: ["#6f8cff", "#2d3fa8"], w: 380, h: 400 }
+  { id: "shop", name: "Shop", color: "#3f8f4c", g: ["#3f8f4c", "#3f8f4c"], w: 420, h: 460 },
+  { id: "me", name: "Me", color: "#a9713f", g: ["#a9713f", "#a9713f"], w: 380, h: 400 }
 ];
 var tileFor = (a, badge = false) => `<span class="mlh-tile" style="--a:${a.g[0]};--b:${a.g[1]}">${ICON3D[a.id]}${badge ? '<span class="mlh-badge" data-badge hidden></span>' : ""}</span>`;
-var DEFS = `<svg class="mlh-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
-<linearGradient id="mlhg-w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d6e4ff"/></linearGradient>
-<linearGradient id="mlhg-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".45" stop-color="#ffcf3a"/><stop offset="1" stop-color="#c97d00"/></linearGradient>
-<radialGradient id="mlhg-globe" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#e9fdff"/><stop offset=".45" stop-color="#5ae8ff"/><stop offset="1" stop-color="#0a6aa8"/></radialGradient>
-<linearGradient id="mlhg-can" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a0f1d"/><stop offset=".3" stop-color="#ff4b5c"/><stop offset=".55" stop-color="#ffb3ba"/><stop offset=".75" stop-color="#e3243a"/><stop offset="1" stop-color="#6d0b18"/></linearGradient>
-<linearGradient id="mlhg-alu" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f9aad"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#7d889b"/></linearGradient>
-<linearGradient id="mlhg-gem1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ecff"/><stop offset="1" stop-color="#b79bff"/></linearGradient>
-<linearGradient id="mlhg-gem2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a98bff"/><stop offset="1" stop-color="#5a33d6"/></linearGradient>
-<linearGradient id="mlhg-bag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b8f5dc"/></linearGradient>
-<radialGradient id="mlhg-head" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#b9cdff"/></radialGradient>
-</defs></svg>`;
-var OS_MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="mlhg-mk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5df2ff"/><stop offset="1" stop-color="#ff5fb1"/></linearGradient></defs><path d="M6 9 4 3l7 4h10l7-4-2 6c1.3 1.8 2 4 2 6.4C28 22.4 22.6 28 16 28S4 22.4 4 15.4C4 13 4.7 10.8 6 9z" fill="url(#mlhg-mk)"/><circle cx="11.5" cy="15.5" r="2" fill="#061024"/><circle cx="20.5" cy="15.5" r="2" fill="#061024"/><path d="M14 20.5c1.2 1 2.8 1 4 0" stroke="#061024" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>`;
+var OS_MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 12.5 5.5 2.5l7 4.8h7l7-4.8.5 10v6.8C27 25.4 22.3 29 16 29S5 25.4 5 19.3z" fill="#f2c878"/><path d="M7.6 6.2 7.4 9.6l3-2zM24.4 6.2l.2 3.4-3-2z" fill="#ef9a8d"/><path d="M4.6 10.2C8 8.4 12 7.6 16 7.6s8 .8 11.4 2.6l1.6 5.2C25.3 13.700 20.800 12.900 16 12.900S6.700 13.700 3 15.400z" fill="#2f66b5"/><circle cx="11.300" cy="18.600" r="1.900" fill="#17130f"/><circle cx="20.700" cy="18.600" r="1.900" fill="#17130f"/><path d="M14.700 21.400h2.600L16 23z" fill="#17130f"/><path d="M13 25c1.200.9 1.900.7 3-.4 1.100 1.100 1.800 1.300 3 .4" stroke="#17130f" stroke-width="1.300" stroke-linecap="round" fill="none"/></svg>`;
 var g3 = (d) => `<svg viewBox="0 0 48 48" class="g3" aria-hidden="true">${d}</svg>`;
 var ICON3D = {
   // Arcade cabinet, flat colours.
@@ -8779,25 +8802,25 @@ var ICON3D = {
     '<path d="M14 6h20l2 8v28H12V14z" fill="#1c2340"/><path d="M14 6h20l2 8H12z" fill="#ffc42e"/><rect x="16" y="16" width="16" height="11" rx="2" fill="#36e3ff"/><path d="M19 23.5l3-3 2.5 2 3.5-4" stroke="#0b1f6b" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="12" y="29" width="24" height="5" fill="#2a3360"/><circle cx="19" cy="31.5" r="2" fill="#ff4b5c"/><path d="M19 31.5v-4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="27" cy="31.5" r="1.6" fill="#36e3ff"/><circle cx="31" cy="31.5" r="1.6" fill="#ffc42e"/>'
   ),
   alerts: g3(
-    '<path d="M24 7c-6.6 0-11 5-11 11.5v6.8c0 2-1 3.6-2.6 5L9 31.6c-.9.9-.3 2.4 1 2.4h28c1.3 0 1.9-1.5 1-2.4l-1.4-1.3c-1.6-1.4-2.6-3-2.6-5v-6.8C35 12 30.6 7 24 7z" fill="url(#mlhg-w)"/><path d="M15.5 19c.4-4.4 3.4-8 8.5-8.6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".9"/><ellipse cx="24" cy="38.5" rx="4.6" ry="3.4" fill="url(#mlhg-gold)"/><circle cx="35" cy="12" r="5" fill="#ff2d6f" stroke="#fff" stroke-width="2"/>'
+    '<path d="M24 7c-6.6 0-11 5-11 11.5v6.8c0 2-1 3.6-2.6 5L9 31.6c-.9.9-.3 2.4 1 2.4h28c1.3 0 1.9-1.5 1-2.4l-1.4-1.3c-1.6-1.4-2.6-3-2.6-5v-6.8C35 12 30.6 7 24 7z" fill="#fff"/><path d="M15.5 19c.4-4.4 3.4-8 8.5-8.6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".9"/><ellipse cx="24" cy="38.5" rx="4.6" ry="3.4" fill="#f4c862"/><circle cx="35" cy="12" r="5" fill="#ff2d6f" stroke="#fff" stroke-width="2"/>'
   ),
   globe: g3(
-    '<circle cx="24" cy="24" r="15" fill="url(#mlhg-globe)"/><path d="M9 24h30M24 9c5 4.5 5 25.5 0 30M24 9c-5 4.5-5 25.5 0 30M12 16h24M12 32h24" stroke="#063a63" stroke-opacity=".45" stroke-width="1.6" fill="none"/><ellipse cx="24" cy="24" rx="22" ry="7" transform="rotate(-20 24 24)" fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".85"/><circle cx="41.5" cy="17.5" r="2.6" fill="#ffd23a"/><path d="M18 13.5c2.5-1.6 5.5-2 8-1.6" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".8"/>'
+    '<circle cx="24" cy="24" r="15" fill="#8fcdf0"/><path d="M9 24h30M24 9c5 4.5 5 25.5 0 30M24 9c-5 4.5-5 25.5 0 30M12 16h24M12 32h24" stroke="#063a63" stroke-opacity=".45" stroke-width="1.6" fill="none"/><ellipse cx="24" cy="24" rx="22" ry="7" transform="rotate(-20 24 24)" fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".85"/><circle cx="41.5" cy="17.5" r="2.6" fill="#ffd23a"/><path d="M18 13.5c2.5-1.6 5.5-2 8-1.6" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".8"/>'
   ),
   leaderboard: g3(
-    '<path d="M15 9h18v9.5c0 5.2-4 9.5-9 9.5s-9-4.3-9-9.5z" fill="url(#mlhg-gold)"/><path d="M15 12H9.5c0 5 2.6 8 6.5 8.6M33 12h5.5c0 5-2.6 8-6.5 8.6" stroke="#ffd85a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M21.5 28h5l1 6h-7z" fill="#e7a300"/><rect x="15" y="34" width="18" height="5.5" rx="2" fill="url(#mlhg-gold)"/><path d="m24 13 1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="#fff" opacity=".95"/><path d="M18 11.5v6" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>'
+    '<path d="M15 9h18v9.5c0 5.2-4 9.5-9 9.5s-9-4.3-9-9.5z" fill="#f4c862"/><path d="M15 12H9.5c0 5 2.6 8 6.5 8.6M33 12h5.5c0 5-2.6 8-6.5 8.6" stroke="#ffd85a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M21.5 28h5l1 6h-7z" fill="#e7a300"/><rect x="15" y="34" width="18" height="5.5" rx="2" fill="#f4c862"/><path d="m24 13 1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="#fff" opacity=".95"/><path d="M18 11.5v6" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>'
   ),
   colarun: g3(
-    '<ellipse cx="24" cy="39" rx="9.5" ry="3" fill="#000" opacity=".25"/><path d="M14.5 12.5h19v23.5c0 1.9-4.3 3.5-9.5 3.5s-9.5-1.6-9.5-3.5z" fill="url(#mlhg-can)"/><ellipse cx="24" cy="12.5" rx="9.5" ry="3.2" fill="url(#mlhg-alu)"/><ellipse cx="24" cy="12.3" rx="7" ry="2.1" fill="#c9d1de"/><rect x="21.5" y="10.6" width="5" height="2.6" rx="1.3" fill="#7d889b"/><path d="M14.5 20.5c3 1.6 16 1.6 19 0v7c-3 1.6-16 1.6-19 0z" fill="#fff" opacity=".92"/><path d="m21.5 22.3 5 2.2-5 2.2z" fill="#e3243a"/><path d="M17.5 15v19" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".45"/>'
+    '<ellipse cx="24" cy="39" rx="9.5" ry="3" fill="#000" opacity=".25"/><path d="M14.5 12.5h19v23.5c0 1.9-4.3 3.5-9.5 3.5s-9.5-1.6-9.5-3.5z" fill="#a3224a"/><ellipse cx="24" cy="12.5" rx="9.5" ry="3.2" fill="#dfe3e8"/><ellipse cx="24" cy="12.3" rx="7" ry="2.1" fill="#c9d1de"/><rect x="21.5" y="10.6" width="5" height="2.6" rx="1.3" fill="#7d889b"/><path d="M14.5 20.5c3 1.6 16 1.6 19 0v7c-3 1.6-16 1.6-19 0z" fill="#fff" opacity=".92"/><path d="m21.5 22.3 5 2.2-5 2.2z" fill="#e3243a"/><path d="M17.5 15v19" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".45"/>'
   ),
   collection: g3(
-    '<path d="M12 18 18 10h12l6 8-12 21z" fill="url(#mlhg-gem2)"/><path d="M12 18h24L24 39z" fill="url(#mlhg-gem2)"/><path d="M18 10l-6 8h9.5zM30 10l6 8h-9.5zM18 10h12l-3.5 8h-5z" fill="url(#mlhg-gem1)"/><path d="M21.5 18h5L24 39z" fill="#d6c6ff"/><path d="M12 18h9.5L24 39z" fill="#7b55ef"/><path d="M19.5 12.5l-3 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="37" cy="9" r="1.8" fill="#fff"/><circle cx="10" cy="31" r="1.3" fill="#fff" opacity=".8"/>'
+    '<path d="M12 18 18 10h12l6 8-12 21z" fill="#8f74d8"/><path d="M12 18h24L24 39z" fill="#8f74d8"/><path d="M18 10l-6 8h9.5zM30 10l6 8h-9.5zM18 10h12l-3.5 8h-5z" fill="#e9dfff"/><path d="M21.5 18h5L24 39z" fill="#d6c6ff"/><path d="M12 18h9.5L24 39z" fill="#7b55ef"/><path d="M19.5 12.5l-3 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="37" cy="9" r="1.8" fill="#fff"/><circle cx="10" cy="31" r="1.3" fill="#fff" opacity=".8"/>'
   ),
   shop: g3(
-    '<path d="M11 17h26l-1.6 20.5a2.5 2.5 0 0 1-2.5 2.3H15.1a2.5 2.5 0 0 1-2.5-2.3z" fill="url(#mlhg-bag)"/><path d="M11 17h26l-.4 4.5H11.4z" fill="#fff"/><path d="M18 21v-6a6 6 0 0 1 12 0v6" stroke="#0e7a53" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="18" cy="21.5" r="1.8" fill="#0e7a53"/><circle cx="30" cy="21.5" r="1.8" fill="#0e7a53"/><path d="m24 26.5 1.4 2.9 3.2.5-2.3 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.3-2.2 3.2-.5z" fill="#14b87d"/>'
+    '<path d="M11 17h26l-1.6 20.5a2.5 2.5 0 0 1-2.5 2.3H15.1a2.5 2.5 0 0 1-2.5-2.3z" fill="#fff"/><path d="M11 17h26l-.4 4.5H11.4z" fill="#fff"/><path d="M18 21v-6a6 6 0 0 1 12 0v6" stroke="#0e7a53" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="18" cy="21.5" r="1.8" fill="#0e7a53"/><circle cx="30" cy="21.5" r="1.8" fill="#0e7a53"/><path d="m24 26.5 1.4 2.9 3.2.5-2.3 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.3-2.2 3.2-.5z" fill="#14b87d"/>'
   ),
   me: g3(
-    '<circle cx="24" cy="18" r="8" fill="url(#mlhg-head)"/><path d="M9.5 39c1.2-7.4 7.2-12 14.5-12s13.3 4.6 14.5 12z" fill="url(#mlhg-head)"/><path d="M19.5 14.5c1.2-1.6 3-2.4 5-2.2" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M16 12.5l-2-5 5 2.5M32 12.5l2-5-5 2.5" fill="#dfe8ff"/>'
+    '<circle cx="24" cy="18" r="8" fill="#fff"/><path d="M9.5 39c1.2-7.4 7.2-12 14.5-12s13.3 4.6 14.5 12z" fill="#fff"/><path d="M19.5 14.5c1.2-1.6 3-2.4 5-2.2" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M16 12.5l-2-5 5 2.5M32 12.5l2-5-5 2.5" fill="#dfe8ff"/>'
   )
 };
 var KIND_LABEL = {
@@ -8807,10 +8830,10 @@ var KIND_LABEL = {
   news: "News"
 };
 var KIND_COLOR = {
-  drop: "#ff4fa3",
-  event: "#36e3ff",
-  reward: "#ffc42e",
-  news: "#9b7bff"
+  drop: "#e08a8d",
+  event: "#8fc7ea",
+  reward: "#f4c862",
+  news: "#c9b48f"
 };
 var ROOM_ITEMS = {
   hub_cola_collectible: {
@@ -8854,7 +8877,7 @@ var ROOM_ITEMS = {
   hub_ladder: {
     title: "Loft ladder",
     sub: "Room piece",
-    body: "Up to Bobo's desk and computer. Tap the screen to boot BOBO OS."
+    body: "Up to Bobo's desk and computer. Tap the screen to turn it on."
   },
   hub_rug: { title: "Bobo's rug", sub: "Room piece", body: "Where Bobo naps between runs." },
   hub_cat_bed: { title: "Bobo's bed", sub: "Room piece", body: "Where Bobo naps between runs." }
@@ -8905,12 +8928,12 @@ var SPOTS = [
   },
   {
     id: "hub_computer",
-    label: "BOBO OS",
+    label: "Bobo's computer",
     color: SPOT_COLOR.cola,
     icon: SPOT_ICON.pc,
     tour: {
       title: "Bobo's computer",
-      body: "BOBO OS has alerts from the EVADE team, the Where's Bobo? globe, the leaderboard and Cola Run. The monitor glows when there's something new.",
+      body: "It has alerts from the EVADE team, the Where's Bobo? globe, the leaderboard and Cola Run. The monitor glows when there's something new.",
       distance: 3.2
     }
   },
@@ -9051,20 +9074,22 @@ void main() {
 var CSS = (
   /* css */
   `
-.mlh{position:absolute;inset:0;z-index:2000100;pointer-events:none!important;font:500 15px/1.5 ui-sans-serif,-apple-system,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif;color:#eef3ff;-webkit-font-smoothing:antialiased;--cyan:#36e3ff;--pink:#ff4fa3;--gold:#ffc42e;--panel:rgba(9,14,36,.9);--line:rgba(130,200,255,.2);--muted:#a7b3d6}
+@font-face{font-family:"EV Montserrat";src:url(/evade/cola-run/assets/montserrat.woff2) format("woff2");font-weight:600 900;font-style:normal;font-display:swap}
+@font-face{font-family:"EV Montserrat";src:url(/evade/cola-run/assets/montserrat-black-italic.woff2) format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
+.mlh{position:absolute;inset:0;z-index:2000100;pointer-events:none!important;font:600 15px/1.5 "EV Montserrat",-apple-system,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif;color:#ffffff;-webkit-font-smoothing:antialiased;--cyan:#f4c862;--pink:#55e04f;--gold:#f4c862;--panel:rgba(28,26,25,.9);--line:rgba(109,105,100,.2);--muted:#c9c2b8}
 .mlh *,.mlh *::before,.mlh *::after{box-sizing:border-box}
 .mlh button{font:inherit;color:inherit;cursor:pointer}
 .mlh [hidden]{display:none!important}
 .mlh-live{pointer-events:auto!important}
-.mlh-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:#eef3ff;font-weight:700;text-decoration:none;white-space:nowrap}
+.mlh-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:#ffffff;font-weight:700;text-decoration:none;white-space:nowrap}
 .mlh-btn:hover{background:rgba(255,255,255,.13)}
 .mlh-btn:focus-visible,.mlh-icon:focus-visible,.mlh-dock button:focus-visible,.mlh-dicon:focus-visible,.mlh-dot:focus-visible,.mlh-link:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.mlh-btn.pri{background:linear-gradient(90deg,var(--cyan),#9af1ff 55%,var(--pink));border:0;color:#041824}
+.mlh-btn.pri{background:#9af1ff;border:0;color:#17130f}
 .mlh-btn.pri:hover{filter:brightness(1.06)}
 .mlh-btn[disabled],.mlh-btn[aria-disabled="true"]{opacity:.5;pointer-events:none}
 .mlh-btn svg{width:18px;height:18px}
 .mlh-link{background:none;border:0;padding:6px 2px;color:var(--cyan);font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.mlh-icon{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.mlh-icon{width:44px;height:44px;border-radius:6px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;}
 .mlh-icon svg{width:20px;height:20px}
 .mlh-kicker{font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan)}
 
@@ -9072,7 +9097,7 @@ var CSS = (
 .mlh-hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 12px + var(--mlh-top,0px)) calc(14px + var(--mlh-hud-r,0px)) 0 calc(14px + var(--mlh-hud-l,0px));pointer-events:none!important;opacity:0;transform:translateY(-8px);transition:opacity .35s,transform .35s}
 .mlh-hud.on{opacity:1;transform:none}
 .mlh-hud.on>*{pointer-events:auto!important}
-.mlh-title{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);text-align:left;min-height:44px}
+.mlh-title{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel);text-align:left;min-height:44px}
 .mlh-title b{display:block;font-size:15px;line-height:1.2}
 .mlh-title small{display:block;color:var(--muted);font-size:12px;line-height:1.3}
 .mlh-ring{width:30px;height:30px;flex:none}
@@ -9080,11 +9105,11 @@ var CSS = (
 .mlh-prompt{position:absolute;left:50%;bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 22px);transform:translate(-50%,10px);display:flex;flex-direction:column;align-items:center;gap:10px;width:min(440px,calc(100% - 32px));text-align:center;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none!important}
 .mlh-prompt.on{opacity:1;transform:translate(-50%,0)}
 .mlh-prompt.on .mlh-btn{pointer-events:auto!important}
-.mlh-prompt p{margin:0;padding:9px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;color:#dfe7ff;backdrop-filter:blur(8px)}
-.mlh-prompt .mlh-btn.pri{min-height:54px;padding:0 28px;border-radius:999px;font-size:17px;box-shadow:0 0 28px rgba(54,227,255,.4)}
-.mlh-skip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 22px);pointer-events:auto!important;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.mlh-mode{position:absolute;left:14px;bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + var(--mlh-mode-bottom,78px));display:flex;align-items:center;gap:0;height:48px;max-width:48px;padding:3px;overflow:hidden;border-radius:999px;border:1px solid rgba(54,227,255,.42);background:rgba(9,14,36,.8);color:#fff;font-weight:800;font-size:13.5px;text-align:left;white-space:nowrap;box-shadow:0 0 16px rgba(54,227,255,.22);pointer-events:auto!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:mlh-pop .4s cubic-bezier(.2,1.6,.4,1);transition:max-width .4s cubic-bezier(.2,1,.3,1),gap .4s,padding .4s}
-.mlh-mode i{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),var(--pink));color:#041824}
+.mlh-prompt p{margin:0;padding:9px 14px;border-radius:6px;background:var(--panel);border:1px solid var(--line);font-size:14px;color:#eae3d8;}
+.mlh-prompt .mlh-btn.pri{min-height:54px;padding:0 28px;border-radius:6px;font-size:17px;}
+.mlh-skip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 22px);pointer-events:auto!important;background:var(--panel);}
+.mlh-mode{position:absolute;left:14px;bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + var(--mlh-mode-bottom,78px));display:flex;align-items:center;gap:0;height:48px;max-width:48px;padding:3px;overflow:hidden;border-radius:6px;border:1px solid rgba(244,200,98,.42);background:rgba(28,26,25,.8);color:#fff;font-weight:800;font-size:13.5px;text-align:left;white-space:nowrap;pointer-events:auto!important;animation:mlh-pop .4s cubic-bezier(.2,1.6,.4,1);transition:max-width .4s cubic-bezier(.2,1,.3,1),gap .4s,padding .4s}
+.mlh-mode i{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--pink);color:#17130f}
 .mlh-mode i svg{width:21px;height:21px}
 .mlh-mode>span{opacity:0;transition:opacity .25s}
 .mlh-mode small{display:block;font-size:11px;font-weight:600;color:var(--muted);line-height:1.2}
@@ -9096,233 +9121,230 @@ var CSS = (
 .mlh-mode.mlh-mode-r{left:auto;right:17px;flex-direction:row-reverse;text-align:right}
 .mlh-mode.mlh-mode-r.peek,.mlh-mode.mlh-mode-r:focus-visible{padding-right:3px;padding-left:16px}
 @media (hover:hover){.mlh-mode.mlh-mode-r:hover{padding-right:3px;padding-left:16px}}
-.mlh-toast{position:absolute;left:50%;top:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 74px + var(--mlh-top,0px));transform:translate(-50%,-8px);opacity:0;padding:10px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-weight:700;transition:opacity .25s,transform .25s;max-width:calc(100% - 32px);text-align:center;pointer-events:none!important}
+.mlh-toast{position:absolute;left:50%;top:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 74px + var(--mlh-top,0px));transform:translate(-50%,-8px);opacity:0;padding:10px 16px;border-radius:6px;background:var(--panel);border:1px solid var(--line);font-weight:700;transition:opacity .25s,transform .25s;max-width:calc(100% - 32px);text-align:center;pointer-events:none!important}
 .mlh-toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* layers (gate, sheet, collection, os) */
-.mlh-layer{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:rgba(3,6,18,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;visibility:hidden;transition:opacity .22s,visibility 0s .22s;pointer-events:none!important}
+.mlh-layer{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:rgba(14,11,9,.55);opacity:0;visibility:hidden;transition:opacity .22s,visibility 0s .22s;pointer-events:none!important}
 .mlh-layer.open{opacity:1;visibility:visible;transition:opacity .22s;pointer-events:auto!important}
-.mlh-card{position:relative;width:min(440px,100%);max-height:calc(100% - 8px);overflow:auto;background:linear-gradient(180deg,rgba(16,26,62,.97),rgba(8,13,34,.97));border:1px solid var(--line);border-radius:22px;padding:22px 20px 18px;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(54,227,255,.06) inset;transform:translateY(12px) scale(.98);transition:transform .25s}
+.mlh-card{position:relative;width:min(440px,100%);max-height:calc(100% - 8px);overflow:auto;background:rgba(28,26,25,.97);border:1px solid var(--line);border-radius:8px;padding:22px 20px 18px;transform:translateY(12px) scale(.98);transition:transform .25s}
 .mlh-layer.open .mlh-card{transform:none}
 .mlh-card h2{margin:4px 40px 6px 0;font-size:22px;line-height:1.2}
-.mlh-card p{margin:0 0 12px;color:#cfd8f3;font-size:14.5px}
-.mlh-x{position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);display:grid;place-items:center}
+.mlh-card p{margin:0 0 12px;color:#eae3d8;font-size:14.5px}
+.mlh-x{position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.05);display:grid;place-items:center}
 .mlh-x svg{width:18px;height:18px}
 .mlh-field{display:block;margin:12px 0 0}
-.mlh-field span{display:block;font-size:13px;font-weight:700;color:#cfd8f3;margin-bottom:6px}
-.mlh-field input{width:100%;height:50px;border-radius:12px;border:1px solid rgba(160,200,255,.28);background:rgba(4,8,22,.7);color:#fff;padding:0 14px;font:600 16px/1 inherit;outline:none}
-.mlh-field input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(54,227,255,.2)}
+.mlh-field span{display:block;font-size:13px;font-weight:700;color:#eae3d8;margin-bottom:6px}
+.mlh-field input{width:100%;height:50px;border-radius:6px;border:1px solid rgba(109,105,100,.28);background:rgba(28,26,25,.7);color:#fff;padding:0 14px;font:600 16px/1 inherit;outline:none}
+.mlh-field input:focus{border-color:var(--cyan);}
 .mlh-field input.code{font:700 21px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
 .mlh-field input[aria-invalid="true"]{border-color:#ff6b8a}
-.mlh-check{display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;font-size:13.5px;color:#cfd8f3}
-.mlh-check input{width:20px;height:20px;margin:1px 0 0;accent-color:#36e3ff;flex:none}
-.mlh-err{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:rgba(255,80,120,.12);border:1px solid rgba(255,107,138,.4);color:#ffd2dc;font-size:14px}
-.mlh-help{margin:10px 0 0;padding:12px;border-radius:12px;background:rgba(54,227,255,.07);border:1px solid rgba(54,227,255,.2);font-size:13.5px;color:#d6e6ff}
+.mlh-check{display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;font-size:13.5px;color:#eae3d8}
+.mlh-check input{width:20px;height:20px;margin:1px 0 0;accent-color:#f4c862;flex:none}
+.mlh-err{margin:12px 0 0;padding:10px 12px;border-radius:6px;background:rgba(180,71,74,.12);border:1px solid rgba(180,71,74,.4);color:#ffd2dc;font-size:14px}
+.mlh-help{margin:10px 0 0;padding:12px;border-radius:6px;background:rgba(244,200,98,.07);border:1px solid rgba(244,200,98,.2);font-size:13.5px;color:#eae3d8}
 .mlh-help p{margin:0 0 6px;font-size:13.5px}
 .mlh-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
 .mlh-row .mlh-btn.pri{flex:1}
 .mlh-test{margin-top:12px;font-size:12.5px;color:var(--muted)}
 .mlh-test code{font:700 13px ui-monospace,Menlo,monospace;color:#fff;background:rgba(255,255,255,.08);padding:2px 6px;border-radius:6px}
-.mlh-ok{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;margin:6px auto 12px;background:linear-gradient(135deg,var(--cyan),var(--pink));color:#041824;animation:mlh-pop .5s cubic-bezier(.2,1.6,.4,1)}
+.mlh-ok{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;margin:6px auto 12px;background:var(--pink);color:#17130f;animation:mlh-pop .5s cubic-bezier(.2,1.6,.4,1)}
 .mlh-ok svg{width:34px;height:34px;stroke-width:3}
 .mlh-center{text-align:center}
 .mlh-center h2{margin-right:0}
-.mlh-keycode{display:inline-block;font:700 20px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;padding:12px 16px;border-radius:12px;background:#16245a;border:1px solid var(--cyan);margin:4px 0 12px}
+.mlh-keycode{display:inline-block;font:700 20px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;padding:12px 16px;border-radius:6px;background:#1c1a19;border:1px solid var(--cyan);margin:4px 0 12px}
 @keyframes mlh-pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
 
 /* item sheet */
-.mlh-sheet{place-items:end center;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;padding-bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 16px)}
-.mlh-pill{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:rgba(54,227,255,.14);color:#9cf0ff}
+.mlh-sheet{place-items:end center;background:transparent;padding-bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 16px)}
+.mlh-pill{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:6px;background:rgba(244,200,98,.14);color:#f4c862}
 .mlh-sub{color:var(--muted);font-size:13.5px;margin:-2px 0 10px}
 
 /* collection */
 .mlh-col{width:min(680px,100%)}
 .mlh-prog{display:flex;align-items:center;gap:12px;margin:6px 0 16px}
-.mlh-bar{flex:1;height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
-.mlh-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--cyan),var(--pink));transition:width .6s}
+.mlh-bar{flex:1;height:10px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}
+.mlh-bar i{display:block;height:100%;border-radius:inherit;background:var(--pink);transition:width .6s}
 .mlh-prog b{font-size:14px;white-space:nowrap}
 .mlh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
-.mlh-slot{position:relative;border-radius:16px;padding:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);min-height:150px;display:flex;flex-direction:column;gap:6px}
-.mlh-slot .art{height:70px;border-radius:12px;display:grid;place-items:center;background:radial-gradient(circle at 50% 70%,rgba(54,227,255,.25),transparent 70%);color:var(--cyan)}
+.mlh-slot{position:relative;border-radius:6px;padding:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);min-height:150px;display:flex;flex-direction:column;gap:6px}
+.mlh-slot .art{height:70px;border-radius:6px;display:grid;place-items:center;background:rgba(244,200,98,.25);color:var(--cyan)}
 .mlh-slot .art svg{width:40px;height:40px}
 .mlh-slot b{font-size:14px;line-height:1.25}
 .mlh-slot small{color:var(--muted);font-size:12px;line-height:1.35}
-.mlh-slot.owned{border-color:rgba(54,227,255,.55);background:linear-gradient(180deg,rgba(54,227,255,.12),rgba(255,79,163,.06))}
-.mlh-slot.owned .art{background:radial-gradient(circle at 50% 60%,rgba(255,79,163,.3),transparent 70%);color:#fff}
+.mlh-slot.owned{border-color:rgba(244,200,98,.55);background:rgba(244,200,98,.12)}
+.mlh-slot.owned .art{background:rgba(85,224,79,.3);color:#fff}
 .mlh-slot.locked .art{opacity:.75;animation:mlh-holo 2.6s ease-in-out infinite}
-.mlh-slot .tag{position:absolute;top:10px;right:10px;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--muted)}
-.mlh-slot.owned .tag{background:var(--cyan);color:#041824}
-.mlh-reward{display:flex;gap:14px;align-items:center;margin-top:14px;padding:14px;border-radius:16px;border:1px dashed rgba(255,196,46,.5);background:linear-gradient(90deg,rgba(255,196,46,.1),rgba(255,196,46,.02))}
-.mlh-reward .medal{width:54px;height:54px;flex:none;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff3c4,#ffc42e 45%,#a86a00);color:#3a2400;font-weight:900;font-size:22px;box-shadow:0 0 24px rgba(255,196,46,.35)}
+.mlh-slot .tag{position:absolute;top:10px;right:10px;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.08);color:var(--muted)}
+.mlh-slot.owned .tag{background:var(--cyan);color:#17130f}
+.mlh-reward{display:flex;gap:14px;align-items:center;margin-top:14px;padding:14px;border-radius:6px;border:1px dashed rgba(244,200,98,.5);background:rgba(244,200,98,.1)}
+.mlh-reward .medal{width:54px;height:54px;flex:none;border-radius:50%;display:grid;place-items:center;background:#f4c862;color:#3a2400;font-weight:900;font-size:22px;}
 .mlh-reward.done{border-style:solid}
 .mlh-reward b{display:block}
 .mlh-reward small{color:#e9dcb4;font-size:13px}
-@keyframes mlh-holo{0%,100%{opacity:.55;filter:drop-shadow(0 0 0 rgba(54,227,255,0))}50%{opacity:.95;filter:drop-shadow(0 0 8px rgba(54,227,255,.7))}}
+@keyframes mlh-holo{0%,100%{opacity:.55;}50%{opacity:.95;}}
 
 /* Digital Collection vault */
 .mlh-vaultcard{width:min(1080px,100%)!important;padding:18px 18px 16px!important}
 .mlh-vhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-right:44px}
 .mlh-vhead h2{margin:2px 0 0!important}
 .mlh-vhead .mlh-prog{min-width:220px;flex:0 1 300px;margin:0}
-.mlh-vault{position:relative;margin:14px 0 10px;height:min(62vh,600px);border-radius:16px;overflow:hidden;background:#05080b;border:1px solid rgba(54,227,255,.25);box-shadow:0 0 40px -12px rgba(54,227,255,.45)}
-.mlh-vnote{font-size:13px!important;color:#aab8d8!important;margin:0 0 10px!important}
-.mlh-list summary{cursor:pointer;color:#9fe9ff;font-weight:700;font-size:13.5px;margin-bottom:10px}
+.mlh-vault{position:relative;margin:14px 0 10px;height:min(62vh,600px);border-radius:6px;overflow:hidden;background:#1c1a19;border:1px solid rgba(244,200,98,.25);}
+.mlh-vnote{font-size:13px!important;color:#c9c2b8!important;margin:0 0 10px!important}
+.mlh-list summary{cursor:pointer;color:#f4c862;font-weight:700;font-size:13.5px;margin-bottom:10px}
 .mlh-win .mlh-vwrap{display:flex;flex-direction:column;height:100%}
 .mlh-win .mlh-vwrap .mlh-vault{flex:1;margin:0;height:auto;border-radius:0;border:0}
-.mlh-win .mlh-vbar{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid rgba(255,255,255,.08);font-size:13px;color:#cfd8f3}
+.mlh-win .mlh-vbar{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid rgba(255,255,255,.08);font-size:13px;color:#eae3d8}
 .mlh-win .mlh-vbar .mlh-prog{flex:1;margin:0}
 .mlh-win .mlh-vbar .mlh-btn{min-height:36px;padding:0 14px;font-size:13px}
 
 /* BOBO OS v2: glass, depth and light */
 .mlh-defs{position:absolute;width:0;height:0;overflow:hidden}
-.mlh-layer.mlh-os{padding:0;background:rgba(3,6,18,var(--mlh-os-dim,.18));backdrop-filter:none;-webkit-backdrop-filter:none;--mlh-os-st:0px;--mlh-os-sb:0px}
+.mlh-layer.mlh-os{padding:0;background:rgba(14,11,9,var(--mlh-os-dim,.18));--mlh-os-st:0px;--mlh-os-sb:0px}
 .mlh-layer.mlh-os.full{--mlh-os-st:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--mlh-os-sb:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))}
-.mlh-screen{position:relative;width:min(1600px,calc(100% * var(--mlh-os-size,.8)));height:min(1000px,calc(100% * var(--mlh-os-size,.8)));border-radius:26px;overflow:hidden;isolation:isolate;background:rgba(5,8,23,calc(var(--mlh-os-alpha,.88) * .55));backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
-  box-shadow:0 0 0 1px rgba(140,220,255,.25),0 0 0 8px #070b19,0 0 0 9px rgba(255,255,255,.08),0 0 60px rgba(54,227,255,.18),0 50px 120px rgba(0,0,0,.7);
+.mlh-screen{position:relative;width:min(1600px,calc(100% * var(--mlh-os-size,.8)));height:min(1000px,calc(100% * var(--mlh-os-size,.8)));border-radius:8px;overflow:hidden;isolation:isolate;background:rgba(28,26,25,calc(var(--mlh-os-alpha,.88) * .55));
   transform:perspective(1400px) rotateX(6deg) scale(.94);opacity:0;transition:transform .5s cubic-bezier(.2,1,.25,1),opacity .3s}
 .mlh-os.open .mlh-screen{transform:none;opacity:1}
 .mlh-screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:30;border-radius:inherit;
-  background:linear-gradient(180deg,rgba(255,255,255,.06),transparent 18%),repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);mix-blend-mode:screen}
-.mlh-wallp{position:absolute;inset:0;z-index:0;overflow:hidden;opacity:var(--mlh-os-alpha,.88);background:radial-gradient(120% 90% at 50% 120%,#1a0b3a,#060a1d 55%,#03050f)}
-.mlh-wallp i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.75;animation:mlh-drift 18s ease-in-out infinite alternate}
-.mlh-wallp .a1{width:55%;height:60%;left:-10%;top:-15%;background:radial-gradient(circle,#00d5ff 0%,rgba(0,213,255,0) 70%)}
-.mlh-wallp .a2{width:50%;height:55%;right:-12%;bottom:-10%;background:radial-gradient(circle,#ff3fa4 0%,rgba(255,63,164,0) 70%);animation-delay:-6s}
-.mlh-wallp .a3{width:40%;height:40%;left:35%;top:25%;background:radial-gradient(circle,#6a3cff 0%,rgba(106,60,255,0) 70%);opacity:.5;animation-delay:-11s}
+  background:rgba(255,255,255,.018);}
+.mlh-wallp{position:absolute;inset:0;z-index:0;overflow:hidden;opacity:var(--mlh-os-alpha,.88);background:#1c1a19}
+.mlh-wallp i{position:absolute;border-radius:50%;opacity:.75;animation:mlh-drift 18s ease-in-out infinite alternate}
+.mlh-wallp .a1{width:55%;height:60%;left:-10%;top:-15%;background:#00d5ff}
+.mlh-wallp .a2{width:50%;height:55%;right:-12%;bottom:-10%;background:#ff3fa4;animation-delay:-6s}
+.mlh-wallp .a3{width:40%;height:40%;left:35%;top:25%;background:#6a3cff;opacity:.5;animation-delay:-11s}
 @keyframes mlh-drift{to{transform:translate(8%,6%) scale(1.15)}}
 .mlh-wallp .floor{position:absolute;left:-50%;right:-50%;bottom:-8%;height:55%;transform:perspective(500px) rotateX(62deg);transform-origin:50% 100%;
-  background-image:linear-gradient(rgba(54,227,255,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(54,227,255,.35) 1px,transparent 1px);background-size:56px 56px;
-  -webkit-mask-image:linear-gradient(0deg,#000 10%,transparent 85%);mask-image:linear-gradient(0deg,#000 10%,transparent 85%);animation:mlh-floor 6s linear infinite}
+  background:rgba(244,200,98,.35);background-size:56px 56px;animation:mlh-floor 6s linear infinite}
 @keyframes mlh-floor{to{background-position:0 56px}}
-.mlh-wall{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font:900 clamp(70px,13vw,190px)/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.08em;color:transparent;-webkit-text-stroke:1px rgba(140,230,255,.13);pointer-events:none;user-select:none;white-space:nowrap}
-.mlh-menubar{position:absolute;left:10px;right:10px;top:10px;height:40px;display:flex;align-items:center;gap:10px;padding:0 8px 0 12px;border-radius:14px;
-  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);font-size:13px;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.25)}
-.mlh-menubar .logo{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.14em;font-size:12.5px;color:#eaf6ff}
-.mlh-menubar .logo b{font-weight:900;margin-left:3px;background:linear-gradient(90deg,#5df2ff,#ff5fb1);-webkit-background-clip:text;background-clip:text;color:transparent}
-.mlh-menubar .lg-mark svg{width:22px;height:22px;display:block;filter:drop-shadow(0 0 6px rgba(93,242,255,.55))}
-.mlh-menubar .app{font-weight:700;color:#cfe0ff;padding-left:10px;border-left:1px solid rgba(255,255,255,.14)}
+.mlh-wall{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font:900 clamp(70px,13vw,190px)/1 "EV Montserrat",system-ui,sans-serif;letter-spacing:.08em;color:transparent;-webkit-text-stroke:1px rgba(244,200,98,.13);pointer-events:none;user-select:none;white-space:nowrap}
+.mlh-menubar{position:absolute;left:10px;right:10px;top:10px;height:40px;display:flex;align-items:center;gap:10px;padding:0 8px 0 12px;border-radius:6px;
+  background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12);font-size:13px;z-index:5;}
+.mlh-menubar .logo{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.14em;font-size:12.5px;color:#ffffff}
+.mlh-menubar .logo b{font-weight:900;margin-left:3px;background:#55e04f;color:transparent}
+.mlh-menubar .lg-mark svg{width:22px;height:22px;display:block;}
+.mlh-menubar .app{font-weight:700;color:#eae3d8;padding-left:10px;border-left:1px solid rgba(255,255,255,.14)}
 .mlh-menubar .sp{flex:1}
-.mlh-menubar .chip{display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;background:rgba(40,200,120,.12);border:1px solid rgba(80,240,160,.3);color:#9ff5c9;font-size:11.5px;font-weight:700;letter-spacing:.04em}
-.mlh-menubar .chip i{width:7px;height:7px;border-radius:50%;background:#3dff9a;box-shadow:0 0 8px #3dff9a;animation:mlh-pulse 2s ease-in-out infinite}
+.mlh-menubar .chip{display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:6px;background:rgba(40,200,120,.12);border:1px solid rgba(80,240,160,.3);color:#9ff5c9;font-size:11.5px;font-weight:700;letter-spacing:.04em}
+.mlh-menubar .chip i{width:7px;height:7px;border-radius:50%;background:#3dff9a;animation:mlh-pulse 2s ease-in-out infinite}
 @keyframes mlh-pulse{50%{opacity:.35}}
-.mlh-menubar .tray{display:flex;align-items:center;gap:6px;color:#dbe6ff;font-variant-numeric:tabular-nums;font-weight:600}
+.mlh-menubar .tray{display:flex;align-items:center;gap:6px;color:#eae3d8;font-variant-numeric:tabular-nums;font-weight:600}
 .mlh-menubar .tray svg{width:16px;height:16px}
-.mlh-menubar button.tb{position:relative;display:grid;place-items:center;width:34px;height:30px;border-radius:10px;border:0;background:transparent;color:#eef3ff}
+.mlh-menubar button.tb{position:relative;display:grid;place-items:center;width:34px;height:30px;border-radius:5px;border:0;background:transparent;color:#ffffff}
 .mlh-menubar button.tb:hover{background:rgba(255,255,255,.12)}
 .mlh-menubar button.tb svg{width:17px;height:17px}
-.mlh-badge{position:absolute;top:-2px;right:-2px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:linear-gradient(180deg,#ff5b93,#e0175c);color:#fff;font-size:10.5px;font-weight:800;line-height:17px;text-align:center;box-shadow:0 0 0 2px #0b1027,0 0 10px rgba(255,60,130,.6)}
+.mlh-badge{position:absolute;top:-2px;right:-2px;min-width:17px;height:17px;padding:0 4px;border-radius:6px;background:#e0175c;color:#fff;font-size:10.5px;font-weight:800;line-height:17px;text-align:center;}
 .mlh-desk{position:absolute;left:0;right:0;top:56px;bottom:0;z-index:2}
 .mlh-icons{position:absolute;left:18px;top:18px;display:grid;grid-template-columns:repeat(2,96px);grid-auto-rows:118px;gap:6px 8px;align-content:start}
-.mlh-dicon{width:96px;height:116px;border:0;border-radius:18px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:8px 2px 4px;color:#f1f6ff;font-size:12px;line-height:1.2;font-weight:700;text-align:center;text-shadow:0 1px 4px rgba(0,0,0,.8);transition:background .15s}
+.mlh-dicon{width:96px;height:116px;border:0;border-radius:6px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:8px 2px 4px;color:#ffffff;font-size:12px;line-height:1.2;font-weight:700;text-align:center;transition:background .15s}
 .mlh-dicon:hover{background:rgba(255,255,255,.07)}
 .mlh-dicon:hover .mlh-tile{transform:translateY(-3px) rotateX(8deg)}
-.mlh-tile{position:relative;flex:none;width:58px;height:58px;border-radius:17px;display:grid;place-items:center;color:#fff;
-  background:radial-gradient(120% 90% at 30% 15%,rgba(255,255,255,.35),transparent 45%),linear-gradient(160deg,var(--a),var(--b));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 6px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.12),0 10px 18px -6px rgba(0,0,0,.7),0 0 18px -4px var(--a);
+.mlh-tile{position:relative;flex:none;width:58px;height:58px;border-radius:6px;display:grid;place-items:center;color:#fff;
+  background:var(--b);
   transition:transform .2s cubic-bezier(.2,1,.3,1);transform-style:preserve-3d}
-.mlh-tile::after{content:"";position:absolute;left:8%;right:8%;top:4%;height:42%;border-radius:14px 14px 40% 40%;background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0));pointer-events:none}
-.mlh-tile .g3{width:78%;height:78%;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35));position:relative;z-index:1}
-.mlh-tile.sm{width:40px;height:40px;border-radius:12px}
+.mlh-tile::after{content:"";position:absolute;left:8%;right:8%;top:4%;height:42%;border-radius:6px 6px 40% 40%;background:rgba(255,255,255,.38);pointer-events:none}
+.mlh-tile .g3{width:78%;height:78%;position:relative;z-index:1}
+.mlh-tile.sm{width:40px;height:40px;border-radius:6px}
 .mlh-tile .mlh-badge{top:-6px;right:-6px;z-index:2}
 .mlh-widgets{position:absolute;right:18px;top:18px;width:268px;display:grid;gap:12px}
-.mlh-wg{position:relative;padding:14px 16px;border-radius:20px;background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(20px) saturate(1.3);-webkit-backdrop-filter:blur(20px) saturate(1.3);box-shadow:0 14px 30px rgba(0,0,0,.3);text-align:left;color:#eef4ff;width:100%;font:inherit}
+.mlh-wg{position:relative;padding:14px 16px;border-radius:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.13);text-align:left;color:#ffffff;width:100%;font:inherit}
 button.mlh-wg{cursor:pointer;transition:transform .15s,border-color .15s}
-button.mlh-wg:hover{transform:translateY(-2px);border-color:rgba(93,242,255,.45)}
-.mlh-wg .k{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8fe9ff;font-weight:800}
-.mlh-wg .big{font:800 40px/1.05 ui-sans-serif,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:4px}
-.mlh-wg small{display:block;color:#b8c6e6;font-size:12.5px;margin-top:2px}
+button.mlh-wg:hover{transform:translateY(-2px);border-color:rgba(244,200,98,.45)}
+.mlh-wg .k{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#f4c862;font-weight:800}
+.mlh-wg .big{font:800 40px/1.05 "EV Montserrat",system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:4px}
+.mlh-wg small{display:block;color:#c9c2b8;font-size:12.5px;margin-top:2px}
 .mlh-wg .row{display:flex;align-items:center;gap:12px;margin-top:6px}
-.mlh-ring{--p:0;width:58px;height:58px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#5df2ff calc(var(--p)*1%),#ff5fb1 calc(var(--p)*1%),rgba(255,255,255,.08) 0);-webkit-mask:radial-gradient(circle,transparent 21px,#000 22px);mask:radial-gradient(circle,transparent 21px,#000 22px)}
+.mlh-ring{--p:0;width:58px;height:58px;flex:none;border-radius:50%;display:grid;place-items:center;background:#55e04f;}
 .mlh-ringwrap{position:relative;width:58px;height:58px;flex:none}
 .mlh-ringwrap b{position:absolute;inset:0;display:grid;place-items:center;font-size:14px}
 .mlh-wg .al{display:flex;gap:10px;align-items:flex-start;margin-top:8px}
 .mlh-wg .al b{display:block;font-size:13.5px;line-height:1.3}
-.mlh-dock{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:10px;padding:10px 12px;border-radius:24px;
-  background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);z-index:4;max-width:calc(100% - 20px);box-shadow:0 20px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2)}
-.mlh-dock::before{content:"";position:absolute;left:12%;right:12%;bottom:-14px;height:14px;background:radial-gradient(50% 100% at 50% 0,rgba(93,242,255,.35),transparent);filter:blur(4px);pointer-events:none}
-.mlh-dock button{position:relative;border:0;background:transparent;padding:0;border-radius:17px;transition:transform .2s cubic-bezier(.2,1,.3,1)}
+.mlh-dock{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:10px;padding:10px 12px;border-radius:8px;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.16);z-index:4;max-width:calc(100% - 20px);}
+.mlh-dock::before{content:"";position:absolute;left:12%;right:12%;bottom:-14px;height:14px;background:rgba(244,200,98,.35);pointer-events:none}
+.mlh-dock button{position:relative;border:0;background:transparent;padding:0;border-radius:6px;transition:transform .2s cubic-bezier(.2,1,.3,1)}
 .mlh-dock button:hover{transform:translateY(-10px) scale(1.18)}
-.mlh-dock button:hover::before{content:attr(aria-label);position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);padding:4px 9px;border-radius:8px;background:rgba(8,12,30,.9);border:1px solid rgba(255,255,255,.15);font-size:11.5px;font-weight:700;white-space:nowrap;color:#fff}
-.mlh-dock button.run::after{content:"";position:absolute;left:50%;bottom:-7px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#5df2ff;box-shadow:0 0 8px #5df2ff}
-.mlh-win{position:absolute;display:flex;flex-direction:column;min-width:280px;border-radius:20px;overflow:hidden;
-  background:linear-gradient(165deg,rgba(26,36,78,.92),rgba(10,14,36,.94));border:1px solid rgba(160,210,255,.2);box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);animation:mlh-open .28s cubic-bezier(.2,1,.3,1);z-index:3}
-.mlh-win::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(135deg,rgba(93,242,255,.0),rgba(93,242,255,0));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;transition:background .2s}
-.mlh-win.focus{z-index:4;box-shadow:0 40px 90px rgba(0,0,0,.65),0 0 40px -10px rgba(93,242,255,.35),inset 0 1px 0 rgba(255,255,255,.14)}
-.mlh-win.focus::before{background:linear-gradient(135deg,rgba(93,242,255,.8),rgba(255,95,177,.55) 60%,rgba(255,255,255,.1))}
+.mlh-dock button:hover::before{content:attr(aria-label);position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);padding:4px 9px;border-radius:5px;background:rgba(28,26,25,.9);border:1px solid rgba(255,255,255,.15);font-size:11.5px;font-weight:700;white-space:nowrap;color:#fff}
+.mlh-dock button.run::after{content:"";position:absolute;left:50%;bottom:-7px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#f4c862;}
+.mlh-win{position:absolute;display:flex;flex-direction:column;min-width:280px;border-radius:8px;overflow:hidden;
+  background:rgba(28,26,25,.94);border:1px solid rgba(109,105,100,.2);animation:mlh-open .28s cubic-bezier(.2,1,.3,1);z-index:3}
+.mlh-win::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:rgba(244,200,98,0);pointer-events:none;transition:background .2s}
+.mlh-win.focus{z-index:4;}
+.mlh-win.focus::before{background:rgba(244,200,98,.8)}
 .mlh-win.max{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0}
 .mlh-win.closing{animation:mlh-close .16s ease-in forwards}
-.mlh-bar2{flex:none;height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border-bottom:1px solid rgba(255,255,255,.08);cursor:grab;user-select:none;touch-action:none}
+.mlh-bar2{flex:none;height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;background:rgba(255,255,255,.07);border-bottom:1px solid rgba(255,255,255,.08);cursor:grab;user-select:none;touch-action:none}
 .mlh-bar2:active{cursor:grabbing}
 .mlh-dots{display:flex;gap:8px}
-.mlh-dot{width:13px;height:13px;padding:0;border-radius:50%;border:0;display:block;box-shadow:inset 0 1px 1px rgba(255,255,255,.5),0 0 6px currentColor}
+.mlh-dot{width:13px;height:13px;padding:0;border-radius:50%;border:0;display:block;}
 .mlh-dot.c{background:#ff5f7a;color:rgba(255,95,122,.5)}.mlh-dot.m{background:#ffc94a;color:rgba(255,201,74,.45)}.mlh-dot.x{background:#3ddc97;color:rgba(61,220,151,.45)}
-.mlh-bar2 .t{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13.5px;font-weight:700;color:#e6eeff;margin-right:62px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mlh-bar2 .mi{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;flex:none;background:linear-gradient(160deg,var(--a),var(--b));box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.mlh-bar2 .t{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13.5px;font-weight:700;color:#eae3d8;margin-right:62px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mlh-bar2 .mi{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;flex:none;background:var(--b);}
 .mlh-bar2 .mi .g3{width:84%;height:84%}
 .mlh-body{flex:1;overflow:auto;padding:18px;overscroll-behavior:contain}
 .mlh-body.flush{padding:0;overflow:hidden}
 .mlh-body h3{margin:0 0 4px;font-size:19px;letter-spacing:-.01em}
-.mlh-body p{margin:0 0 10px;color:#cfd8f3;font-size:14px}
-@keyframes mlh-open{from{transform:scale(.88) translateY(14px);opacity:0;filter:blur(6px)}to{transform:none;opacity:1;filter:none}}
-@keyframes mlh-close{to{transform:scale(.9) translateY(8px);opacity:0;filter:blur(4px)}}
-.mlh-notif{position:absolute;right:14px;top:62px;width:min(350px,calc(100% - 28px));display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:18px;background:linear-gradient(160deg,rgba(32,44,92,.95),rgba(14,20,48,.96));border:1px solid rgba(93,242,255,.4);box-shadow:0 20px 50px rgba(0,0,0,.55),0 0 30px -8px rgba(93,242,255,.5);z-index:6;text-align:left;transform:translateX(130%);transition:transform .4s cubic-bezier(.2,1,.3,1);color:#fff}
+.mlh-body p{margin:0 0 10px;color:#eae3d8;font-size:14px}
+@keyframes mlh-open{from{transform:scale(.88) translateY(14px);opacity:0;}to{transform:none;opacity:1;}}
+@keyframes mlh-close{to{transform:scale(.9) translateY(8px);opacity:0;}}
+.mlh-notif{position:absolute;right:14px;top:62px;width:min(350px,calc(100% - 28px));display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:6px;background:rgba(28,26,25,.96);border:1px solid rgba(244,200,98,.4);z-index:6;text-align:left;transform:translateX(130%);transition:transform .4s cubic-bezier(.2,1,.3,1);color:#fff}
 .mlh-notif.on{transform:none}
 .mlh-notif b{display:block;font-size:14px}
-.mlh-notif small{display:block;color:#cfd8f3;font-size:12.5px}
-.mlh-boot{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(60% 60% at 50% 45%,#0e1a44,#03050f);z-index:20;transition:opacity .4s}
+.mlh-notif small{display:block;color:#eae3d8;font-size:12.5px}
+.mlh-boot{position:absolute;inset:0;display:grid;place-items:center;background:#1c1a19;z-index:20;transition:opacity .4s}
 .mlh-boot.off{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility 0s .4s}
 .mlh-boot .in{text-align:center}
-.mlh-boot .mk svg{width:74px;height:74px;filter:drop-shadow(0 0 22px rgba(93,242,255,.6));animation:mlh-bootmk .9s cubic-bezier(.2,1,.3,1)}
+.mlh-boot .mk svg{width:74px;height:74px;animation:mlh-bootmk .9s cubic-bezier(.2,1,.3,1)}
 @keyframes mlh-bootmk{from{transform:scale(.6);opacity:0}}
-.mlh-boot .lg{margin-top:14px;font:800 30px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.3em;color:#eaf6ff}
-.mlh-boot .lg b{background:linear-gradient(90deg,#5df2ff,#ff5fb1);-webkit-background-clip:text;background-clip:text;color:transparent}
-.mlh-boot .ver{margin-top:8px;font-size:11px;letter-spacing:.3em;color:#7f92c4}
-.mlh-boot .bb{width:200px;height:3px;border-radius:9px;background:rgba(255,255,255,.1);margin:20px auto 0;overflow:hidden}
-.mlh-boot .bb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5df2ff,#ff5fb1);box-shadow:0 0 10px #5df2ff;animation:mlh-boot .8s ease-out forwards}
+.mlh-boot .lg{margin-top:14px;font:800 30px/1 "EV Montserrat",system-ui,sans-serif;letter-spacing:.3em;color:#ffffff}
+.mlh-boot .lg b{background:#55e04f;color:transparent}
+.mlh-boot .ver{margin-top:8px;font-size:11px;letter-spacing:.3em;color:#c9c2b8}
+.mlh-boot .bb{width:200px;height:3px;border-radius:5px;background:rgba(255,255,255,.1);margin:20px auto 0;overflow:hidden}
+.mlh-boot .bb i{display:block;height:100%;width:0;background:#55e04f;animation:mlh-boot .8s ease-out forwards}
 @keyframes mlh-boot{to{width:100%}}
 
 /* app content */
-.mlh-alert{display:flex;gap:12px;padding:12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);margin-bottom:10px}
-.mlh-alert.unread{border-color:rgba(54,227,255,.4);background:rgba(54,227,255,.07)}
+.mlh-alert{display:flex;gap:12px;padding:12px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);margin-bottom:10px}
+.mlh-alert.unread{border-color:rgba(244,200,98,.4);background:rgba(244,200,98,.07)}
 .mlh-alert.hl{animation:mlh-hl 1.6s ease-out}
-@keyframes mlh-hl{0%{box-shadow:0 0 0 3px rgba(54,227,255,.8)}100%{box-shadow:0 0 0 0 rgba(54,227,255,0)}}
-.mlh-alert .k{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff}
+@keyframes mlh-hl{0%{}100%{}}
+.mlh-alert .k{flex:none;width:40px;height:40px;border-radius:6px;display:grid;place-items:center;color:#fff}
 .mlh-alert .k svg{width:22px;height:22px}
 .mlh-alert b{display:block;font-size:15px;line-height:1.3}
 .mlh-alert .meta{font-size:12px;color:var(--muted);margin:2px 0 6px}
 .mlh-alert p{margin:0 0 8px;font-size:14px}
-.mlh-alert .mlh-btn{min-height:36px;padding:0 12px;font-size:13.5px;border-radius:10px}
+.mlh-alert .mlh-btn{min-height:36px;padding:0 12px;font-size:13.5px;border-radius:5px}
 .mlh-empty{text-align:center;color:var(--muted);padding:30px 10px}
 .mlh-empty svg{width:42px;height:42px;opacity:.6}
-.mlh-frame{width:100%;height:100%;border:0;display:block;background:#05081a}
+.mlh-frame{width:100%;height:100%;border:0;display:block;background:#1c1a19}
 .mlh-load{display:grid;place-items:center;height:100%;color:var(--muted)}
-.mlh-tabs{display:flex;gap:6px;padding:4px;border-radius:12px;background:rgba(255,255,255,.06);margin:10px 0 12px}
-.mlh-tabs button{flex:1;min-height:36px;border:0;border-radius:9px;background:transparent;font-weight:700;font-size:13.5px;color:#cfd8f3}
-.mlh-tabs button[aria-selected="true"]{background:rgba(54,227,255,.18);color:#fff}
+.mlh-tabs{display:flex;gap:6px;padding:4px;border-radius:6px;background:rgba(255,255,255,.06);margin:10px 0 12px}
+.mlh-tabs button{flex:1;min-height:36px;border:0;border-radius:5px;background:transparent;font-weight:700;font-size:13.5px;color:#eae3d8}
+.mlh-tabs button[aria-selected="true"]{background:rgba(244,200,98,.18);color:#fff}
 .mlh-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.mlh-stats div{padding:10px;border-radius:12px;background:rgba(255,255,255,.05);text-align:center}
+.mlh-stats div{padding:10px;border-radius:6px;background:rgba(255,255,255,.05);text-align:center}
 .mlh-stats b{display:block;font-size:20px}
 .mlh-stats small{color:var(--muted);font-size:11.5px}
 .mlh-lb{list-style:none;margin:0;padding:0}
 .mlh-lb li{display:flex;align-items:center;gap:12px;padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.06)}
 .mlh-lb .r{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:rgba(255,255,255,.08)}
-.mlh-lb li:nth-child(1) .r{background:#ffc42e;color:#3a2400}.mlh-lb li:nth-child(2) .r{background:#cfd8e8;color:#1b2235}.mlh-lb li:nth-child(3) .r{background:#d58a4f;color:#2b1405}
+.mlh-lb li:nth-child(1) .r{background:#f4c862;color:#3a2400}.mlh-lb li:nth-child(2) .r{background:#cfd8e8;color:#1b2235}.mlh-lb li:nth-child(3) .r{background:#d58a4f;color:#2b1405}
 .mlh-lb .f{font-size:22px;line-height:1}
 .mlh-lb .n{flex:1;min-width:0}
 .mlh-lb .n b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mlh-lb .n small{color:var(--muted);font-size:12px}
 .mlh-lb .s{font-weight:800;font-size:15px}
-.mlh-hero{height:150px;border-radius:14px;margin:-2px 0 14px;display:grid;place-items:center;background:radial-gradient(circle at 30% 30%,rgba(255,91,91,.55),transparent 60%),radial-gradient(circle at 75% 70%,rgba(54,227,255,.5),transparent 60%),#121a44;font:900 30px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.08em;text-align:center}
+.mlh-hero{height:150px;border-radius:6px;margin:-2px 0 14px;display:grid;place-items:center;background:#1c1a19;font:900 30px/1 "EV Montserrat",system-ui,sans-serif;letter-spacing:.08em;text-align:center}
 .mlh-hero small{display:block;font-size:12px;letter-spacing:.2em;color:#cfe;margin-top:6px}
 .mlh-stack{display:grid;gap:10px}
 .mlh-stack .mlh-btn{width:100%}
 .mlh-me{display:flex;align-items:center;gap:12px;margin-bottom:14px}
-.mlh-av{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--cyan),var(--pink));color:#041824;font-weight:900;font-size:22px}
+.mlh-av{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--pink);color:#17130f;font-weight:900;font-size:22px}
 .mlh-kv{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:14px}
 .mlh-kv span{color:var(--muted)}
 
 @media (max-width:440px){
   .mlh-actions{gap:6px}
-  .mlh-hud .mlh-icon{width:40px;height:40px;border-radius:11px}
+  .mlh-hud .mlh-icon{width:40px;height:40px;border-radius:5px}
   .mlh-title{padding:6px 10px 6px 7px;gap:8px;min-height:40px}
   .mlh-title b{font-size:14px;white-space:nowrap}
   .mlh-title small{white-space:nowrap}
@@ -9332,8 +9354,8 @@ button.mlh-wg:hover{transform:translateY(-2px);border-color:rgba(93,242,255,.45)
 }
 @media (max-width:700px){
   /* Phones keep the width (the desktop needs it) and take OS Size as the height. */
-  .mlh-screen{width:max(calc(100% * var(--mlh-os-size,.8)),calc(100% - 24px));border-radius:20px;box-shadow:0 0 0 1px rgba(140,220,255,.25),0 30px 80px rgba(0,0,0,.6)}
-  .mlh-os.full .mlh-screen{border-radius:0;box-shadow:none}
+  .mlh-screen{width:max(calc(100% * var(--mlh-os-size,.8)),calc(100% - 24px));border-radius:8px;}
+  .mlh-os.full .mlh-screen{border-radius:0;}
   .mlh-icons{grid-template-columns:repeat(4,1fr);grid-auto-rows:108px;left:10px;right:10px;top:176px}
   .mlh-menubar .app{display:none}
   .mlh-menubar .tray{white-space:nowrap}
@@ -9342,7 +9364,7 @@ button.mlh-wg:hover{transform:translateY(-2px);border-color:rgba(93,242,255,.45)
   .mlh-dicon{width:auto;height:98px}
   .mlh-widgets{left:12px;right:12px;top:12px;width:auto;grid-template-columns:1fr 1fr;gap:10px}
   .mlh-widgets .mlh-wg:nth-child(n+3){display:none}
-  .mlh-wg{padding:10px 12px;border-radius:16px}
+  .mlh-wg{padding:10px 12px;border-radius:6px}
   .mlh-wg .big{font-size:28px}
   .mlh-menubar .chip{display:none}
   .mlh-screen{transform:none}
@@ -9353,24 +9375,22 @@ button.mlh-wg:hover{transform:translateY(-2px);border-color:rgba(93,242,255,.45)
   .mlh-desk{top:calc(44px + var(--mlh-os-st))}
   .mlh-dock{bottom:calc(10px + var(--mlh-os-sb));gap:6px;padding:6px}
   .mlh-dock{gap:7px;padding:8px}
-  .mlh-dock .mlh-tile{width:40px;height:40px;border-radius:12px}
-  .mlh-dock .mlh-tile::after{border-radius:10px 10px 40% 40%}
+  .mlh-dock .mlh-tile{width:40px;height:40px;border-radius:6px}
+  .mlh-dock .mlh-tile::after{border-radius:5px 5px 40% 40%}
   .mlh-dock button:hover{transform:none}
   .mlh-dock button:hover::before{display:none}
   .mlh-title small{display:none}
 }
 /* \u2500\u2500 hotspots \u2500\u2500 */
 .mlh-spots{position:absolute;inset:0;pointer-events:none!important;overflow:hidden}
-.mlh-spot{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:#071022;
-  background:radial-gradient(circle at 34% 28%,#fff 0,color-mix(in srgb,var(--c) 55%,#fff) 22%,var(--c) 62%,color-mix(in srgb,var(--c) 70%,#000) 100%);
-  box-shadow:0 0 0 2.5px rgba(6,10,28,.7),0 0 0 4px color-mix(in srgb,var(--c) 55%,transparent),0 0 22px 2px color-mix(in srgb,var(--c) 70%,transparent),0 6px 14px rgba(0,0,0,.45);
+.mlh-spot{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:#17130f;
+  background:var(--c);
   pointer-events:auto!important;transition:opacity .3s,width .25s,height .25s,margin .25s;will-change:transform}
 .mlh-spot::before{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--c);opacity:0;animation:mlh-ping 2.4s cubic-bezier(.2,.7,.3,1) infinite;pointer-events:none}
 @keyframes mlh-ping{0%{transform:scale(.75);opacity:.85}80%,100%{transform:scale(1.75);opacity:0}}
 .mlh-spot svg{width:17px;height:17px;stroke-width:2.3}
-.mlh-spot span{position:absolute;left:calc(100% + 9px);top:50%;transform:translate(-4px,-50%);white-space:nowrap;padding:5px 11px;border-radius:999px;background:rgba(8,13,34,.88);
-  border:1px solid color-mix(in srgb,var(--c) 55%,transparent);color:#fff;font-size:12.5px;font-weight:700;letter-spacing:.01em;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;
-  box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.mlh-spot span{position:absolute;left:calc(100% + 9px);top:50%;transform:translate(-4px,-50%);white-space:nowrap;padding:5px 11px;border-radius:6px;background:rgba(28,26,25,.88);
+  border:1px solid color-mix(in srgb,var(--c) 55%,transparent);color:#fff;font-size:12.5px;font-weight:700;letter-spacing:.01em;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;}
 .mlh-spot:hover span,.mlh-spot:focus-visible span,.mlh-spot.focus span{opacity:1;transform:translate(0,-50%)}
 .mlh-spot:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .mlh-spot.gone{opacity:0;pointer-events:none!important}
@@ -9380,42 +9400,41 @@ button.mlh-wg:hover{transform:translateY(-2px);border-color:rgba(93,242,255,.45)
 .mlh-spots.touring .mlh-spot.gone{opacity:0}
 /* \u2500\u2500 welcome tour \u2500\u2500 */
 .mlh-tour{position:absolute;left:50%;bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 20px);transform:translate(-50%,12px);width:min(470px,calc(100% - 28px));
-  padding:16px 18px 14px;border-radius:20px;background:linear-gradient(160deg,rgba(26,38,84,.94),rgba(10,15,38,.95));border:1px solid rgba(110,200,255,.28);
-  box-shadow:0 24px 60px rgba(0,0,0,.5),0 0 40px -12px rgba(54,227,255,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  padding:16px 18px 14px;border-radius:8px;background:rgba(28,26,25,.95);border:1px solid rgba(109,105,100,.28);
   opacity:0;transition:opacity .3s,transform .3s;pointer-events:auto!important}
 .mlh-tour.on{opacity:1;transform:translate(-50%,0)}
 .mlh-tour[hidden]{display:block!important;visibility:hidden}
 .mlh-tour .mlh-kicker{margin:0 0 4px}
 .mlh-tour h3{margin:0 0 6px;font-size:19px;line-height:1.25;letter-spacing:-.01em}
-.mlh-tour p{margin:0 0 14px;color:#c9d5f2;font-size:14.5px;line-height:1.5}
+.mlh-tour p{margin:0 0 14px;color:#eae3d8;font-size:14.5px;line-height:1.5}
 .mlh-tour-row{display:flex;align-items:center;gap:8px}
 .mlh-tour-row .mlh-btn{min-height:42px}
 .mlh-tour-row .mlh-btn.pri{min-width:96px}
-.mlh-tour-skip{all:unset;cursor:pointer;color:#9fb0d8;font-size:13.5px;font-weight:600;padding:8px 4px;border-radius:8px}
+.mlh-tour-skip{all:unset;cursor:pointer;color:#c9c2b8;font-size:13.5px;font-weight:600;padding:8px 4px;border-radius:5px}
 .mlh-tour-skip:hover{color:#fff}
 .mlh-tour-skip:focus-visible{outline:2px solid var(--cyan)}
 .mlh-tour-dots{flex:1;display:flex;justify-content:center;gap:5px}
-.mlh-tour-dots i{width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.22);transition:width .25s,background .25s}
-.mlh-tour-dots i.on{width:18px;background:linear-gradient(90deg,var(--cyan),var(--pink))}
+.mlh-tour-dots i{width:6px;height:6px;border-radius:8px;background:rgba(255,255,255,.22);transition:width .25s,background .25s}
+.mlh-tour-dots i.on{width:18px;background:var(--pink)}
 @media (max-width:520px){.mlh-tour{padding:14px 14px 12px}.mlh-tour h3{font-size:17px}.mlh-tour p{font-size:14px}.mlh-tour-dots{display:none}.mlh-tour-row .mlh-btn{flex:1}.mlh-spot span{display:none}.mlh-spot.focus span{display:block}}
 /* \u2500\u2500 Home: BOBO OS as the game's home screen (setHome) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
    Same materials as the game's own menu (dark glass, hairline accent, white
    labels) so it reads as one product; each mode keeps the game's colour. */
-.mlh{--hp:79,214,232;--hl:255,92,181;--hr:255,196,46;--ha:var(--hp)}
+.mlh{--hp:244,200,98;--hl:255,92,181;--hr:244,200,98;--ha:var(--hp)}
 .mlh.mlh-m-lounge{--ha:var(--hl)}
 .mlh.mlh-m-room{--ha:var(--hr)}
 .mlh.mlh-homed [data-r="pc"],.mlh.mlh-homed [data-r="exit"]{display:none}
 .mlh-hdock{position:absolute;right:16px;bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 18px);display:flex;align-items:flex-end;gap:14px;pointer-events:none!important}
 .mlh-hdock.l{right:auto;left:16px;flex-direction:row-reverse}
 .mlh-hdock>button{pointer-events:auto!important}
-.mlh-homeb{position:relative;width:58px;height:58px;padding:0;border-radius:18px;display:grid;place-items:center;border:1px solid rgba(var(--ha),.42);background:rgba(20,22,26,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 18px rgba(var(--ha),.18);transition:transform .18s,border-color .18s,box-shadow .18s}
-.mlh-homeb::before{content:"";position:absolute;inset:10px;border-radius:50%;background:radial-gradient(circle at 36% 32%,#f2fbff 0%,rgb(var(--ha)) 38%,rgba(var(--ha),.4) 74%,transparent 100%);filter:blur(7px);opacity:.55;animation:mlh-hpulse 2.6s ease-in-out infinite}
-.mlh-homeb svg{position:relative;width:32px;height:32px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
-.mlh-homeb:hover,.mlh-homeb.on{transform:scale(1.05);border-color:rgb(var(--ha));box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 22px rgba(var(--ha),.35)}
+.mlh-homeb{position:relative;width:58px;height:58px;padding:0;border-radius:6px;display:grid;place-items:center;border:1px solid rgba(var(--ha),.42);background:rgba(28,26,25,.86);transition:transform .18s,border-color .18s}
+.mlh-homeb::before{content:"";position:absolute;inset:10px;border-radius:50%;background:rgb(var(--ha));opacity:.55;animation:mlh-hpulse 2.6s ease-in-out infinite}
+.mlh-homeb svg{position:relative;width:32px;height:32px;}
+.mlh-homeb:hover,.mlh-homeb.on{transform:scale(1.05);border-color:rgb(var(--ha));}
 .mlh-homeb .mlh-badge{top:-5px;right:-5px}
 @keyframes mlh-hpulse{0%,100%{transform:scale(1);opacity:.45}50%{transform:scale(1.14);opacity:.7}}
-.mlh-act{position:relative;width:58px;height:58px;padding:0;border-radius:50%;display:grid;place-items:center;border:0;color:#fff;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),transparent 55%),linear-gradient(145deg,rgb(var(--ha)),rgba(var(--ha),.55));box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 0 3px rgba(20,22,26,.55),0 0 22px rgba(var(--ha),.45);transition:transform .2s cubic-bezier(.2,1.4,.4,1),box-shadow .2s}
-.mlh-act svg{width:28px;height:28px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));transition:transform .25s,opacity .2s}
+.mlh-act{position:relative;width:58px;height:58px;padding:0;border-radius:50%;display:grid;place-items:center;border:0;color:#fff;background:rgb(var(--ha));transition:transform .2s cubic-bezier(.2,1.4,.4,1)}
+.mlh-act svg{width:28px;height:28px;transition:transform .25s,opacity .2s}
 .mlh-act .x{position:absolute;opacity:0;transform:rotate(-90deg) scale(.6)}
 .mlh-act[aria-expanded="true"]{transform:scale(.92)}
 .mlh-act[aria-expanded="true"] .p{opacity:0;transform:rotate(90deg) scale(.6)}
@@ -9425,15 +9444,15 @@ button.mlh-wg:hover{transform:translateY(-2px);border-color:rgba(93,242,255,.45)
 .mlh-fan .it{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:4px;width:76px;margin:-26px 0 0 -38px;transform:translate(0,0) scale(.3);opacity:0;visibility:hidden;transition:transform .32s cubic-bezier(.2,1.5,.4,1),opacity .2s,visibility 0s .32s}
 .mlh-fan.open .it{transform:translate(var(--x),var(--y)) scale(1);opacity:1;visibility:visible;transition-delay:calc(var(--i) * 35ms),calc(var(--i) * 35ms),0s}
 .mlh-fan.open .it button{pointer-events:auto!important}
-.mlh-fan button{width:52px;height:52px;padding:0;border-radius:50%;display:grid;place-items:center;color:#fff;border:1px solid rgba(var(--ha),.5);background:rgba(20,22,26,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.mlh-fan button{width:52px;height:52px;padding:0;border-radius:50%;display:grid;place-items:center;color:#fff;border:1px solid rgba(var(--ha),.5);background:rgba(28,26,25,.9);}
 .mlh-fan button:hover,.mlh-fan button:active{border-color:rgb(var(--ha));background:rgba(var(--ha),.25)}
 .mlh-fan button svg{width:24px;height:24px}
-.mlh-fan .it span{max-width:76px;padding:2px 8px;border-radius:999px;background:rgba(10,12,16,.72);font-size:11.5px;font-weight:700;line-height:1.35;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.mlh-fan .it span{max-width:76px;padding:2px 8px;border-radius:6px;background:rgba(28,26,25,.72);font-size:11.5px;font-weight:700;line-height:1.35;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 html.mlh-modal .crc-anchor,html.mlh-modal .mlh-hdock,html.mlh-modal .mlh-mtop{visibility:hidden}
 /* The BOBO OS button in the top right: the usual home of a game's menu and pause. */
 .mlh-mtop{position:absolute;top:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 12px + var(--mlh-top,0px));right:calc(var(--safe-area-inset-right,env(safe-area-inset-right,0px)) + 14px);pointer-events:none!important}
 .mlh-mtop>button{pointer-events:auto!important}
-.mlh-mtop .mlh-homeb{width:52px;height:52px;border-radius:16px}
+.mlh-mtop .mlh-homeb{width:52px;height:52px;border-radius:6px}
 .mlh-mtop .mlh-homeb svg{width:30px;height:30px}
 .mlh-homeb .pz{display:none;position:relative;color:#fff}
 .mlh-homeb .pz svg{width:24px;height:24px;stroke-width:2.6}
@@ -9443,24 +9462,24 @@ html.mlh-modal .crc-anchor,html.mlh-modal .mlh-hdock,html.mlh-modal .mlh-mtop{vi
 .mlh-homeb.pzm::before{opacity:.28;animation:none}
 /* Adjust room: above the joystick, so the room stays in view and nothing covers the stick. */
 html.mlh-adjusting .crc-anchor,html.mlh-adjusting .mlh-hdock,html.mlh-adjusting .mlh-mtop{visibility:hidden}
-.mlh-adj{position:absolute;left:12px;right:12px;margin:0 auto;max-width:420px;bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + var(--mlh-stick-clear,0px) + 12px);padding:12px 14px 10px;border-radius:22px;color:#e8ecf2;pointer-events:auto!important;border:1px solid rgba(var(--hr),.35);background:radial-gradient(120% 60% at 50% -20%,rgba(var(--hr),.16),transparent 60%),rgba(18,20,24,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 18px 50px rgba(0,0,0,.55);opacity:0;transform:translateY(14px);transition:opacity .25s,transform .3s cubic-bezier(.2,1,.3,1)}
+.mlh-adj{position:absolute;left:12px;right:12px;margin:0 auto;max-width:420px;bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + var(--mlh-stick-clear,0px) + 12px);padding:12px 14px 10px;border-radius:8px;color:#ffffff;pointer-events:auto!important;border:1px solid rgba(var(--hr),.35);background:rgba(28,26,25,.94);opacity:0;transform:translateY(14px);transition:opacity .25s,transform .3s cubic-bezier(.2,1,.3,1)}
 .mlh-adj.open{opacity:1;transform:none}
 .mlh-adj[hidden]{display:none}
 .mlh-adj-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-.mlh-adj-h .ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:#101215;background:rgb(var(--hr));box-shadow:0 0 14px rgba(var(--hr),.45)}
+.mlh-adj-h .ic{width:32px;height:32px;border-radius:5px;display:grid;place-items:center;color:#17130f;background:rgb(var(--hr));}
 .mlh-adj-h .ic svg{width:18px;height:18px}
 .mlh-adj-h b{flex:1;font-size:16px;font-weight:800}
-.mlh-adj-done{min-height:40px;padding:0 18px;border-radius:999px;border:0;font-weight:800;font-size:14.5px;color:#101215;background:rgb(var(--hr));box-shadow:0 0 16px rgba(var(--hr),.4)}
+.mlh-adj-done{min-height:40px;padding:0 18px;border-radius:6px;border:0;font-weight:800;font-size:14.5px;color:#17130f;background:rgb(var(--hr));}
 .mlh-adj-row{display:flex;align-items:center;gap:8px;min-height:50px}
-.mlh-adj-row .lbl{width:38px;flex:none;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#98a2b1}
-.mlh-adj-b{flex:none;width:44px;height:44px;padding:0;border-radius:14px;display:grid;place-items:center;color:#fff;border:1px solid #2f343e;background:#1d2027}
+.mlh-adj-row .lbl{width:38px;flex:none;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#c9c2b8}
+.mlh-adj-b{flex:none;width:44px;height:44px;padding:0;border-radius:6px;display:grid;place-items:center;color:#fff;border:1px solid #6d6964;background:#3a3330}
 .mlh-adj-b:active{background:rgba(var(--hr),.22);border-color:rgba(var(--hr),.6)}
 .mlh-adj-b svg{width:20px;height:20px}
 .mlh-adj-b.w{flex:1;width:auto}
 .mlh-adj-row input[type=range]{flex:1;min-width:0;height:44px;margin:0;background:none;accent-color:rgb(var(--hr));touch-action:none}
 .mlh-adj-row output{width:46px;flex:none;text-align:right;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
-.mlh-adj-reset{flex:none;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid #2f343e;background:none;font-size:13.5px;font-weight:700;color:#c9d1dc}
-.mlh-adj-tip{margin:4px 2px 0;font-size:12px;line-height:1.35;color:#8d97a6;text-align:center}
+.mlh-adj-reset{flex:none;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid #6d6964;background:none;font-size:13.5px;font-weight:700;color:#eae3d8}
+.mlh-adj-tip{margin:4px 2px 0;font-size:12px;line-height:1.35;color:#c9c2b8;text-align:center}
 .mlh-adj button:focus-visible,.mlh-adj input:focus-visible{outline:2px solid #fff;outline-offset:2px}
 /* The game's reward banner clears the joystick and the record button. */
 /* Over the joystick, never under it: the room's hint and the game's place hint. */
@@ -9469,84 +9488,208 @@ html.mlh-homed .mlh.mlh-docked .mlh-prompt{bottom:calc(var(--safe-area-inset-bot
 html.mlh-homed .ohg-hint{margin-bottom:max(var(--ohg-hintLift,18px),calc(var(--mlh-stick-clear,0px) - 66px - var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))))}
 html.mlh-homed .ohg-rwBadge{bottom:calc(var(--safe-area-inset-bottom,0px) + max(104px,var(--mlh-stick-clear,0px) + 16px))}
 /* A reward still to claim, at the top of the sheet. */
-.mlh-hs-reward{width:100%;display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:10px 12px;min-height:60px;border-radius:16px;text-align:left;border:1px solid rgba(var(--hr),.5);background:linear-gradient(110deg,rgba(var(--hr),.22),rgba(var(--hp),.1)),#17191e;box-shadow:0 0 20px rgba(var(--hr),.16)}
-.mlh-hs-reward i{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#101215;background:rgb(var(--hr))}
+.mlh-hs-reward{width:100%;display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:10px 12px;min-height:60px;border-radius:6px;text-align:left;border:1px solid rgba(var(--hr),.5);background:#3a3330;}
+.mlh-hs-reward i{flex:none;width:40px;height:40px;border-radius:6px;display:grid;place-items:center;color:#17130f;background:rgb(var(--hr))}
 .mlh-hs-reward i svg{width:22px;height:22px}
 .mlh-hs-reward span{flex:1;min-width:0}
 .mlh-hs-reward b{display:block;font-size:14.5px;line-height:1.25}
-.mlh-hs-reward small{display:block;font-size:12.5px;color:#c4ccd6}
+.mlh-hs-reward small{display:block;font-size:12.5px;color:#eae3d8}
 .mlh-hs-reward>svg{flex:none;width:18px;height:18px;opacity:.7}
 html.mlh-homed .crc-anchor.crc-tr,html.mlh-homed .crc-anchor.crc-tl{top:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 12px + var(--crc-dy,0px))}
 .mlh.mlh-docked .mlh-prompt{bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 92px)}
-.mlh-layer.mlh-home{align-items:end;padding:0 8px calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 8px);background:rgba(3,6,12,.5);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
-.mlh-hs{position:relative;width:min(440px,100%);max-height:calc(100% - var(--safe-area-inset-top,env(safe-area-inset-top,0px)) - 20px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 16px 16px;border-radius:26px;color:#e8ecf2;border:1px solid rgba(var(--ha),.24);background:radial-gradient(120% 50% at 50% -12%,rgba(var(--ha),.17),transparent 62%),rgba(18,20,24,.975);box-shadow:0 26px 80px rgba(0,0,0,.72);transform:translateY(24px);transition:transform .32s cubic-bezier(.2,1,.3,1)}
+.mlh-layer.mlh-home{align-items:end;padding:0 8px calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 8px);background:rgba(14,11,9,.5);}
+.mlh-hs{position:relative;width:min(440px,100%);max-height:calc(100% - var(--safe-area-inset-top,env(safe-area-inset-top,0px)) - 20px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 16px 16px;border-radius:8px;color:#ffffff;border:1px solid rgba(var(--ha),.24);background:rgba(28,26,25,.975);transform:translateY(24px);transition:transform .32s cubic-bezier(.2,1,.3,1)}
 .mlh-home.open .mlh-hs{transform:none}
-.mlh-hs::before{content:"";position:absolute;top:0;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,rgb(var(--ha)),transparent);opacity:.85}
-.mlh-hs-grab{width:40px;height:5px;margin:0 auto 6px;border-radius:99px;background:rgba(255,255,255,.22);touch-action:none}
+.mlh-hs::before{content:"";position:absolute;top:0;left:12%;right:12%;height:1px;background:rgb(var(--ha));opacity:.85}
+.mlh-hs-grab{width:40px;height:5px;margin:0 auto 6px;border-radius:8px;background:rgba(255,255,255,.22);touch-action:none}
 .mlh-hs-head{display:flex;align-items:center;gap:12px;padding:4px 0 12px;touch-action:none}
-.mlh-hs-head .mk{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.mlh-hs-head .mk{flex:none;width:40px;height:40px;border-radius:6px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
 .mlh-hs-head .mk svg{width:28px;height:28px}
 .mlh-hs-head .t{flex:1;min-width:0}
 .mlh-hs-head b{display:block;font-size:19px;font-weight:800;letter-spacing:.02em;line-height:1.2}
-.mlh-hs-head b i{font-style:normal;background:linear-gradient(90deg,var(--cyan),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
-.mlh-hs-head small{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:#98a2b1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mlh-hs-head small::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:rgb(var(--ha));box-shadow:0 0 8px rgb(var(--ha))}
-.mlh-hs-x{flex:none;width:44px;height:44px;border-radius:13px;border:1px solid #2a2f38;background:#1b1e24;display:grid;place-items:center}
+.mlh-hs-head b i{font-style:normal;background:var(--pink);color:transparent}
+.mlh-hs-head small{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:#c9c2b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mlh-hs-head small::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:rgb(var(--ha));}
+.mlh-hs-x{flex:none;width:44px;height:44px;border-radius:6px;border:1px solid #6d6964;background:#3a3330;display:grid;place-items:center}
 .mlh-hs-x svg{width:20px;height:20px}
 .mlh-hs-resume{display:flex;gap:8px;margin:0 0 12px}
-.mlh-hs-resume button{flex:1;min-height:52px;border-radius:14px;border:1px solid rgba(var(--hp),.5);background:rgba(var(--hp),.2);font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
-.mlh-hs-resume button+button{flex:0 0 auto;padding:0 18px;border-color:#2a2f38;background:#1b1e24;font-size:14px}
+.mlh-hs-resume button{flex:1;min-height:52px;border-radius:6px;border:1px solid rgba(var(--hp),.5);background:rgba(var(--hp),.2);font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
+.mlh-hs-resume button+button{flex:0 0 auto;padding:0 18px;border-color:#6d6964;background:#3a3330;font-size:14px}
 .mlh-hs-resume svg{width:18px;height:18px}
 .mlh-hs-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.mlh-hs-modes button{position:relative;--c:var(--hp);display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:104px;padding:12px 10px 10px;border-radius:16px;text-align:left;border:1px solid rgba(var(--c),.3);background:linear-gradient(160deg,rgba(var(--c),.16),rgba(var(--c),.04) 70%),#17191e;transition:transform .15s,border-color .15s,background .15s}
+.mlh-hs-modes button{position:relative;--c:var(--hp);display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:104px;padding:12px 10px 10px;border-radius:6px;text-align:left;border:1px solid rgba(var(--c),.3);background:#3a3330;transition:transform .15s,border-color .15s,background .15s}
 .mlh-hs-modes button:active{transform:scale(.97)}
 .mlh-hs-modes button[data-go="lounge"]{--c:var(--hl)}
 .mlh-hs-modes button[data-go="room"]{--c:var(--hr)}
-.mlh-hs-modes i{display:grid;place-items:center;width:36px;height:36px;margin-bottom:auto;border-radius:11px;color:#101215;background:rgb(var(--c));box-shadow:0 0 14px rgba(var(--c),.45)}
+.mlh-hs-modes i{display:grid;place-items:center;width:36px;height:36px;margin-bottom:auto;border-radius:5px;color:#17130f;background:rgb(var(--c));}
 .mlh-hs-modes i svg{width:20px;height:20px}
 .mlh-hs-modes b{margin-top:10px;font-size:14.5px;line-height:1.2}
-.mlh-hs-modes small{font-size:11.5px;line-height:1.3;color:#98a2b1}
-.mlh-hs-modes button.cur{border-color:rgb(var(--c));box-shadow:0 0 0 1px rgb(var(--c)) inset,0 0 18px rgba(var(--c),.22)}
-.mlh-hs-modes button.cur::after{content:"Now";position:absolute;top:10px;right:10px;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#101215;background:rgb(var(--c))}
-.mlh-hs-h{margin:16px 2px 8px;font-size:11.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7d8696}
-.mlh-hs-arcade{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 0;padding:10px 12px;min-height:68px;border-radius:16px;border:1px solid rgba(255,91,91,.55);background:rgba(227,36,58,.14);color:#fff;text-align:left;font:inherit}
-.mlh-hs-arcade .mlh-tile{width:46px;height:46px;border-radius:13px;background:#e3243a}
+.mlh-hs-modes small{font-size:11.5px;line-height:1.3;color:#c9c2b8}
+.mlh-hs-modes button.cur{border-color:rgb(var(--c));}
+.mlh-hs-modes button.cur::after{content:"Now";position:absolute;top:10px;right:10px;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#17130f;background:rgb(var(--c))}
+.mlh-hs-h{margin:16px 2px 8px;font-size:11.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#c9c2b8}
+.mlh-hs-arcade{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 0;padding:10px 12px;min-height:68px;border-radius:6px;border:1px solid rgba(255,91,91,.55);background:rgba(227,36,58,.14);color:#fff;text-align:left;font:inherit}
+.mlh-hs-arcade .mlh-tile{width:46px;height:46px;border-radius:6px;background:#e3243a}
 .mlh-hs-arcade span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}
 .mlh-hs-arcade b{font-size:15.5px}
 .mlh-hs-arcade small{font-size:12px;color:#c9b8bd}
 .mlh-hs-arcade>svg{width:18px;height:18px;opacity:.7}
-.mlh-arc-note{margin:0 0 12px;padding:8px 12px;border-radius:12px;background:rgba(255,196,46,.12);border:1px solid rgba(255,196,46,.4);color:#ffd977;font-size:12.5px;font-weight:600}
+.mlh-arc-note{margin:0 0 12px;padding:8px 12px;border-radius:6px;background:rgba(244,200,98,.12);border:1px solid rgba(244,200,98,.4);color:#ffd977;font-size:12.5px;font-weight:600}
 .mlh-arc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.mlh-arc button{position:relative;display:flex;flex-direction:column;padding:0;border-radius:14px;overflow:hidden;border:1px solid #2a2f38;background:#15181d;color:#eef3f6;text-align:left;font:inherit;cursor:pointer}
+.mlh-arc button{position:relative;display:flex;flex-direction:column;padding:0;border-radius:6px;overflow:hidden;border:1px solid #6d6964;background:#3a3330;color:#ffffff;text-align:left;font:inherit;cursor:pointer}
 .mlh-arc button:active{transform:scale(.98)}
 .mlh-arc img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#000}
 .mlh-arc .tx{display:flex;flex-direction:column;gap:3px;padding:9px 10px 10px}
 .mlh-arc b{font-size:14px;line-height:1.2}
-.mlh-arc small{font-size:11.5px;line-height:1.3;color:#98a2b1}
-.mlh-arc .need{color:#8fd8e6}
-.mlh-arc .st{position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:99px;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:#101215;color:#fff}
-.mlh-arc .st.here{background:#36e3ff;color:#06222b}
+.mlh-arc small{font-size:11.5px;line-height:1.3;color:#c9c2b8}
+.mlh-arc .need{color:#f4c862}
+.mlh-arc .st{position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:8px;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:#17130f;color:#fff}
+.mlh-arc .st.here{background:#f4c862;color:#17130f}
 .mlh-arc button.locked img,.mlh-arc button.soon img{filter:grayscale(1) brightness(.45)}
-.mlh-arc button.locked .st{background:#ffc42e;color:#2a1d00}
+.mlh-arc button.locked .st{background:#f4c862;color:#2a1d00}
 .mlh-arc button.locked .lock{display:flex;gap:6px;align-items:flex-start;color:#ffd977}
 .mlh-arc button.locked .lock svg{flex:none;width:14px;height:14px;margin-top:1px}
 .mlh-arc button[disabled]{cursor:default}
 .mlh-hs-apps{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 6px}
-.mlh-hs-apps button{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px 6px;border:0;border-radius:14px;background:none;font-size:12.5px;font-weight:600;color:#dfe5ee;line-height:1.25;text-align:center}
+.mlh-hs-apps button{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px 6px;border:0;border-radius:6px;background:none;font-size:12.5px;font-weight:600;color:#eae3d8;line-height:1.25;text-align:center}
 .mlh-hs-apps button:active{background:rgba(255,255,255,.06)}
 .mlh-hs-apps .mlh-tile{width:54px;height:54px}
 .mlh-hs-quick{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
-.mlh-hs-quick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:72px;padding:8px 4px;border-radius:14px;border:1px solid #2a2f38;background:#1b1e24;font-size:11.5px;font-weight:600;color:#c9d1dc;line-height:1.2}
+.mlh-hs-quick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:72px;padding:8px 4px;border-radius:6px;border:1px solid #6d6964;background:#3a3330;font-size:11.5px;font-weight:600;color:#eae3d8;line-height:1.2}
 .mlh-hs-quick svg{width:22px;height:22px}
 .mlh-hs-quick button[aria-pressed="true"]{color:#fff;border-color:rgba(var(--hp),.55);background:rgba(var(--hp),.16)}
 .mlh-hs-quick button[aria-pressed="false"] svg{opacity:.45}
-.mlh-hs-join{position:relative;width:100%;min-height:54px;margin-top:14px;border-radius:14px;border:1px solid rgba(var(--hp),.55);overflow:hidden;font-size:16px;font-weight:700;letter-spacing:.01em;background:linear-gradient(180deg,rgba(var(--hp),.42),rgba(var(--hp),.22));box-shadow:0 0 22px rgba(var(--hp),.22);display:flex;align-items:center;justify-content:center;gap:8px}
+.mlh-hs-join{position:relative;width:100%;min-height:54px;margin-top:14px;border-radius:6px;border:1px solid rgba(var(--hp),.55);overflow:hidden;font-size:16px;font-weight:700;letter-spacing:.01em;background:rgba(var(--hp),.42);display:flex;align-items:center;justify-content:center;gap:8px}
 .mlh-hs-join svg{width:17px;height:17px;opacity:.85}
 @media (min-width:700px) and (min-height:560px){.mlh-layer.mlh-home{align-items:center}}
 @media (max-height:640px){.mlh-hs-modes button{min-height:88px}.mlh-hs-quick button{min-height:62px}.mlh-hs-h{margin-top:12px}}
 @media (prefers-reduced-motion:reduce){
   .mlh *{animation:none!important;transition:none!important}
 }
+/* \u2550\u2550\u2550\u2550 EVADE lobby look (matches the game's own skin in OrbHuntGame.ts) \u2550\u2550\u2550\u2550\u2550
+   Warm black plates, thin grey outlines, Montserrat capitals, flat buttons with
+   an inner line, photos instead of icons. No gradients, glows or blur. */
+.mlh{--ev-plate:#1c1a19;--ev-head:#3a3330;--ev-line:#6d6964;--ev-green:#55e04f;--ev-greenD:#2f9a2c;--ev-gold:#f4c862;--ev-goldD:#b98c2c;--ev-cream:#f1e6cf;--ev-creamD:#b9a888;--ev-red:#b4474a;--ev-ink:#17130f;
+  --cyan:#f4c862;--pink:#55e04f;--gold:#f4c862;--panel:#1c1a19;--line:#6d6964;--muted:#c9c2b8}
+.mlh-kicker,.mlh-wg .k{letter-spacing:.03em;color:var(--ev-gold)}
+.mlh-btn{border:2px solid var(--ev-line);border-radius:6px 5px 7px 5px;background:var(--ev-head);color:#fff;font-weight:800}
+.mlh-btn:hover{background:#4a423e}
+.mlh-btn.pri,.mlh-btn.pri:hover,.mlh-prompt .mlh-btn.pri{border:0;border-radius:6px 5px 7px 5px;background:var(--ev-green);color:var(--ev-ink);box-shadow:inset 0 0 0 3px var(--ev-green),inset 0 0 0 5px var(--ev-greenD);text-transform:uppercase;font-weight:900;filter:none}
+.mlh-icon,.mlh-title,.mlh-toast,.mlh-prompt p,.mlh-skip,.mlh-mode{border:2px solid var(--ev-line);border-radius:6px;background:var(--ev-plate)}
+.mlh-mode i{border-radius:4px;background:var(--ev-gold)}
+.mlh-card,.mlh-win,.mlh-tour,.mlh-adj,.mlh-notif{border:2px solid var(--ev-line);border-radius:7px 9px 6px 8px;background:var(--ev-plate)}
+.mlh-card h2{font-weight:900;text-transform:uppercase}
+.mlh-x{border:0;background:none}
+.mlh-x svg{width:22px;height:22px;stroke-width:3}
+.mlh-pill{border-radius:4px;background:var(--ev-head);color:var(--ev-gold);letter-spacing:.02em}
+.mlh-ok,.mlh-av{border-radius:8px;background:var(--ev-green);color:var(--ev-ink)}
+.mlh-bar{border-radius:3px;background:var(--ev-head)}
+.mlh-bar i{border-radius:0;background:var(--ev-green)}
+.mlh-slot,.mlh-slot.owned{border:2px solid var(--ev-line);background:var(--ev-head)}
+.mlh-slot.owned{border-color:var(--ev-gold)}
+.mlh-slot .art,.mlh-slot.owned .art{background:var(--ev-plate)}
+.mlh-slot.locked .art{animation:none}
+.mlh-reward .medal{border-radius:50%;background:var(--ev-gold)}
+.mlh-reward{background:var(--ev-head)}
+.mlh .mlh-hs-join,.mlh .mlh-act,.mlh .mlh-hs-reward,.mlh .mlh-adj-done,.mlh .mlh-spot{color:var(--ev-ink)}
+.mlh-menubar .logo b,.mlh-boot .lg b,.mlh-hs-head b i{background:none}
+.mlh .mlh-dicon{font-size:12px;line-height:1.2}
+.mlh-menubar .logo{gap:5px}
+.mlh-badge{border-radius:4px;background:#d8393d;border:2px solid var(--ev-plate);min-width:21px;height:21px;line-height:17px}
+.mlh-act,.mlh-homeb,.mlh-fan button{border:2px solid var(--ev-line);border-radius:7px 6px 8px 6px;background:var(--ev-plate);color:#fff}
+.mlh-homeb::before{display:none}
+.mlh-homeb:hover,.mlh-homeb.on{transform:none;border-color:#fff}
+.mlh-homeb svg,.mlh-mtop .mlh-homeb svg{width:36px;height:36px}
+.mlh-act{background:var(--ev-gold);border-color:var(--ev-ink);color:var(--ev-ink)}
+.mlh-fan .it span{border-radius:4px;background:var(--ev-plate)}
+
+/* the menu */
+.mlh-layer.mlh-home{background:rgba(14,11,9,.7)}
+.mlh-hs{padding:0 14px 14px;border:2px solid var(--ev-line);border-radius:8px 10px 7px 9px;background:var(--ev-plate)}
+.mlh-hs::before,.mlh-hs-grab{display:none}
+.mlh-hs-head{position:sticky;top:0;z-index:3;margin:0 -14px 14px;padding:8px 8px 8px 14px;background:var(--ev-head);border-bottom:2px solid var(--ev-line)}
+.mlh-hs-head .mk{border:0;background:none;width:38px;height:38px}
+.mlh-hs-head .mk svg{width:38px;height:38px}
+.mlh-hs-head b{font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:0}
+.mlh-hs-head small{color:#e6e0d6}
+.mlh-hs-head small::before{border-radius:2px}
+.mlh-hs-x{border:0;background:none}
+.mlh-hs-x svg{width:24px;height:24px;stroke-width:3}
+.mlh-hs-head .t:nth-child(2):not(.mk + .t){padding-left:0}
+.mlh-hs-resume button{border:0;border-radius:6px 5px 7px 5px;background:var(--ev-green);color:var(--ev-ink);box-shadow:inset 0 0 0 3px var(--ev-green),inset 0 0 0 5px var(--ev-greenD);text-transform:uppercase;font-weight:900}
+.mlh-hs-resume button+button{background:var(--ev-cream);color:var(--ev-ink);box-shadow:inset 0 0 0 3px var(--ev-cream),inset 0 0 0 5px var(--ev-creamD);font-weight:800}
+/* the three modes are photo prints */
+.mlh-hs-modes{gap:10px}
+.mlh-hs-modes button{min-height:0;padding:5px 5px 9px;border:0;border-radius:2px;background:#fbf6ea;color:var(--ev-ink);gap:1px;rotate:-1.2deg}
+.mlh-hs-modes button:nth-child(2){rotate:.9deg}
+.mlh-hs-modes button:nth-child(3){rotate:-.6deg}
+.mlh-hs-modes i{width:100%;height:auto;aspect-ratio:1/1;margin:0;border-radius:0;background:var(--ev-head) center/cover no-repeat}
+.mlh-hs-modes i svg{display:none}
+.mlh-hs-modes button[data-go="play"] i{background-image:url(/evade/cola-run/assets/mode-run.webp)}
+.mlh-hs-modes button[data-go="lounge"] i{background-image:url(/evade/cola-run/assets/mode-lounge.webp)}
+.mlh-hs-modes button[data-go="room"] i{background-image:url(/evade/cola-run/assets/mode-room.webp)}
+.mlh-hs-modes b{margin:7px 3px 0;font-size:14px;font-weight:900}
+.mlh-hs-modes small{margin:0 3px;color:#5d5348;font-weight:600}
+.mlh-hs-modes button.cur{outline:3px solid var(--ev-green);outline-offset:0}
+.mlh-hs-modes button.cur::after{top:11px;right:11px;border-radius:3px;background:var(--ev-green);letter-spacing:0;font-size:11px}
+.mlh-hs-h{margin:18px 2px 8px;font-size:14px;font-weight:900;letter-spacing:0;color:#fff}
+.mlh-hs-arcade{margin-top:14px;border:2px solid var(--ev-line);border-radius:6px 7px 5px 7px;background:var(--ev-head)}
+.mlh-hs-arcade b{font-weight:900;text-transform:uppercase}
+.mlh-hs-arcade small{color:#e6e0d6}
+.mlh-hs-arcade .mlh-tile{border-radius:5px;background:var(--ev-red)}
+.mlh-hs-reward{border:0;border-radius:6px;background:var(--ev-gold);color:var(--ev-ink)}
+.mlh-hs-reward small{color:#4d3c14}
+.mlh-hs-reward i{border-radius:5px;background:var(--ev-ink);color:var(--ev-gold)}
+.mlh-hs-apps button{color:#fff;font-weight:700}
+.mlh-hs-quick button{border:2px solid var(--ev-line);border-radius:6px 5px 7px 5px;background:var(--ev-head);color:#fff;font-weight:700}
+.mlh-hs-quick button[aria-pressed="true"]{border-color:var(--ev-green);background:var(--ev-head)}
+.mlh-hs-join{border:0;border-radius:6px 5px 7px 5px;background:var(--ev-green);color:var(--ev-ink);box-shadow:inset 0 0 0 3px var(--ev-green),inset 0 0 0 5px var(--ev-greenD);text-transform:uppercase;font-weight:900}
+.mlh-tile{border-radius:8px 7px 9px 7px;background:var(--a)}
+.mlh-tile::after{display:none}
+.mlh-arc button{border:2px solid var(--ev-line);border-radius:6px;background:var(--ev-head);color:#fff}
+.mlh-arc b{font-weight:800}
+.mlh-arc small,.mlh-arc .need{color:#e6e0d6}
+.mlh-arc .st{border-radius:3px;letter-spacing:0}
+.mlh-arc .st.here{background:var(--ev-green);color:var(--ev-ink)}
+.mlh-arc-note{border:0;border-radius:5px;background:var(--ev-head);color:var(--ev-gold)}
+
+/* Bobo's computer: a plain desktop on a wood-brown wall */
+.mlh-screen{border:8px solid #2a221d;border-radius:10px;background:#5b3820;transform:scale(.96)}
+.mlh-screen::after{display:none}
+.mlh-wallp{opacity:1;background:#5b3820}
+.mlh-wall{color:#6b4427;-webkit-text-stroke:0}
+.mlh-menubar{left:0;right:0;top:0;border:0;border-bottom:2px solid var(--ev-line);border-radius:0;background:var(--ev-head)}
+.mlh-menubar .logo{letter-spacing:0;font-size:13.5px;font-weight:900}
+.mlh-menubar .logo b{color:#fff;margin:0}
+.mlh-menubar .chip{border:0;border-radius:4px;background:var(--ev-plate);color:var(--ev-green)}
+.mlh-menubar .chip i{border-radius:2px;background:var(--ev-green);animation:none}
+.mlh-dock,.mlh-wg{border:2px solid var(--ev-line);border-radius:8px;background:var(--ev-plate)}
+.mlh-dock::before,.mlh-win::before{display:none}
+.mlh-dock button.run::after{background:var(--ev-gold)}
+.mlh-wg small{color:var(--muted)}
+.mlh-ring{background:var(--ev-gold)}
+svg.mlh-ring{background:none}
+.mlh-ringwrap .mlh-ring{border-radius:6px;background:var(--ev-head);border:3px solid var(--ev-gold)}
+.mlh-bar2{background:var(--ev-head);border-bottom:2px solid var(--ev-line)}
+.mlh-dot{border-radius:3px}
+.mlh-dot.c{background:#d8393d}.mlh-dot.m{background:var(--ev-gold)}.mlh-dot.x{background:var(--ev-green)}
+.mlh-boot{background:#5b3820}
+.mlh-boot .lg{letter-spacing:0;font-family:inherit;font-weight:900;font-size:26px;text-transform:uppercase;color:#fff}
+.mlh-boot .lg b{color:var(--ev-gold)}
+.mlh-boot .ver{letter-spacing:0;font-size:13px;color:#e6e0d6}
+.mlh-boot .bb{height:10px;border-radius:2px;background:var(--ev-plate)}
+.mlh-boot .bb i{background:var(--ev-green)}
+.mlh-tabs button[aria-selected="true"]{background:var(--ev-gold);color:var(--ev-ink)}
+.mlh-hero{background:#3f74c9;font-family:inherit;letter-spacing:0;color:#fff}
+.mlh-hero small{letter-spacing:.02em;color:#fff}
+.mlh-tour-dots i.on{background:var(--ev-gold)}
+.mlh-spot{background:var(--c);border:3px solid #fff}
+.mlh-spot::before{animation:none}
+.mlh-spot span{border:0;border-radius:4px;background:var(--ev-plate)}
+.mlh-adj-done{border-radius:5px;background:var(--ev-green)}
+/* On a phone the desktop icons are enough: the dock only repeated them, cut off at the edge. */
+@media (max-width:700px){.mlh-screen{border:0;border-radius:8px}.mlh-dock{display:none}}
+@media (max-width:700px){.mlh-ringwrap,.mlh-ringwrap .mlh-ring{width:46px;height:46px}}
 `
 );
 function hash2(x, y, seed) {
@@ -9705,9 +9848,9 @@ function studioEnv() {
   box(70, 40, 120, 60, "#fff4e6");
   box(330, 55, 90, 50, "#dfe9ff", 0.75);
   box(250, 6, 160, 18, "#ffffff", 0.55);
-  g.fillStyle = "rgba(54,227,255,.85)";
+  g.fillStyle = "rgba(255,226,166,.85)";
   g.fillRect(0, 118, W, 3);
-  g.fillStyle = "rgba(255,79,163,.7)";
+  g.fillStyle = "rgba(255,190,110,.7)";
   g.fillRect(200, 98, 46, 40);
   const t = new THREE3.CanvasTexture(c);
   t.mapping = THREE3.EquirectangularReflectionMapping;
@@ -9743,7 +9886,7 @@ var CollectorHub = class {
       uGhost: { value: 0 },
       uOrigin: { value: new THREE3.Vector3() },
       uFloor: { value: 0 },
-      uGlow: { value: new THREE3.Color(3597311) },
+      uGlow: { value: new THREE3.Color(16762218) },
       uRoomInv: { value: new THREE3.Matrix4() }
     });
     __publicField(this, "_maxDist", 6);
@@ -9828,7 +9971,7 @@ var CollectorHub = class {
     __publicField(this, "_holoUniforms", {
       uTime: { value: 0 },
       uAlpha: { value: 0 },
-      uColor: { value: new THREE3.Color(3597311) },
+      uColor: { value: new THREE3.Color(16762218) },
       uRoomInv: this._reveal.uRoomInv
     });
     __publicField(this, "_slots", []);
@@ -10559,8 +10702,8 @@ var CollectorHub = class {
     const hb = this._el.homeb;
     const pz = mode === "play";
     hb.classList.toggle("pzm", pz);
-    hb.setAttribute("aria-label", pz ? "Pause the round and open BOBO OS" : "Open BOBO OS");
-    hb.title = pz ? "Pause" : "BOBO OS";
+    hb.setAttribute("aria-label", pz ? "Pause the round and open the menu" : "Open the menu");
+    hb.title = pz ? "Pause" : "Menu";
     this._el.act.hidden = !moves.length;
     if (!moves.length) this._fanToggle(false);
     this._renderFan(moves);
@@ -10761,7 +10904,7 @@ var CollectorHub = class {
       box.innerHTML = `
 <div class="mlh-hs-grab" aria-hidden="true"></div>
 <div class="mlh-hs-head">
-  <button type="button" class="mlh-hs-x" data-hback aria-label="Back to BOBO OS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <button type="button" class="mlh-hs-x" data-hback aria-label="Back to the menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
   <div class="t"><b>Bobo's Arcade</b><small>Every EVADE experience</small></div>
   <button type="button" class="mlh-hs-x" data-hx aria-label="Close">${ICON.close}</button>
 </div>
@@ -10802,15 +10945,15 @@ var CollectorHub = class {
 <div class="mlh-hs-grab" aria-hidden="true"></div>
 <div class="mlh-hs-head">
   <span class="mk">${OS_MARK}</span>
-  <div class="t"><b>BOBO <i>OS</i></b><small>${esc(h.status())}</small></div>
-  <button type="button" class="mlh-hs-x" data-hx aria-label="Close BOBO OS">${ICON.close}</button>
+  <div class="t"><b>Bobo's Menu</b><small>${esc(h.status())}</small></div>
+  <button type="button" class="mlh-hs-x" data-hx aria-label="Close menu">${ICON.close}</button>
 </div>
 ${mode === "paused" ? `<div class="mlh-hs-resume"><button type="button" data-go="resume">${ICON.play}Resume round</button><button type="button" data-go="restart">Restart</button></div>` : ""}${reward ? `<button type="button" class="mlh-hs-reward" data-q="reward"><i>${ICON.trophy}</i><span><b>${esc(reward.title)}</b><small>${esc(reward.sub)}</small></span>${ICON.chev}</button>` : ""}
 <div class="mlh-hs-modes" role="group" aria-label="Modes">${modes.map(
       (m) => `<button type="button" data-go="${m.go}" class="${m.cur ? "cur" : ""}"${m.cur ? ' aria-current="true"' : ""}><i>${m.icon}</i><b>${m.name}</b><small>${m.sub}</small></button>`
     ).join("")}</div>
 <button type="button" class="mlh-hs-arcade" data-arcade><span class="mlh-tile">${ICON3D.arcade}</span><span><b>Bobo's Arcade</b><small>Jump into every EVADE experience</small></span>${ICON.chev}</button>
-<div class="mlh-hs-h" id="mlh-hs-apps">Apps</div>
+<div class="mlh-hs-h" id="mlh-hs-apps">More stuff</div>
 <div class="mlh-hs-apps" role="group" aria-labelledby="mlh-hs-apps">${apps.map(
       (a) => `<button type="button" data-app="${a.id}">${tileFor(a, a.id === "alerts")}<span>${esc(a.name)}</span></button>`
     ).join("")}</div>
@@ -11371,7 +11514,7 @@ ${join ? `<button type="button" class="mlh-hs-join" data-q="join">${esc(join.lab
   _makeWireMaterial() {
     const u = this._reveal;
     const m = this._wireMat = new THREE3.LineBasicMaterial({
-      color: 3597311,
+      color: 16762218,
       transparent: true,
       depthWrite: false,
       blending: THREE3.AdditiveBlending
@@ -11447,9 +11590,9 @@ ${join ? `<button type="button" class="mlh-hs-join" data-q="join">${esc(join.lab
     if (!this._solidCache[key]) {
       const pink = /pink|logo/i.test(name);
       const m = new THREE3.MeshStandardMaterial({
-        color: pink ? 16732067 : 2768010,
+        color: pink ? 14254651 : 5915440,
         roughness: 0.6,
-        emissive: pink ? 16732067 : 3597311,
+        emissive: pink ? 14254651 : 16762218,
         emissiveIntensity: pink ? 0.6 : 0.12
       });
       this._owned.push(m);
@@ -11715,10 +11858,10 @@ ${join ? `<button type="button" class="mlh-hs-join" data-q="join">${esc(join.lab
     if (this.opts.hudOffset) ui.style.setProperty("--mlh-top", `${this.opts.hudOffset}px`);
     if (this.opts.modeBottom != null)
       ui.style.setProperty("--mlh-mode-bottom", `${this.opts.modeBottom}px`);
-    ui.innerHTML = `${DEFS}
+    ui.innerHTML = `
 <div class="mlh-hud" data-r="hud">
   <button type="button" class="mlh-title" data-r="title" aria-label="Your collection">
-    <svg class="mlh-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="4"/><circle data-r="ring" cx="18" cy="18" r="15" fill="none" stroke="url(#mlhg)" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="94.2" transform="rotate(-90 18 18)"/><defs><linearGradient id="mlhg"><stop offset="0" stop-color="#36e3ff"/><stop offset="1" stop-color="#ff4fa3"/></linearGradient></defs></svg>
+    <svg class="mlh-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="4"/><circle data-r="ring" cx="18" cy="18" r="15" fill="none" stroke="#f4c862" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="94.2" transform="rotate(-90 18 18)"/></svg>
     <span><b>Bobo's Hideout</b><small data-r="sub">EVADE \xB7 Collector Hub</small></span>
   </button>
   <div class="mlh-actions">
@@ -11771,7 +11914,7 @@ ${join ? `<button type="button" class="mlh-hs-join" data-q="join">${esc(join.lab
 <div class="mlh-hdock" data-r="hdock" hidden>
   <div class="mlh-fan" data-r="fan" role="menu" aria-label="Bobo's moves"></div>
   <button type="button" class="mlh-act" data-r="act" aria-haspopup="menu" aria-expanded="false" aria-label="Bobo's moves" title="Bobo's moves"><span class="p">${ICON.paw}</span><span class="x">${ICON.close}</span></button>
-  <button type="button" class="mlh-homeb" data-r="homeb" aria-haspopup="dialog" aria-label="Open BOBO OS" title="BOBO OS">${OS_MARK}<span class="pz" aria-hidden="true">${ICON.pause}</span><span class="mlh-badge" data-r="homeBadge" hidden></span></button>
+  <button type="button" class="mlh-homeb" data-r="homeb" aria-haspopup="dialog" aria-label="Open the menu" title="Menu">${OS_MARK}<span class="pz" aria-hidden="true">${ICON.pause}</span><span class="mlh-badge" data-r="homeBadge" hidden></span></button>
 </div>
 <div class="mlh-adj" data-r="adj" role="dialog" aria-labelledby="mlh-adj-t" hidden>
   <div class="mlh-adj-h"><span class="ic">${ICON.resize}</span><b id="mlh-adj-t">Adjust your room</b><button type="button" class="mlh-adj-done" data-r="adjDone">Done</button></div>
@@ -11779,14 +11922,14 @@ ${join ? `<button type="button" class="mlh-hs-join" data-q="join">${esc(join.lab
   <div class="mlh-adj-row"><span class="lbl">Turn</span><button type="button" class="mlh-adj-b w" data-adj="ccw" aria-label="Turn anticlockwise">${ICON.ccw}</button><button type="button" class="mlh-adj-b w" data-adj="cw" aria-label="Turn clockwise">${ICON.cw}</button><button type="button" class="mlh-adj-reset" data-adj="reset">Reset</button></div>
   <p class="mlh-adj-tip">Drag the room to move it. Pinch to resize, twist to turn.</p>
 </div>
-<div class="mlh-layer mlh-home" data-r="home" role="dialog" aria-modal="true" aria-label="BOBO OS">
+<div class="mlh-layer mlh-home" data-r="home" role="dialog" aria-modal="true" aria-label="Bobo's menu">
   <div class="mlh-hs" data-r="hs"></div>
 </div>
 <div class="mlh-layer mlh-os" data-r="os" role="dialog" aria-modal="true" aria-label="Bobo's computer">
   <div class="mlh-screen" data-r="screen">
-    <div class="mlh-wallp" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i><div class="floor"></div><div class="mlh-wall">\u03A3VAD\u03A3</div></div>
+    <div class="mlh-wallp" aria-hidden="true"><div class="mlh-wall">\u03A3VAD\u03A3</div></div>
     <div class="mlh-menubar">
-      <span class="logo"><span class="lg-mark">${OS_MARK}</span>BOBO<b>OS</b></span><span class="app" data-r="appName">Desktop</span>
+      <span class="logo"><span class="lg-mark">${OS_MARK}</span>Bobo's <b>computer</b></span><span class="app" data-r="appName">Desktop</span>
       <span class="sp"></span>
       <span class="chip live"><i></i>Online</span>
       <span class="tray">${ICON.wifi}<span data-r="clock"></span></span>
@@ -11799,7 +11942,7 @@ ${join ? `<button type="button" class="mlh-hs-join" data-q="join">${esc(join.lab
       <div class="mlh-dock" data-r="dock" role="toolbar" aria-label="Apps"></div>
     </div>
     <button type="button" class="mlh-notif" data-r="notif" aria-live="polite"></button>
-    <div class="mlh-boot off" data-r="boot" aria-hidden="true"><div class="in"><div class="mk">${OS_MARK}</div><div class="lg">BOBO<b>OS</b></div><div class="ver">v2 \xB7 EVADE EDITION</div><div class="bb"><i></i></div></div></div>
+    <div class="mlh-boot off" data-r="boot" aria-hidden="true"><div class="in"><div class="mk">${OS_MARK}</div><div class="lg">Bobo's <b>computer</b></div><div class="ver">Turning on</div><div class="bb"><i></i></div></div></div>
   </div>
 </div>`;
     for (const el of ui.querySelectorAll("[data-r]")) this._el[el.dataset.r] = el;
@@ -11956,7 +12099,7 @@ ${join ? `<button type="button" class="mlh-hs-join" data-q="join">${esc(join.lab
   _showHint() {
     clearTimeout(this._hintTimer);
     this.prompt(
-      this._spots.length ? this._fitter ? "Tap a glowing dot to explore. Pinch to resize the room, twist to turn it." : "Tap a glowing dot, or anything in the room." : "Tap anything in the room. Tap the computer for BOBO OS."
+      this._spots.length ? this._fitter ? "Tap a glowing dot to explore. Pinch to resize the room, twist to turn it." : "Tap a glowing dot, or anything in the room." : "Tap anything in the room. Tap the computer to use it."
     );
     this._hintTimer = setTimeout(() => this._state === "live" && this.prompt(null), 5500);
   }
@@ -12786,7 +12929,7 @@ ${join ? `<button type="button" class="mlh-hs-join" data-q="join">${esc(join.lab
     body.innerHTML = list.map((a) => {
       const link = safeLink(a.linkUrl);
       return `<article class="mlh-alert${this._read.has(a.id) ? "" : " unread"}${a.id === highlight ? " hl" : ""}" data-id="${esc(a.id)}">
-  <div class="k" style="background:${KIND_COLOR[a.kind] || "#36e3ff"}">${a.kind === "reward" ? ICON.collection : a.kind === "event" ? ICON.globe : a.kind === "drop" ? ICON.shop : ICON.alerts}</div>
+  <div class="k" style="background:${KIND_COLOR[a.kind] || "#f4c862"}">${a.kind === "reward" ? ICON.collection : a.kind === "event" ? ICON.globe : a.kind === "drop" ? ICON.shop : ICON.alerts}</div>
   <div style="min-width:0;flex:1"><b>${esc(a.title)}</b><div class="meta">${KIND_LABEL[a.kind] || "News"} \xB7 ${ago(a.at)}</div>
   ${a.body ? `<p>${esc(a.body)}</p>` : ""}
   ${link ? `<a class="mlh-btn" href="${esc(this._abs(link))}" target="_blank" rel="noopener">${esc(a.linkLabel || "Open")} ${ICON.external}</a>` : ""}</div>
@@ -12977,7 +13120,7 @@ ${rows.length ? `<ol class="mlh-lb">${rows.slice(0, 20).map(
     const k = W / 1600;
     g.drawImage(this._screenImg, 0, 0, W, H);
     const S = (v) => v * k;
-    const font = (w, px) => `${w} ${Math.round(S(px))}px ui-sans-serif,-apple-system,Segoe UI,Roboto,sans-serif`;
+    const font = (w, px) => `${w} ${Math.round(S(px))}px "EV Montserrat",-apple-system,Segoe UI,Roboto,sans-serif`;
     const rr = (x, y, w, h, r) => {
       g.beginPath();
       g.moveTo(S(x + r), S(y));
@@ -12999,7 +13142,7 @@ ${rows.length ? `<ol class="mlh-lb">${rows.slice(0, 20).map(
     g.fillStyle = "rgb(10,18,44)";
     g.fill();
     g.lineWidth = S(3);
-    g.strokeStyle = "rgba(54,227,255,.7)";
+    g.strokeStyle = "rgba(244,200,98,.7)";
     g.stroke();
     g.fillStyle = "#fff";
     g.font = font(800, 44);
@@ -13007,7 +13150,7 @@ ${rows.length ? `<ol class="mlh-lb">${rows.slice(0, 20).map(
     g.fillText("ALERTS", S(72), S(160));
     const n = this._unread();
     if (n) {
-      g.fillStyle = "#ff4fa3";
+      g.fillStyle = "#d8393d";
       g.beginPath();
       g.arc(S(295), S(143), S(27), 0, Math.PI * 2);
       g.fill();
@@ -13028,7 +13171,7 @@ ${rows.length ? `<ol class="mlh-lb">${rows.slice(0, 20).map(
       rr(70, y, 460, 132, 18);
       g.fillStyle = this._read.has(a.id) ? "rgb(20,32,70)" : "rgb(30,52,110)";
       g.fill();
-      g.fillStyle = KIND_COLOR[a.kind] || "#36e3ff";
+      g.fillStyle = KIND_COLOR[a.kind] || "#f4c862";
       g.beginPath();
       g.arc(S(120), S(y + 66), S(30), 0, Math.PI * 2);
       g.fill();
@@ -13046,17 +13189,15 @@ ${rows.length ? `<ol class="mlh-lb">${rows.slice(0, 20).map(
       const y = -150 + 220 * Math.min(inK, 1) * outK + (inK > 1 ? (inK - 1) * 40 : 0);
       const x = 900;
       g.save();
-      g.shadowColor = "rgba(0,0,0,.6)";
-      g.shadowBlur = S(30);
       rr(x, y, 660, 150, 24);
       g.fillStyle = "rgba(16,26,66,.97)";
       g.fill();
       g.restore();
       rr(x, y, 660, 150, 24);
       g.lineWidth = S(4);
-      g.strokeStyle = KIND_COLOR[this._notif.kind] || "#36e3ff";
+      g.strokeStyle = KIND_COLOR[this._notif.kind] || "#f4c862";
       g.stroke();
-      g.fillStyle = KIND_COLOR[this._notif.kind] || "#36e3ff";
+      g.fillStyle = KIND_COLOR[this._notif.kind] || "#f4c862";
       g.font = font(800, 22);
       g.fillText(KIND_LABEL[this._notif.kind].toUpperCase() + "  \xB7  NEW", S(x + 30), S(y + 44));
       g.fillStyle = "#fff";
@@ -13127,7 +13268,7 @@ ${rows.length ? `<ol class="mlh-lb">${rows.slice(0, 20).map(
     const W = c.width;
     const H = c.height;
     g.clearRect(0, 0, W, H);
-    const col = KIND_COLOR[a.kind] || "#36e3ff";
+    const col = KIND_COLOR[a.kind] || "#f4c862";
     const rr = (x, y, w, h, r) => {
       g.beginPath();
       g.moveTo(x + r, y);
@@ -13137,18 +13278,12 @@ ${rows.length ? `<ol class="mlh-lb">${rows.slice(0, 20).map(
       g.arcTo(x, y, x + w, y, r);
       g.closePath();
     };
-    const grad = g.createLinearGradient(0, 0, W, H);
-    grad.addColorStop(0, "rgba(10,30,70,.88)");
-    grad.addColorStop(1, "rgba(40,10,60,.88)");
     rr(16, 16, W - 32, H - 32, 44);
-    g.fillStyle = grad;
+    g.fillStyle = "rgba(28,26,25,.94)";
     g.fill();
     g.lineWidth = 6;
-    g.strokeStyle = "rgba(54,227,255,.95)";
-    g.shadowColor = "#36e3ff";
-    g.shadowBlur = 26;
+    g.strokeStyle = "rgba(244,200,98,.95)";
     g.stroke();
-    g.shadowBlur = 0;
     g.strokeStyle = col;
     g.lineWidth = 10;
     for (const [x, y, dx, dy] of [
@@ -13163,7 +13298,7 @@ ${rows.length ? `<ol class="mlh-lb">${rows.slice(0, 20).map(
       g.lineTo(x + dx * 50, y);
       g.stroke();
     }
-    const F = (w, px) => `${w} ${px}px ui-sans-serif,-apple-system,Segoe UI,Roboto,sans-serif`;
+    const F = (w, px) => `${w} ${px}px "EV Montserrat",-apple-system,Segoe UI,Roboto,sans-serif`;
     g.fillStyle = col;
     rr(70, 70, 250, 54, 27);
     g.fill();
@@ -13171,10 +13306,10 @@ ${rows.length ? `<ol class="mlh-lb">${rows.slice(0, 20).map(
     g.font = F(800, 28);
     g.textBaseline = "middle";
     g.fillText(KIND_LABEL[a.kind].toUpperCase(), 92, 98);
-    g.fillStyle = "#9cf0ff";
+    g.fillStyle = "#f4c862";
     g.font = F(700, 26);
     g.textAlign = "right";
-    g.fillText("INCOMING \xB7 BOBO OS", W - 70, 98);
+    g.fillText("NEW MESSAGE", W - 70, 98);
     g.textAlign = "left";
     g.textBaseline = "alphabetic";
     g.fillStyle = "#ffffff";
@@ -13202,7 +13337,7 @@ ${rows.length ? `<ol class="mlh-lb">${rows.slice(0, 20).map(
     g.font = F(600, 36);
     const by = 210 + tl.length * 72 + 10;
     lines(a.body || "", W - 140, 2).forEach((l, i) => g.fillText(l, 70, by + i * 48));
-    g.fillStyle = "#36e3ff";
+    g.fillStyle = "#f4c862";
     g.font = F(800, 30);
     g.fillText("Tap to open  \u2192", 70, H - 66);
     this._cardTex.needsUpdate = true;
