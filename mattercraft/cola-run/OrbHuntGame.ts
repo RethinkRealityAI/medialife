@@ -228,21 +228,18 @@ uniform float uPhase;
 void main(){
   vec2  p = (vUv - 0.5) * 2.0;
   float r = length(p);
-  float outer = 1.0 - smoothstep(0.95, 1.0, r);
+  float aa = fwidth(r) * 1.2;
 
-  // static ring near the rim
-  float hw   = max(uRingWidth, 0.01);
-  float ring = 1.0 - smoothstep(0.0, hw, abs(r - 0.78));
-
-  // soft pool filling the middle
-  float pool = (1.0 - smoothstep(0.0, 0.85, r)) * uPoolStrength;
-
-  // one wave travelling outward
+  // Flat, like paint on the floor: a solid ring, a dot in the middle, and one
+  // thin ring that walks outward so a can still catches the eye across a room.
+  float hw   = max(uRingWidth, 0.01) * 0.5;
+  float ring = 1.0 - smoothstep(hw, hw + aa, abs(r - 0.74));
+  float pool = (1.0 - smoothstep(0.62, 0.62 + aa, r)) * uPoolStrength;
   float w    = fract(uTime * uWaveSpeed + uPhase);
-  float wave = (1.0 - smoothstep(0.0, 0.13, abs(r - w))) * (1.0 - w);
+  float wave = (1.0 - smoothstep(0.02, 0.02 + aa, abs(r - mix(0.74, 0.96, w)))) * (1.0 - w);
 
-  float a = (ring + pool + wave * 0.85) * uIntensity * outer;
-  gl_FragColor = vec4(uColor * a, a * uOpacity);
+  float a = clamp(max(max(ring, pool), wave * 0.8) * uIntensity, 0.0, 1.0);
+  gl_FragColor = vec4(uColor, a * uOpacity);
 }`;
 
 /* ---- portal ------------------------------------------------------------ */
@@ -309,51 +306,25 @@ vec2 rot(vec2 p, float t){
   return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
 }
 void main(){
+  // A flat, hand-painted swirl: three solid colours with hard edges, no glow.
+  // The core darkness, halo and star settings are kept as uniforms so saved
+  // scenes still load; only Radius, Swirl, Speed, Wobble and the colours draw.
   vec2  p = (vUv - 0.5) * 2.0;
   float r = length(p);
   float a = atan(p.y, p.x);
   float t = uTime * uSpeed;
-  vec2  ring = vec2(cos(a), sin(a)) * 2.4;
-  float wob  = fbm(ring + vec2(t * uEdgeWobbleSpeed)) - 0.5;
-  float R    = max(uRadius * (1.0 + wob * uEdgeWobble), 0.001);
-  float nr   = r / R;
-  float disc = 1.0 - smoothstep(0.93, 1.0, nr);
-  float twist = uSwirl * log(max(nr, 0.05)) - t;
-  vec2  sp    = rot(p / R, twist);
-  vec2 warp = vec2(
-    fbm(sp * uNoiseScale + vec2(0.0, t * 0.35)),
-    fbm(sp * uNoiseScale + vec2(5.2, 1.3) - t * 0.22)
-  );
-  float n = fbm(sp * uNoiseScale + (warp - 0.5) * uTurbulence);
-  float arms = 1.0 - abs(n * 2.0 - 1.0);
-  arms = pow(clamp(arms, 0.0, 1.0), uArmSharpness);
-  float hole = smoothstep(0.0, max(uCoreSize, 0.001), nr);
-  float rim  = pow(clamp(nr, 0.0, 1.0), uRimPower);
-  float body = arms * hole * (0.30 + 0.70 * rim);
-  float lip  = smoothstep(0.55, 1.0, nr) * rim * uRimIntensity;
-  float energy = (body + lip) * disc;
-  vec2  g  = p * uStarDensity;
-  vec2  gi = floor(g);
-  vec2  gf = fract(g) - 0.5;
-  float h  = hash21(gi);
-  vec2  jitter = (vec2(hash21(gi + 1.7), hash21(gi + 4.3)) - 0.5) * 0.7;
-  float star = step(0.90, h) * smoothstep(0.16, 0.0, length(gf - jitter));
-  star *= 0.45 + 0.55 * sin(uTime * 2.6 + h * TAU * 9.0);
-  star *= disc * smoothstep(0.0, 0.35, nr) * (1.0 - smoothstep(0.75, 1.0, nr));
-  float halo = exp(-pow(max(nr - 0.92, 0.0) / max(uHaloSize, 0.001), 1.6)) *
-               smoothstep(0.45, 1.0, nr) * uHaloIntensity;
-  float k = clamp(energy, 0.0, 1.6);
-  float hueMix = smoothstep(uHueBlend - 0.35, uHueBlend + 0.35, nr);
-  vec3 hue = mix(uColorInner, uColorMid, hueMix);
-  vec3 col = mix(uColorCore, hue,        smoothstep(0.02, 0.50, k));
-  col      = mix(col,        uColorEdge, smoothstep(0.50, 1.10, k));
-  col *= energy;
-  col += uColorEdge * (star * uStarIntensity + halo);
-  col += hue * halo * 0.45;
-  col *= uBrightness;
-  float alpha = clamp(energy + halo + star * uStarIntensity, 0.0, 1.0);
-  alpha = max(alpha, disc * uCoreDarkness);
-  gl_FragColor = vec4(col, alpha * uOpacity);
+  float wob = fbm(vec2(cos(a), sin(a)) * 2.4 + vec2(t * uEdgeWobbleSpeed)) - 0.5;
+  float R   = max(uRadius * (1.0 + wob * uEdgeWobble), 0.001);
+  float nr  = r / R;
+  float aa  = fwidth(nr) * 1.2;
+  float disc = 1.0 - smoothstep(1.0 - aa, 1.0, nr);
+  // Two arms, a little uneven so the curl looks drawn rather than computed.
+  float s = sin(a * 2.0 + uSwirl * 2.6 * nr - t * 5.0 + (fbm(p * 2.0) - 0.5) * 0.9);
+  float sa = fwidth(s) * 1.2;
+  vec3 col = mix(uColorMid, uColorInner, smoothstep(0.05 - sa, 0.05 + sa, s));
+  col = mix(uColorCore, col, smoothstep(0.16 - aa, 0.16 + aa, nr));
+  col = mix(col, uColorEdge, smoothstep(0.88 - aa, 0.88 + aa, nr));
+  gl_FragColor = vec4(col, disc * uOpacity);
 }`;
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -1784,10 +1755,10 @@ export class OrbHuntGame extends Group {
    * @zgrouppriority 195
    * @zpriority 38
    * @ztype text-multiline
-   * @zdefault Lose tracking later? Tap Reset placement, bottom right.
+   * @zdefault Lose tracking later? Tap Reset placement.
    */
   public placeHintTip = new Observable(
-    "Lose tracking later? Tap Reset placement, bottom right.",
+    "Lose tracking later? Tap Reset placement.",
     () => this._syncPlacement(),
   );
 
@@ -3575,6 +3546,18 @@ export class OrbHuntGame extends Group {
   public timeoutTitle = new Observable("Out of time", () => this._syncTimeoutModal());
 
   /**
+   * Picture at the top of the panel, instead of the drawn clock. Pick a
+   * project file or paste a URL. Leave empty for the clock.
+   *
+   * @zui
+   * @zgroup Game Timeout
+   * @zgrouppriority 163
+   * @zpriority 85
+   * @ztype file *.png *.jpg *.jpeg *.webp
+   */
+  public timeoutImage = new Observable("", () => this._syncTimeoutModal());
+
+  /**
    * The line under the heading. Say what happened in the player's terms.
    *
    * @zui
@@ -4900,7 +4883,7 @@ export class OrbHuntGame extends Group {
 
   private readonly _portalU = {
     uTime: { value: 0 },
-    uColorCore: { value: new THREE.Color(0.02, 0.04, 0.09) },
+    uColorCore: { value: new THREE.Color(0.09, 0.075, 0.06) },
     uColorInner: { value: new THREE.Color(0.08, 0.82, 0.76) },
     uColorMid: { value: new THREE.Color(0.11, 0.44, 0.94) },
     uColorEdge: { value: new THREE.Color(0.81, 0.91, 1.0) },
@@ -5057,7 +5040,6 @@ export class OrbHuntGame extends Group {
       fragmentShader: BEACON_FRAG,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     });
     this._beaconMat.toneMapped = false;
@@ -6284,6 +6266,17 @@ export class OrbHuntGame extends Group {
     if (!this._toWrap) return;
     const q = <T extends HTMLElement>(sel: string) => this._toWrap.querySelector(sel) as T;
     q(".ohg-toTitle").textContent = this.timeoutTitle.value;
+    const art = q<HTMLElement>(".ohg-toArt");
+    const src = this.timeoutImage.value.trim();
+    let img = art.querySelector("img");
+    if (src && !img) {
+      img = document.createElement("img");
+      img.alt = "";
+      art.appendChild(img);
+    }
+    if (src && img && img.getAttribute("src") !== src) img.src = src;
+    if (!src) img?.remove();
+    art.classList.toggle("ohg-photo", !!src);
     const body = q<HTMLElement>(".ohg-toBody");
     body.textContent = this.timeoutBody.value;
     body.style.display = this.timeoutBody.value.trim() ? "" : "none";
@@ -6500,44 +6493,16 @@ export class OrbHuntGame extends Group {
   }
 
   /**
-   * The default artwork: a gold medallion, drawn rather than shipped.
-   *
-   * A bundled PNG would be another asset to load and would blur when the modal
-   * scales up on a tablet. The metal read comes from three things a flat gold
-   * fill doesn't give you: a diagonal gradient with a light band across the
-   * middle, a darker rim with a bright inner edge, and a specular highlight
-   * that sits off-centre.
+   * The default artwork: a flat gold medal, drawn rather than shipped, for a
+   * scene with no Reward Modal Image. Solid colours only (house rule).
    */
   private static _goldBadgeSvg() {
     return `
     <svg viewBox="0 0 120 120" class="ohg-rwmBadge" aria-hidden="true">
-      <defs>
-        <linearGradient id="ohgGold" x1="18%" y1="0%" x2="82%" y2="100%">
-          <stop offset="0%"   stop-color="#fff3c4"/>
-          <stop offset="22%"  stop-color="#f7d982"/>
-          <stop offset="24%"  stop-color="#f2ca63"/>
-          <stop offset="46%"  stop-color="#c9922b"/>
-          <stop offset="55%"  stop-color="#ffe9a8"/>
-          <stop offset="70%"  stop-color="#d9a13c"/>
-          <stop offset="100%" stop-color="#8a5f16"/>
-        </linearGradient>
-        <linearGradient id="ohgRim" x1="0%" y1="0%" x2="60%" y2="100%">
-          <stop offset="0%"   stop-color="#ffe9a8"/>
-          <stop offset="50%"  stop-color="#a4761f"/>
-          <stop offset="100%" stop-color="#6d4a12"/>
-        </linearGradient>
-        <radialGradient id="ohgSpec" cx="34%" cy="28%" r="42%">
-          <stop offset="0%"   stop-color="#ffffff" stop-opacity=".85"/>
-          <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <circle cx="60" cy="60" r="52" fill="url(#ohgRim)"/>
-      <circle cx="60" cy="60" r="45" fill="url(#ohgGold)"/>
-      <circle cx="60" cy="60" r="45" fill="none" stroke="#fff2c9"
-              stroke-opacity=".55" stroke-width="1.5"/>
+      <circle cx="60" cy="60" r="52" fill="#a8741d"/>
+      <circle cx="60" cy="60" r="44" fill="#f4c862"/>
       <path d="M60 30l7.6 15.9 17.2 2.5-12.5 12.4 3 17.4L60 70l-15.3 8.2 3-17.4
-               L35.2 48.4l17.2-2.5L60 30z" fill="#fff6d8" fill-opacity=".92"/>
-      <circle cx="60" cy="60" r="52" fill="url(#ohgSpec)"/>
+               L35.2 48.4l17.2-2.5L60 30z" fill="#fff6d8"/>
     </svg>`;
   }
 
@@ -8480,11 +8445,7 @@ export class OrbHuntGame extends Group {
       const main = hint.querySelector<HTMLSpanElement>(".ohg-hintMain");
       const tip = hint.querySelector<HTMLSpanElement>(".ohg-hintTip");
       const mainTxt = this.placeHintText.value;
-      // With BOBO OS as home, Reset placement lives in its sheet (Move scene).
-      const tipTxt =
-        this._shell && this.placeHintTip.value.trim()
-          ? "Lose tracking later? Open BOBO OS and tap Move scene."
-          : this.placeHintTip.value;
+      const tipTxt = this.placeHintTip.value;
       if (main) {
         main.textContent = mainTxt;
         main.style.display = mainTxt.trim() ? "" : "none";
@@ -9044,31 +9005,32 @@ export class OrbHuntGame extends Group {
 
   private static readonly _STYLE_ID = "ohg-styles";
   private static readonly _CSS = `
+@font-face{font-family:"EV Montserrat";src:url(/evade/cola-run/assets/montserrat.woff2) format("woff2");font-weight:600 900;font-style:normal;font-display:swap}
+@font-face{font-family:"EV Montserrat";src:url(/evade/cola-run/assets/montserrat-black-italic.woff2) format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
 /* Scoped box-sizing reset. This CSS is injected into the host page, which may
    not have a global reset — without this, padding is added on top of the
    modal's max-height and a short landscape viewport overflows. */
 .ohg-root,.ohg-anchor,.ohg-layer,.ohg-rwLayer,.ohg-cdLayer,
 .ohg-root *,.ohg-anchor *,.ohg-layer *,.ohg-rwLayer *,.ohg-cdLayer *{box-sizing:border-box}
 /* ---- 3-2-1 before a round (pointer-transparent: the joystick stays live) ---- */
-.ohg-cdLayer{--ohg-accent:#4fd6e8;--ohg-accentRgb:79,214,232;position:absolute;left:0;top:0;width:100%;height:100%;
+.ohg-cdLayer{--ohg-accent:#f4c862;--ohg-accentRgb:244,200,98;position:absolute;left:0;top:0;width:100%;height:100%;
   display:grid;place-items:center;pointer-events:none!important;opacity:0;visibility:hidden;
   transition:opacity .3s,visibility 0s .3s;
-  background:radial-gradient(ellipse at 50% 45%,rgba(6,9,14,.55) 0%,rgba(6,9,14,.22) 45%,transparent 75%);
-  font:500 13px/1.4 ui-sans-serif,-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
+  background:rgba(6,9,14,.55);
+  font:600 13px/1.4 "EV Montserrat",-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
 .ohg-cdLayer *{pointer-events:none!important}
 .ohg-cdLayer.on{opacity:1;visibility:visible;transition:opacity .2s}
 .ohg-cd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 24px;margin-top:-6vh;text-align:center;color:#fff}
-.ohg-cdTitle{font-size:13px;font-weight:800;letter-spacing:.26em;text-transform:uppercase;color:var(--ohg-accent);
-  text-shadow:0 1px 10px rgba(0,0,0,.6)}
+.ohg-cdTitle{font-size:13px;font-weight:800;letter-spacing:.26em;text-transform:uppercase;color:var(--ohg-accent);}
 .ohg-cdNum{font-size:120px;line-height:1.05;font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
-  color:#fff;text-shadow:0 0 28px rgba(var(--ohg-accentRgb),.75),0 6px 26px rgba(0,0,0,.45)}
-.ohg-cdGo .ohg-cdNum{font-size:92px;color:var(--ohg-accent);text-shadow:0 0 30px rgba(var(--ohg-accentRgb),.9),0 6px 26px rgba(0,0,0,.45)}
-.ohg-cdSub{font-size:15px;font-weight:700;color:#eef8fb;max-width:300px;text-shadow:0 1px 10px rgba(0,0,0,.7)}
+  color:#fff;}
+.ohg-cdGo .ohg-cdNum{font-size:92px;color:var(--ohg-accent);}
+.ohg-cdSub{font-size:15px;font-weight:700;color:#ffffff;max-width:300px;}
 .ohg-cdPop{animation:ohgCdPop .9s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes ohgCdPop{0%{transform:scale(1.7);opacity:0}22%{transform:scale(1);opacity:1}100%{transform:scale(.96);opacity:1}}
 @media (prefers-reduced-motion:reduce){.ohg-cdPop{animation:none}}
-.ohg-root,.ohg-anchor{--ohg-accent:#4fd6e8;--ohg-accentRgb:79,214,232;padding:14px;
-  font:500 13px/1.4 ui-sans-serif,-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
+.ohg-root,.ohg-anchor{--ohg-accent:#f4c862;--ohg-accentRgb:244,200,98;padding:14px;
+  font:600 13px/1.4 "EV Montserrat",-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
 /* Overrides #zcomponent-overlay > * { pointer-events:auto } from core CSS —
    an ID selector we can't outrank with a class, and letting the HUD or a
    hidden modal layer eat canvas taps would break joystick input. */
@@ -9076,19 +9038,15 @@ export class OrbHuntGame extends Group {
 /* Reads as a menu button at a glance — three bars — but the orb glows behind
    them so it still belongs to the game rather than to a settings dialog.
    The bars morph into a close X while the menu is open. */
-.ohg-icon{position:relative;width:54px;height:54px;border-radius:16px;cursor:pointer;padding:0;
+.ohg-icon{position:relative;width:54px;height:54px;border-radius:6px;cursor:pointer;padding:0;
   display:grid;place-items:center;overflow:hidden;
-  border:1px solid rgba(var(--ohg-accentRgb),.34);background:rgba(20,22,26,.86);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  transition:transform .18s,border-color .18s,box-shadow .18s}
-.ohg-icon:hover,.ohg-icon.on{transform:scale(1.06);border-color:var(--ohg-accent);
-  box-shadow:0 0 18px 2px rgba(var(--ohg-accentRgb),.28)}
+  border:1px solid rgba(var(--ohg-accentRgb),.34);background:rgba(28,26,25,.86);
+  transition:transform .18s,border-color .18s}
+.ohg-icon:hover,.ohg-icon.on{transform:scale(1.06);border-color:var(--ohg-accent);}
 .ohg-orb{position:absolute;width:34px;height:34px;border-radius:50%;
-  background:radial-gradient(circle at 36% 32%,#f2fbff 0%,rgb(var(--ohg-accentRgb)) 38%,rgba(var(--ohg-accentRgb),.45) 74%,#06121a 100%);
-  filter:blur(5px);opacity:.85;animation:ohgPulse 2.6s ease-in-out infinite}
+  background:rgb(var(--ohg-accentRgb));opacity:.85;animation:ohgPulse 2.6s ease-in-out infinite}
 .ohg-bars{position:relative;display:flex;flex-direction:column;gap:4px;align-items:center}
-.ohg-bars i{display:block;width:20px;height:2.5px;border-radius:2px;background:#f2fbff;
-  box-shadow:0 0 6px rgba(234,252,255,.9);transition:width .18s,transform .18s,opacity .18s}
+.ohg-bars i{display:block;width:20px;height:2.5px;border-radius:2px;background:#ffffff;transition:width .18s,transform .18s,opacity .18s}
 .ohg-bars i:nth-child(2){width:14px}
 .ohg-icon:hover .ohg-bars i:nth-child(2){width:20px}
 .ohg-icon.on .ohg-bars i:nth-child(1){transform:translateY(6.5px) rotate(45deg)}
@@ -9114,9 +9072,8 @@ export class OrbHuntGame extends Group {
 .ohg-logo.ohg-logoTap .ohg-logoLink,
 .ohg-logo.ohg-logoTap .ohg-logoImg{pointer-events:auto}
 .ohg-logo.ohg-logoTap .ohg-logoImg{cursor:pointer;
-  transition:transform .16s ease,filter .16s ease}
-.ohg-logo.ohg-logoTap .ohg-logoImg:hover{transform:scale(1.04);
-  filter:drop-shadow(0 2px 14px rgba(0,0,0,.55))}
+  transition:transform .16s ease}
+.ohg-logo.ohg-logoTap .ohg-logoImg:hover{transform:scale(1.04);}
 .ohg-logo.ohg-logoTap .ohg-logoLink{display:block}
 .ohg-logo.ohg-logoTap .ohg-logoLink:focus-visible{outline:2px solid var(--ohg-accent);
   outline-offset:3px;border-radius:6px;pointer-events:auto}
@@ -9125,15 +9082,14 @@ export class OrbHuntGame extends Group {
 }
 /* min(vmin, px) is set inline. vmin tracks the SHORTER viewport side, so the
    logo holds its size through a rotation instead of doubling in landscape. */
-.ohg-logoImg{display:block;height:auto;width:22vmin;
-  filter:drop-shadow(0 2px 10px rgba(0,0,0,.45))}
+.ohg-logoImg{display:block;height:auto;width:22vmin;}
 /* Kept as state hooks only — the offset itself is applied by the single
    .ohg-timeAnchor margin rule below, so these must NOT set margin. */
 /* @end logo */
 
-.ohg-hud{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 14px;border-radius:12px;
-  background:rgba(20,22,26,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid #2a2f38}
+.ohg-hud{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 14px;border-radius:6px;
+  background:rgba(28,26,25,.82);
+  border:1px solid #6d6964}
 .ohg-hud.ohg-centre{align-items:center}
 /* Drop the centred timer clear of the corner score block. A percentage in
    \`top\` resolves against the overlay's height, which is what we want; a
@@ -9178,11 +9134,10 @@ export class OrbHuntGame extends Group {
 .ohg-hudLeft .ohg-lbl{text-align:left}
 .ohg-hudRight .ohg-hud{align-items:flex-end}
 .ohg-hudRight .ohg-lbl{text-align:right}
-.ohg-lbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#8a93a3;line-height:1}
+.ohg-lbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#c9c2b8;line-height:1}
 .ohg-valRow{display:flex;align-items:center;gap:8px}
 .ohg-hudOrb{width:22px;height:22px;border-radius:50%;flex:0 0 auto;
-  background:radial-gradient(circle at 36% 32%,#f2fbff 0%,rgb(var(--ohg-accentRgb)) 38%,rgba(var(--ohg-accentRgb),.45) 74%,#06121a 100%);
-  box-shadow:0 0 10px 2px rgba(var(--ohg-accentRgb),.5);animation:ohgPulse 2.6s ease-in-out infinite}
+  background:rgb(var(--ohg-accentRgb));animation:ohgPulse 2.6s ease-in-out infinite}
 .ohg-val{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ohg-accent);line-height:1.15}
 .ohg-val.ohg-big{font-size:38px}
 .ohg-val.ohg-warn{color:#ff8a6b}
@@ -9190,58 +9145,51 @@ export class OrbHuntGame extends Group {
 .ohg-fill{height:100%;width:0%;border-radius:4px;background:var(--ohg-accent);
   transition:width .25s cubic-bezier(.4,0,.2,1)}
 
-.ohg-layer{--ohg-accent:#4fd6e8;--ohg-accentRgb:79,214,232;position:absolute;left:0;top:0;width:100%;height:100%;
+.ohg-layer{--ohg-accent:#f4c862;--ohg-accentRgb:244,200,98;position:absolute;left:0;top:0;width:100%;height:100%;
   pointer-events:none!important;opacity:0;transition:opacity .22s;
-  font:500 13px/1.4 ui-sans-serif,-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
+  font:600 13px/1.4 "EV Montserrat",-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
 .ohg-layer.on{opacity:1;pointer-events:auto!important}
-.ohg-scrim{position:absolute;inset:0;background:rgba(5,7,11,.66);
-  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.ohg-scrim{position:absolute;inset:0;background:rgba(14,11,9,.66);}
 .ohg-modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   max-height:calc(100% - 28px);overflow-y:auto;-webkit-overflow-scrolling:touch;
-  border-radius:20px;border:1px solid #2a2f38;box-shadow:0 26px 80px rgba(0,0,0,.72);color:#e8ecf2}
+  border-radius:8px;border:1px solid #6d6964;color:#ffffff}
 .ohg-legal{display:block;margin:14px auto 0;width:max-content;font-size:12px;color:rgba(255,255,255,.55);text-decoration:underline;text-underline-offset:2px}
 .ohg-legal[hidden]{display:none}
 .ohg-menu{position:relative;width:min(340px,calc(100% - 40px));padding:24px 22px 20px;
   display:flex;flex-direction:column;gap:9px;overflow:hidden;
-  background:
-    radial-gradient(120% 70% at 50% -18%, rgba(var(--ohg-accentRgb),.16) 0%, transparent 62%),
-    rgba(18,20,24,.975);
-  border-color:rgba(var(--ohg-accentRgb),.22);
-  box-shadow:0 26px 80px rgba(0,0,0,.72), 0 0 0 1px rgba(var(--ohg-accentRgb),.06) inset;
-  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  background:rgba(28,26,25,.975);
+  border-color:rgba(var(--ohg-accentRgb),.22);}
 /* hairline of accent light along the top edge */
 .ohg-menuGlow{position:absolute;top:0;left:0;right:0;height:1px;
-  background:linear-gradient(90deg,transparent,var(--ohg-accent),transparent);opacity:.85}
+  background:var(--ohg-accent);opacity:.85}
 .ohg-menuHead{display:flex;align-items:center;gap:11px}
 .ohg-menuOrb{width:26px;height:26px;border-radius:50%;flex:0 0 auto;
-  background:radial-gradient(circle at 36% 32%,#f2fbff 0%,rgb(var(--ohg-accentRgb)) 38%,rgba(var(--ohg-accentRgb),.45) 74%,#06121a 100%);
-  box-shadow:0 0 14px 3px rgba(var(--ohg-accentRgb),.45);animation:ohgPulse 2.6s ease-in-out infinite}
+  background:rgb(var(--ohg-accentRgb));animation:ohgPulse 2.6s ease-in-out infinite}
 .ohg-title{font-size:22px;font-weight:800;letter-spacing:-.01em}
 /* Status pill — this is what tells the player the clock has stopped, now that
    there's no Pause button to imply it. */
 .ohg-status{display:none;align-items:center;gap:8px;align-self:flex-start;
-  margin-top:2px;padding:7px 13px 7px 11px;border-radius:999px;
+  margin-top:2px;padding:7px 13px 7px 11px;border-radius:6px;
   font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
   color:var(--ohg-accent);background:rgba(var(--ohg-accentRgb),.13);
   border:1px solid rgba(var(--ohg-accentRgb),.38)}
 .ohg-status.ohg-on{display:flex}
 .ohg-status.ohg-good{color:#7ff0b8;background:rgba(127,240,184,.12);border-color:rgba(127,240,184,.38)}
 .ohg-status.ohg-warn{color:#ff8a6b;background:rgba(255,138,107,.12);border-color:rgba(255,138,107,.38)}
-.ohg-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:0 0 auto;
-  box-shadow:0 0 9px currentColor;animation:ohgBlink 1.6s ease-in-out infinite}
+.ohg-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:0 0 auto;animation:ohgBlink 1.6s ease-in-out infinite}
 @keyframes ohgBlink{0%,100%{opacity:1}50%{opacity:.28}}
-.ohg-msg{font-size:13px;color:#98a2b1;line-height:1.55;margin-bottom:8px}
+.ohg-msg{font-size:13px;color:#c9c2b8;line-height:1.55;margin-bottom:8px}
 /* One label treatment for every button: centred, white. Colour-coding the
    labels made Resume teal, Restart white and Claim near-black, which read as
    three different kinds of control rather than one menu. Emphasis now comes
    from the fill, the border and the glow — not from the text. */
-.ohg-btn{padding:14px 18px;border-radius:12px;border:1px solid #2a2f38;background:#1b1e24;color:#fff;
+.ohg-btn{padding:14px 18px;border-radius:6px;border:1px solid #6d6964;background:#3a3330;color:#fff;
   font:600 15px/1 inherit;cursor:pointer;transition:.15s;text-align:center;width:100%;
   /* The menu is a flex column that scrolls; without this, a short landscape
      viewport squashes every button instead of scrolling the list. */
   flex:0 0 auto}
 /* Hover brightens the frame, not the text — the label stays white. */
-.ohg-btn:hover:not(:disabled){border-color:var(--ohg-accent);background:#22262e}
+.ohg-btn:hover:not(:disabled){border-color:var(--ohg-accent);background:#3a3330}
 .ohg-btn:disabled{opacity:.32;cursor:default}
 .ohg-btn.ohg-primary{background:rgba(var(--ohg-accentRgb),.18);border-color:rgba(var(--ohg-accentRgb),.48);
   color:#fff}
@@ -9275,28 +9223,24 @@ export class OrbHuntGame extends Group {
   --ohg-rowRgb:var(--ohg-loungeRgb,var(--ohg-altRgb,255,92,180));
   background:rgba(var(--ohg-rowRgb),.18);
   border-color:rgba(var(--ohg-rowRgb),.62);
-  color:#fff;
-  box-shadow:0 0 18px rgba(var(--ohg-rowRgb),.34),
-             inset 0 1px 0 rgba(255,255,255,.14)}
-.ohg-menu .ohg-btn.ohg-start{--ohg-rowRgb:var(--ohg-uiRgb,var(--ohg-altRgb,79,214,232))}
-.ohg-btn.ohg-hideout{--ohg-rowRgb:var(--ohg-hideRgb,255,196,46);
+  color:#fff;}
+.ohg-menu .ohg-btn.ohg-start{--ohg-rowRgb:var(--ohg-uiRgb,var(--ohg-altRgb,244,200,98))}
+.ohg-btn.ohg-hideout{--ohg-rowRgb:var(--ohg-hideRgb,244,200,98);
   display:flex;align-items:center;justify-content:center;gap:9px}
 .ohg-btn.ohg-hideout svg{width:18px;height:18px;flex:0 0 auto}
 .ohg-btn.ohg-lounge:hover:not(:disabled),
 .ohg-menu .ohg-btn.ohg-start:hover:not(:disabled),
 .ohg-btn.ohg-hideout:hover:not(:disabled){
   background:rgba(var(--ohg-rowRgb),.28);
-  border-color:rgba(var(--ohg-rowRgb),.85);
-  box-shadow:0 0 26px rgba(var(--ohg-rowRgb),.48),
-             inset 0 1px 0 rgba(255,255,255,.18)}
+  border-color:rgba(var(--ohg-rowRgb),.85);}
 
 
 /* The menu's close affordance. A 44px target in the corner, plus the scrim,
    replaces a Close row at the bottom of a list people had to scroll past. */
 .ohg-menuX{position:absolute;top:10px;right:10px;z-index:2;
-  width:38px;height:38px;padding:8px;border-radius:11px;
+  width:38px;height:38px;padding:8px;border-radius:5px;
   display:grid;place-items:center;cursor:pointer;
-  background:rgba(255,255,255,.05);border:1px solid #2a2f38;color:#c3ccd9}
+  background:rgba(255,255,255,.05);border:1px solid #6d6964;color:#eae3d8}
 .ohg-menuX:hover{background:rgba(255,255,255,.11);color:#fff;
   border-color:var(--ohg-accent)}
 .ohg-menuX svg{width:18px;height:18px}
@@ -9321,12 +9265,7 @@ export class OrbHuntGame extends Group {
      clears 4.5:1 — see shadeForWhiteText. The hue still reads as the mode;
      the glow below carries it at full strength, where nothing has to be
      legible on top of it. */
-  background:linear-gradient(135deg,
-    var(--ohg-claimA,#2f6bff) 0%, var(--ohg-claimA,#2467f0) 46%,
-    var(--ohg-claimB,#1a63dd) 100%);
-  box-shadow:0 0 0 1px rgba(255,255,255,.34) inset,
-             0 8px 26px -6px rgba(var(--ohg-accentRgb),.75),
-             0 0 34px -8px rgba(var(--ohg-accentRgb),.65);
+  background:var(--ohg-claimA,#2467f0);
   animation:ohgClaimPulse 2.8s ease-in-out infinite}
 .ohg-btn.ohg-claim:hover:not(:disabled){color:#fff;filter:brightness(1.12)}
 .ohg-claimLbl{position:relative;z-index:1}
@@ -9337,48 +9276,43 @@ export class OrbHuntGame extends Group {
    defect now that it's white. Keeping the highlight above the text band gets
    the same "this is live" read with none of that. */
 .ohg-claimGlow{position:absolute;top:0;height:30%;width:38%;left:-50%;
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+  background:rgba(255,255,255,.55);
   transform:skewX(-18deg);animation:ohgClaimSheen 3.6s ease-in-out infinite}
 /* The pulse animates the glow, so it has to carry the mode colour too — a
    hardcoded blue here left the button's halo blue in every mode while the
    fill changed underneath it. */
 @keyframes ohgClaimPulse{
-  0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.34) inset,
-                     0 8px 26px -6px rgba(var(--ohg-accentRgb),.75),
-                     0 0 34px -8px rgba(var(--ohg-accentRgb),.65)}
-  50%    {box-shadow:0 0 0 1px rgba(255,255,255,.5) inset,
-                     0 8px 30px -4px rgba(var(--ohg-accentRgb),.95),
-                     0 0 52px -6px rgba(var(--ohg-accentRgb),.85)}}
+  0%,100%{}
+  50%    {}}
 @keyframes ohgClaimSheen{0%{left:-50%}55%,100%{left:120%}}
 
 /* @end claim */
-.ohg-div{height:1px;background:#2a2f38;margin:4px 0}
+.ohg-div{height:1px;background:#6d6964;margin:4px 0}
 .ohg-toggle{display:flex;align-items:center;justify-content:space-between;padding:7px 2px;
   font-size:14px;cursor:pointer}
-.ohg-sw{position:relative;width:44px;height:26px;border-radius:999px;background:#2a2f38;
+.ohg-sw{position:relative;width:44px;height:26px;border-radius:6px;background:#6d6964;
   transition:background .18s;flex:0 0 auto}
 .ohg-sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
   background:#8892a4;transition:.18s}
 .ohg-sw.on{background:rgba(var(--ohg-accentRgb),.4)}
 .ohg-sw.on::after{left:21px;background:var(--ohg-accent)}
 
-.ohg-intro{width:min(560px,calc(100% - 28px));background:#14161a}
-.ohg-hero{position:relative;aspect-ratio:16/9;background:#10141a;overflow:hidden}
+.ohg-intro{width:min(560px,calc(100% - 28px));background:#1c1a19}
+.ohg-hero{position:relative;aspect-ratio:16/9;background:#1c1a19;overflow:hidden}
 .ohg-hero img{width:100%;height:100%;object-fit:cover;display:block}
 .ohg-hero::after{content:"";position:absolute;inset:0;
-  background:linear-gradient(to bottom,transparent 55%,#14161a 100%)}
+  background:#1c1a19}
 .ohg-introBody{padding:4px 24px 24px;position:relative;z-index:1;margin-top:-26px}
 .ohg-h1{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:0 0 8px}
-.ohg-lead{font-size:14px;line-height:1.6;color:#b8c1cf;margin:0 0 18px;white-space:pre-line}
+.ohg-lead{font-size:14px;line-height:1.6;color:#eae3d8;margin:0 0 18px;white-space:pre-line}
 .ohg-legend{display:flex;flex-direction:column;gap:13px;margin-bottom:22px}
 .ohg-row{display:flex;gap:13px;align-items:flex-start}
 .ohg-row strong{display:block;font-size:13.5px;font-weight:700;margin-bottom:2px}
-.ohg-row div>span{display:block;font-size:12.5px;line-height:1.5;color:#8a93a3}
-.ohg-ic{flex:0 0 42px;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;
-  background:#1b1e24;border:1px solid #2a2f38}
+.ohg-row div>span{display:block;font-size:12.5px;line-height:1.5;color:#c9c2b8}
+.ohg-ic{flex:0 0 42px;width:42px;height:42px;border-radius:5px;display:grid;place-items:center;
+  background:#3a3330;border:1px solid #6d6964}
 .ohg-legOrb{width:22px;height:22px;border-radius:50%;
-  background:radial-gradient(circle at 36% 32%,#f2fbff 0%,rgb(var(--ohg-accentRgb)) 38%,rgba(var(--ohg-accentRgb),.45) 74%,#06121a 100%);
-  box-shadow:0 0 10px 2px rgba(var(--ohg-accentRgb),.44)}
+  background:rgb(var(--ohg-accentRgb));}
 .ohg-legOrb.ohg-sm{width:15px;height:15px}
 /* Drinks can. Tinted from --ohg-accent so it follows the UI colour, built from
    flat shapes rather than gradients because it has to read at 26px: a necked
@@ -9395,13 +9329,11 @@ export class OrbHuntGame extends Group {
 .ohg-legMenu{display:flex;flex-direction:column;gap:3px;align-items:center}
 .ohg-legMenu i{display:block;width:16px;height:2px;border-radius:2px;background:var(--ohg-accent)}
 .ohg-legMenu i:nth-child(2){width:11px}
-.ohg-legPad{width:22px;height:22px;border-radius:50%;border:1.5px solid #8a93a3;position:relative}
+.ohg-legPad{width:22px;height:22px;border-radius:50%;border:1.5px solid #c9c2b8;position:relative}
 .ohg-legPad::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;
   margin:-5px 0 0 -5px;border-radius:50%;background:rgba(var(--ohg-accentRgb),.6)}
 .ohg-legPortal{width:22px;height:22px;border-radius:50%;
-  background:conic-gradient(from 0deg,#eafcff,#1b6ff0,#37e0d8,#eafcff);
-  -webkit-mask:radial-gradient(circle,transparent 42%,#000 46%);
-  mask:radial-gradient(circle,transparent 42%,#000 46%)}
+  background:#37e0d8;}
 .ohg-noIc{background:none;border-color:transparent}
 
 /* ── placement: hint + Place button, bottom-centre ── */
@@ -9422,16 +9354,15 @@ export class OrbHuntGame extends Group {
    it at two, and 92vw keeps the margins on a 360px screen. The lift is a
    margin under the card rather than a change to the bar's gap, so the button
    stays exactly where the thumb expects it. */
-.ohg-hint{width:100%;text-align:center;font-size:13px;line-height:1.5;color:#e8ecf2;
-  white-space:pre-line;padding:10px 16px;border-radius:12px;
+.ohg-hint{width:100%;text-align:center;font-size:13px;line-height:1.5;color:#ffffff;
+  white-space:pre-line;padding:10px 16px;border-radius:6px;
   margin-bottom:var(--ohg-hintLift,18px);
   display:flex;flex-direction:column;gap:5px;
-  background:rgba(20,22,26,.82);border:1px solid #2a2f38;
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  background:rgba(28,26,25,.82);border:1px solid #6d6964;}
 /* The tip is advice about a control that isn't on screen yet, so it reads
    quieter than the instruction it sits under — and a hairline keeps the two
    from running together as one paragraph. */
-.ohg-hintTip{font-size:12px;line-height:1.45;color:#9aa4b2;
+.ohg-hintTip{font-size:12px;line-height:1.45;color:#c9c2b8;
   padding-top:5px;border-top:1px solid rgba(255,255,255,.09)}
 /* With nothing above it there is nothing to divide. */
 .ohg-hintMain[style*="none"] + .ohg-hintTip{border-top:0;padding-top:0}
@@ -9442,37 +9373,33 @@ export class OrbHuntGame extends Group {
   .ohg-hintTip{font-size:11.5px}
 }
 .ohg-place{pointer-events:auto!important;display:flex;align-items:center;gap:9px;cursor:pointer;
-  padding:15px 30px;border-radius:999px;font:700 16px/1 inherit;
-  color:var(--ohg-onTint,#04121b);
+  padding:15px 30px;border-radius:6px;font:700 16px/1 inherit;
+  color:var(--ohg-onTint,#17130f);
   border:1px solid rgba(255,255,255,.55);
   /* All three stops derive from the mode's accent, and the label colour is
      picked by contrast — a hardcoded pale stop left this pill half cyan in
      a pink interface. */
-  background:linear-gradient(180deg,var(--ohg-tintLight,#7ceaf6) 0%,
-    var(--ohg-accent) 55%,var(--ohg-tintDeep,#25b6d6) 100%);
-  box-shadow:0 0 22px 3px rgba(var(--ohg-accentRgb),.4),0 6px 22px rgba(0,0,0,.45);
+  background:var(--ohg-accent);
   animation:ohgPlacePulse 2.4s ease-in-out infinite;transition:transform .15s}
 .ohg-place:hover{transform:scale(1.04)}
 .ohg-place:active{transform:scale(.97)}
 .ohg-place svg{width:19px;height:19px}
 /* A World Tracker anchor hasn't found a floor under the reticle yet. */
 .ohg-place.ohg-placeWait,.ohg-place:disabled{opacity:.5;filter:saturate(.4);animation:none;cursor:default;transform:none}
-@keyframes ohgPlacePulse{0%,100%{box-shadow:0 0 22px 3px rgba(var(--ohg-accentRgb),.4),0 6px 22px rgba(0,0,0,.45)}
-  50%{box-shadow:0 0 34px 7px rgba(var(--ohg-accentRgb),.6),0 6px 22px rgba(0,0,0,.45)}}
+@keyframes ohgPlacePulse{0%,100%{}
+  50%{}}
 
 /* ── placement: circular Reset ── */
 .ohg-resetBox{display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none}
 .ohg-round{pointer-events:auto!important;width:54px;height:54px;border-radius:50%;cursor:pointer;padding:0;
   display:grid;place-items:center;color:var(--ohg-accent);
-  border:1px solid rgba(var(--ohg-accentRgb),.34);background:rgba(20,22,26,.86);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  transition:transform .18s,border-color .18s,box-shadow .18s}
-.ohg-round:hover{transform:scale(1.07);border-color:var(--ohg-accent);
-  box-shadow:0 0 18px 2px rgba(var(--ohg-accentRgb),.28)}
+  border:1px solid rgba(var(--ohg-accentRgb),.34);background:rgba(28,26,25,.86);
+  transition:transform .18s,border-color .18s}
+.ohg-round:hover{transform:scale(1.07);border-color:var(--ohg-accent);}
 .ohg-round:active{transform:scale(.95)}
 .ohg-round svg{width:24px;height:24px}
-.ohg-roundLbl{font-size:11px;font-weight:600;letter-spacing:.02em;color:#c3ccd9;text-align:center;
-  max-width:96px;line-height:1.3;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.ohg-roundLbl{font-size:11px;font-weight:600;letter-spacing:.02em;color:#eae3d8;text-align:center;
+  max-width:96px;line-height:1.3;}
 
 /* @section rwmodal */
 /* ── reward modal ───────────────────────────────────────────────────────
@@ -9481,15 +9408,13 @@ export class OrbHuntGame extends Group {
    light, the glass itself, a bevel drawn as inset shadows (light from the top
    left, shadow from the bottom right, which is what makes an edge read as
    chamfered), and a slow specular sweep. */
-.ohg-rwmShell{--ohg-rwmA:#4fe3d0;--ohg-rwmB:#2f8fff;
+.ohg-rwmShell{--ohg-rwmA:#f4c862;--ohg-rwmB:#2f8fff;
   --ohg-rwmArgb:79,227,208;--ohg-rwmBrgb:47,143,255;
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.92);
   width:min(390px,calc(100% - 34px));max-height:calc(100% - 28px);
   padding:1.6px;                       /* the border light shows through here */
-  border-radius:30px;overflow:hidden;opacity:0;
-  transition:opacity .26s ease, transform .42s cubic-bezier(.16,.9,.3,1);
-  box-shadow:0 30px 90px rgba(0,0,0,.62),
-             0 0 60px -12px rgba(var(--ohg-rwmArgb),.55)}
+  border-radius:8px;overflow:hidden;opacity:0;
+  transition:opacity .26s ease,transform .42s cubic-bezier(.16,.9,.3,1);}
 .ohg-layer.on .ohg-rwmShell{opacity:1;transform:translate(-50%,-50%) scale(1)}
 
 /* Border light. A conic gradient on a square twice the panel's diagonal,
@@ -9497,47 +9422,33 @@ export class OrbHuntGame extends Group {
    @property, which isn't safe to rely on in a WebView. */
 .ohg-rwmSpin{position:absolute;top:50%;left:50%;width:220%;aspect-ratio:1;
   margin:-110% 0 0 -110%;
-  background:conic-gradient(from 0deg,
-    rgba(var(--ohg-rwmArgb),0) 0deg, var(--ohg-rwmA) 55deg,
-    var(--ohg-rwmB) 120deg, rgba(var(--ohg-rwmBrgb),0) 190deg,
-    rgba(var(--ohg-rwmArgb),0) 250deg, var(--ohg-rwmA) 320deg,
-    rgba(var(--ohg-rwmArgb),0) 360deg)}
+  background:var(--ohg-rwmB)}
 .ohg-rwmSpinning .ohg-rwmSpin{animation:ohgRwmSpin 7s linear infinite}
 @keyframes ohgRwmSpin{to{transform:rotate(1turn)}}
 
-.ohg-rwmGlass{position:relative;border-radius:28.4px;overflow:hidden;
+.ohg-rwmGlass{position:relative;border-radius:8px;overflow:hidden;
   padding:26px 24px 20px;display:flex;flex-direction:column;align-items:center;
   max-height:calc(100vh - 34px);overflow-y:auto;-webkit-overflow-scrolling:touch;
   /* Opaque base under the tint: this panel carries text, and a camera feed
      behind a purely translucent surface makes it unreadable. */
-  background:
-    linear-gradient(160deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.03) 38%,
-                    rgba(var(--ohg-rwmArgb),.07) 100%),
-    linear-gradient(rgba(16,22,28,.90), rgba(10,14,19,.94))}
-.ohg-rwmFrosted .ohg-rwmGlass{backdrop-filter:blur(22px) saturate(1.35);
-  -webkit-backdrop-filter:blur(22px) saturate(1.35)}
+  background:rgba(28,26,25,.94)}
+.ohg-rwmFrosted .ohg-rwmGlass{}
 /* The bevel. Inset highlight top-left, inset shade bottom-right, plus a
    hairline of the accent — an edge lit from one side reads as chamfered where
    a plain border reads as a sticker. */
-.ohg-rwmBevel{position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.34),
-             inset -1.5px -1.5px 0 rgba(0,0,0,.42),
-             inset 0 0 0 1px rgba(var(--ohg-rwmArgb),.18),
-             inset 0 22px 44px -26px rgba(255,255,255,.5)}
+.ohg-rwmBevel{position:absolute;inset:0;border-radius:inherit;pointer-events:none;}
 /* Specular sweep across the glass. */
 /* Taller than the panel on purpose: at 70% height its lower edge cut a hard
    horizontal line across the glass, which read as a rendering artefact rather
    than as light. */
 .ohg-rwmSheen{position:absolute;top:-40%;height:180%;width:46%;left:-60%;
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);
+  background:rgba(255,255,255,.16);
   transform:skewX(-16deg);pointer-events:none}
 .ohg-rwmSpinning .ohg-rwmSheen{animation:ohgRwmSheen 6.5s ease-in-out infinite}
 @keyframes ohgRwmSheen{0%{left:-60%}45%,100%{left:150%}}
 
 .ohg-rwmArt{position:relative;width:min(150px,42vw);aspect-ratio:1;
-  display:grid;place-items:center;margin:2px 0 14px;
-  filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))
-         drop-shadow(0 0 26px rgba(var(--ohg-rwmArgb),.35))}
+  display:grid;place-items:center;margin:2px 0 14px;}
 .ohg-rwmArt img,.ohg-rwmBadge{width:100%;height:100%;object-fit:contain;display:block}
 .ohg-layer.on .ohg-rwmArt{animation:ohgRwmPop .7s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes ohgRwmPop{0%{opacity:0;transform:scale(.55)}100%{opacity:1;transform:none}}
@@ -9549,7 +9460,7 @@ export class OrbHuntGame extends Group {
   font-size:clamp(21px,5.6vw,26px);font-weight:800;letter-spacing:-.01em;color:#fff;
   line-height:1.2}
 .ohg-rwmBody{position:relative;margin:0 0 20px;text-align:center;font-size:14px;
-  line-height:1.6;color:#c2cddb;max-width:30ch}
+  line-height:1.6;color:#eae3d8;max-width:30ch}
 .ohg-rwmReplay,.ohg-rwmClaim,.ohg-rwmLounge,.ohg-rwmClose{position:relative}
 /* ── Three destinations, three colours ─────────────────────────────────
    Replay keeps the panel accent, Claim takes its own pale blue, Lounge takes
@@ -9558,34 +9469,22 @@ export class OrbHuntGame extends Group {
    and outlining the other two keeps the hierarchy intact now there are three
    of them rather than one. */
 .ohg-btn.ohg-claim.ohg-rwmClaim{
-  color:var(--ohg-rwmClaimOn,#04121b);
-  background:linear-gradient(135deg,
-    var(--ohg-rwmClaimLight,#b6e4fe) 0%,
-    rgb(var(--ohg-rwmClaimRgb,140,209,250)) 52%,
-    var(--ohg-rwmClaimDeep,#79b4d8) 100%);
-  box-shadow:0 0 0 1px rgba(255,255,255,.4) inset,
-             0 8px 26px -6px rgba(var(--ohg-rwmClaimRgb,140,209,250),.75),
-             0 0 34px -8px rgba(var(--ohg-rwmClaimRgb,140,209,250),.6);
+  color:var(--ohg-rwmClaimOn,#17130f);
+  background:rgb(var(--ohg-rwmClaimRgb,140,209,250));
   animation:ohgRwmClaimPulse 2.8s ease-in-out infinite}
 .ohg-btn.ohg-claim.ohg-rwmClaim:hover:not(:disabled){
-  color:var(--ohg-rwmClaimOn,#04121b);filter:brightness(1.06)}
+  color:var(--ohg-rwmClaimOn,#17130f);filter:brightness(1.06)}
 /* The sheen is a white band. On a pale fill it is invisible at .55 and, more
    to the point, the label here is DARK — so the band has to be dimmed or it
    washes out the one thing that has to stay readable. */
 .ohg-rwmClaim .ohg-claimGlow{
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent)}
+  background:rgba(255,255,255,.3)}
 @keyframes ohgRwmClaimPulse{
-  0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.4) inset,
-                     0 8px 26px -6px rgba(var(--ohg-rwmClaimRgb,140,209,250),.75),
-                     0 0 34px -8px rgba(var(--ohg-rwmClaimRgb,140,209,250),.6)}
-  50%    {box-shadow:0 0 0 1px rgba(255,255,255,.62) inset,
-                     0 8px 30px -4px rgba(var(--ohg-rwmClaimRgb,140,209,250),.95),
-                     0 0 52px -6px rgba(var(--ohg-rwmClaimRgb,140,209,250),.8)}}
+  0%,100%{}
+  50%    {}}
 .ohg-rwmLounge{margin-top:2px;color:#fff;font-weight:700;
   background:rgba(var(--ohg-rwmLoungeRgb,255,92,180),.16);
-  border-color:rgba(var(--ohg-rwmLoungeRgb,255,92,180),.58);
-  box-shadow:0 0 16px -4px rgba(var(--ohg-rwmLoungeRgb,255,92,180),.5),
-             inset 0 1px 0 rgba(255,255,255,.12)}
+  border-color:rgba(var(--ohg-rwmLoungeRgb,255,92,180),.58);}
 .ohg-rwmLounge:hover:not(:disabled){
   background:rgba(var(--ohg-rwmLoungeRgb,255,92,180),.26);
   border-color:rgba(var(--ohg-rwmLoungeRgb,255,92,180),.88)}
@@ -9597,9 +9496,7 @@ export class OrbHuntGame extends Group {
    treatment on it. */
 .ohg-rwmReplay{margin-top:2px;color:#fff;font-weight:700;
   background:rgba(var(--ohg-rwmArgb),.14);
-  border-color:rgba(var(--ohg-rwmArgb),.55);
-  box-shadow:0 0 16px -4px rgba(var(--ohg-rwmArgb),.5),
-             inset 0 1px 0 rgba(255,255,255,.12)}
+  border-color:rgba(var(--ohg-rwmArgb),.55);}
 .ohg-rwmReplay:hover:not(:disabled){background:rgba(var(--ohg-rwmArgb),.24);
   border-color:rgba(var(--ohg-rwmArgb),.85)}
 
@@ -9644,7 +9541,7 @@ export class OrbHuntGame extends Group {
 .ohg-ins{position:relative;width:min(460px,calc(100% - 28px));
   max-height:calc(100% - 32px);padding:22px 20px 18px;overflow:hidden;
   display:flex;flex-direction:column;text-align:left;
-  background:linear-gradient(180deg,#171a20 0%,#101318 100%)}
+  background:#1c1a19}
 .ohg-insTitle{font-size:20px;font-weight:800;margin:0 0 14px;color:#fff;
   letter-spacing:-.01em;position:relative;z-index:1}
 .ohg-steps{list-style:none;margin:0 0 16px;padding:0;overflow-y:auto;
@@ -9655,14 +9552,13 @@ export class OrbHuntGame extends Group {
    starts on the same line however many steps there are. */
 .ohg-stepNum{flex:0 0 26px;width:26px;height:26px;border-radius:50%;
   display:grid;place-items:center;font-size:13px;font-weight:800;
-  color:#04121a;background:var(--ohg-accent);
-  box-shadow:0 0 12px rgba(var(--ohg-accentRgb),.45)}
+  color:#17130f;background:var(--ohg-accent);}
 .ohg-stepBody{flex:1 1 auto;min-width:0}
-.ohg-stepText{margin:2px 0 0;font-size:14px;line-height:1.55;color:#cfd6e2}
+.ohg-stepText{margin:2px 0 0;font-size:14px;line-height:1.55;color:#eae3d8}
 .ohg-stepImg{display:block;width:100%;height:auto;margin-top:10px;
-  border-radius:10px;border:1px solid #2a2f38;background:#0d1014}
+  border-radius:5px;border:1px solid #6d6964;background:#1c1a19}
 .ohg-stepLink{display:inline-block;margin-top:9px;padding:9px 14px;
-  border-radius:10px;font-size:13.5px;font-weight:700;color:#fff;
+  border-radius:5px;font-size:13.5px;font-weight:700;color:#fff;
   text-decoration:none;background:rgba(var(--ohg-accentRgb),.16);
   border:1px solid rgba(var(--ohg-accentRgb),.5);min-height:40px;line-height:22px}
 .ohg-stepLink:hover{background:rgba(var(--ohg-accentRgb),.26)}
@@ -9670,8 +9566,8 @@ export class OrbHuntGame extends Group {
    apart — this one gets retyped into another app by hand. */
 .ohg-stepCode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
   font-size:13.5px;font-weight:700;letter-spacing:.04em;color:#fff;
-  background:rgba(255,255,255,.07);border:1px dashed #4b5563;
-  border-radius:7px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+  background:rgba(255,255,255,.07);border:1px dashed #6d6964;
+  border-radius:5px;padding:3px 8px;cursor:pointer;white-space:nowrap}
 .ohg-stepCode:hover{background:rgba(255,255,255,.13);border-color:var(--ohg-accent)}
 .ohg-stepCode.ohg-copied{color:#7ff0b8;border-color:#7ff0b8;border-style:solid}
 /* In the reward panel the steps sit in a centred column, so they get their
@@ -9682,7 +9578,7 @@ export class OrbHuntGame extends Group {
    button chrome of its own — the image IS the affordance — but it does get a
    focus ring, because an invisible focus stop is worse than no focus stop. */
 .ohg-shot{display:block;width:100%;padding:0;margin:0;border:0;background:none;
-  position:relative;cursor:zoom-in;border-radius:10px;-webkit-tap-highlight-color:transparent}
+  position:relative;cursor:zoom-in;border-radius:5px;-webkit-tap-highlight-color:transparent}
 .ohg-shot:focus-visible{outline:2px solid var(--ohg-accent);outline-offset:3px}
 .ohg-shot .ohg-stepImg{transition:border-color .16s ease,transform .16s ease}
 .ohg-shot:hover .ohg-stepImg{border-color:rgba(var(--ohg-accentRgb),.75)}
@@ -9690,9 +9586,8 @@ export class OrbHuntGame extends Group {
    something a still picture communicates on a phone. Small, dark and out of
    the way — it sits over a screenshot, not over content anyone is reading. */
 .ohg-shotHint{position:absolute;right:8px;bottom:8px;width:30px;height:30px;
-  border-radius:9px;display:grid;place-items:center;color:#fff;pointer-events:none;
-  background:rgba(8,12,18,.72);border:1px solid rgba(255,255,255,.22);
-  box-shadow:0 2px 10px rgba(0,0,0,.4)}
+  border-radius:5px;display:grid;place-items:center;color:#fff;pointer-events:none;
+  background:rgba(28,26,25,.72);border:1px solid rgba(255,255,255,.22);}
 .ohg-shotHint svg{width:16px;height:16px}
 @media (prefers-reduced-motion:reduce){.ohg-shot .ohg-stepImg{transition:none}}
 @media (max-height:430px){
@@ -9707,7 +9602,7 @@ export class OrbHuntGame extends Group {
 /* ── The image viewer ───────────────────────────────────────────────────
    Opens at fit, one tap goes to 2×, and the frame scrolls at 2× so panning
    is the platform's own scrolling rather than drag maths of ours. */
-.ohg-lightLayer .ohg-lightScrim{background:rgba(2,5,9,.9)}
+.ohg-lightLayer .ohg-lightScrim{background:rgba(14,11,9,.9)}
 .ohg-lightBox{position:absolute;inset:0;display:flex;
   align-items:center;justify-content:center;padding:0}
 /* The frame is the viewport onto the image. At fit it clips nothing; zoomed,
@@ -9723,8 +9618,7 @@ export class OrbHuntGame extends Group {
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .ohg-lightImg{display:block;flex:0 0 auto;max-width:100%;max-height:100%;
   width:auto;height:auto;object-fit:contain;cursor:zoom-in;
-  border-radius:12px;background:#0d1014;
-  box-shadow:0 24px 70px -18px rgba(0,0,0,.9)}
+  border-radius:6px;background:#1c1a19;}
 /* Zoomed: the image stops fitting and starts overflowing, which is what makes
    the frame scrollable. place-items goes to start so the top-left of an
    overflowing image isn't centred out of reach of the scroll range. */
@@ -9744,10 +9638,9 @@ export class OrbHuntGame extends Group {
    picture gets the whole screen. Both are 44px targets. */
 .ohg-lightBar{position:absolute;top:calc(10px + env(safe-area-inset-top));
   right:calc(10px + env(safe-area-inset-right));display:flex;gap:8px;z-index:2}
-.ohg-lightZoom,.ohg-lightX{width:44px;height:44px;padding:11px;border-radius:12px;
-  display:grid;place-items:center;cursor:pointer;color:#e8ecf2;
-  background:rgba(10,14,20,.78);border:1px solid rgba(255,255,255,.2);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ohg-lightZoom,.ohg-lightX{width:44px;height:44px;padding:11px;border-radius:6px;
+  display:grid;place-items:center;cursor:pointer;color:#ffffff;
+  background:rgba(28,26,25,.78);border:1px solid rgba(255,255,255,.2);}
 .ohg-lightZoom:hover,.ohg-lightX:hover{background:rgba(255,255,255,.14);color:#fff;
   border-color:var(--ohg-accent)}
 .ohg-lightZoom:focus-visible,.ohg-lightX:focus-visible{
@@ -9762,15 +9655,13 @@ export class OrbHuntGame extends Group {
    landscape phone — holds here for free. This block is only what differs. */
 .ohg-toArt{width:74px;height:74px;margin:2px 0 12px;display:grid;place-items:center;
   border-radius:50%;color:var(--ohg-rwmA);
-  background:radial-gradient(circle at 50% 40%,rgba(var(--ohg-rwmArgb),.26),
-    rgba(var(--ohg-rwmArgb),.05) 70%,transparent);
-  filter:drop-shadow(0 0 18px rgba(var(--ohg-rwmArgb),.4))}
+  background:rgba(var(--ohg-rwmArgb),.26);}
 .ohg-toArt svg{width:40px;height:40px}
 .ohg-layer.on .ohg-toArt{animation:ohgRwmPop .7s cubic-bezier(.2,1.5,.4,1) both}
 /* Two real choices, so the second one is a visible button rather than the
    near-invisible dismissal a ghost usually means. */
 .ohg-toLayer .ohg-btn.ohg-ghost{background:rgba(255,255,255,.05);
-  border-color:#39414e;font-size:14px}
+  border-color:#6d6964;font-size:14px}
 .ohg-toLayer .ohg-btn.ohg-ghost:hover:not(:disabled){border-color:var(--ohg-rwmA);
   background:rgba(255,255,255,.09)}
 @media (max-height:430px){
@@ -9802,10 +9693,9 @@ export class OrbHuntGame extends Group {
 .ohg-loungeBtn svg{width:27px;height:27px}
 .ohg-loungeBtn .ohg-rwOrb{width:26px;height:26px}
 .ohg-loungeExit{pointer-events:auto!important;cursor:pointer;
-  padding:7px 15px;border-radius:999px;font:600 12.5px/1 inherit;letter-spacing:.02em;
-  color:#fff;background:rgba(20,22,26,.82);
+  padding:7px 15px;border-radius:6px;font:600 12.5px/1 inherit;letter-spacing:.02em;
+  color:#fff;background:rgba(28,26,25,.82);
   border:1px solid rgba(var(--ohg-accentRgb),.3);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   transition:border-color .18s,transform .18s}
 .ohg-loungeExit:hover{border-color:var(--ohg-accent);transform:translateY(-1px)}
 /* Lift the whole row off the bottom edge. A percentage in the bottom property
@@ -9835,15 +9725,14 @@ export class OrbHuntGame extends Group {
 /* @end lounge */
 
 /* ── quick mute ── */
-.ohg-mute{pointer-events:auto!important;width:46px;height:46px;border-radius:14px;cursor:pointer;padding:0;
+.ohg-mute{pointer-events:auto!important;width:46px;height:46px;border-radius:6px;cursor:pointer;padding:0;
   display:grid;place-items:center;color:var(--ohg-accent);
-  border:1px solid rgba(var(--ohg-accentRgb),.28);background:rgba(20,22,26,.82);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(var(--ohg-accentRgb),.28);background:rgba(28,26,25,.82);
   transition:transform .18s,border-color .18s,color .18s}
 .ohg-mute:hover{transform:scale(1.06);border-color:var(--ohg-accent)}
 .ohg-mute svg{width:21px;height:21px;grid-area:1/1}
 .ohg-mute .ohg-off{display:none}
-.ohg-mute.ohg-muted{color:#8a93a3}
+.ohg-mute.ohg-muted{color:#c9c2b8}
 .ohg-mute.ohg-muted .ohg-on{display:none}
 .ohg-mute.ohg-muted .ohg-off{display:block}
 .ohg-legNum{font-size:13px;font-weight:700;color:var(--ohg-accent);font-variant-numeric:tabular-nums}
@@ -9858,61 +9747,54 @@ export class OrbHuntGame extends Group {
   --ohg-rwArgb:111,242,255;--ohg-rwBrgb:160,123,255;
   position:absolute;left:0;top:0;width:100%;height:100%;
   pointer-events:none!important;overflow:hidden;
-  font:500 13px/1.4 ui-sans-serif,-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
+  font:600 13px/1.4 "EV Montserrat",-apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif}
 .ohg-noAnim,.ohg-noAnim *{transition:none!important;animation:none!important}
 
 /* ---- wordmark ---- */
 .ohg-rwWord{position:absolute;inset:0;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:10px;padding:0 18px;
-  opacity:0;visibility:hidden;transition:opacity .45s ease, visibility 0s .45s}
+  opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}
 .ohg-rwWord.on{opacity:1;visibility:visible;transition:opacity .38s ease}
 /* Light behind the type. Sized in vmax so it fills the frame in either
    orientation instead of leaving a visible disc edge in landscape. */
 .ohg-rwRays{position:absolute;width:150vmax;height:150vmax;border-radius:50%;
-  background:radial-gradient(circle,
-    rgba(var(--ohg-rwArgb),.26) 0%,
-    rgba(var(--ohg-rwBrgb),.12) 26%,transparent 58%);
+  background:rgba(var(--ohg-rwArgb),.26);
   opacity:0;transform:scale(.4)}
 .ohg-rwWord.on .ohg-rwRays{animation:ohgRwRays 1.5s cubic-bezier(.16,.84,.32,1) forwards}
 @keyframes ohgRwRays{0%{opacity:0;transform:scale(.35)}
   22%{opacity:1}100%{opacity:.5;transform:scale(1)}}
-.ohg-rwEmblem{position:relative;color:var(--ohg-rwIc);
-  filter:drop-shadow(0 0 16px rgba(var(--ohg-rwArgb),.7))}
+.ohg-rwEmblem{position:relative;color:var(--ohg-rwIc);}
 .ohg-rwEmblem svg{width:clamp(38px,8vmin,58px);height:clamp(38px,8vmin,58px);display:block}
 .ohg-rwWord.on .ohg-rwEmblem{animation:ohgRwPop .7s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes ohgRwPop{0%{opacity:0;transform:scale(.3) rotate(-16deg)}
   100%{opacity:1;transform:scale(1) rotate(0)}}
 .ohg-rwOrb{display:block;width:clamp(38px,8vmin,58px);height:clamp(38px,8vmin,58px);border-radius:50%;
-  background:radial-gradient(circle at 36% 32%,#f2fbff 0%,rgb(var(--ohg-accentRgb)) 38%,rgba(var(--ohg-accentRgb),.45) 74%,#06121a 100%);
-  box-shadow:0 0 26px 6px rgba(var(--ohg-accentRgb),.5)}
+  background:rgb(var(--ohg-accentRgb));}
 .ohg-rwKicker{position:relative;font-size:clamp(11px,2.4vmin,14px);font-weight:800;
   letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;color:var(--ohg-rwIc);
-  opacity:.92;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+  opacity:.92;}
 .ohg-rwWord.on .ohg-rwKicker{animation:ohgRwUp .6s cubic-bezier(.16,.84,.32,1) .08s both}
 
 /* The plate is what stops a bright gradient wordmark from disappearing into
    a bright camera feed — the reference frame does the same thing. */
 .ohg-rwPlate{position:relative;overflow:hidden;max-width:100%;
-  padding:.16em .4em .2em;border-radius:14px;
-  background:linear-gradient(180deg,rgba(12,13,17,.9),rgba(12,13,17,.82));
-  box-shadow:0 18px 60px rgba(0,0,0,.6)}
+  padding:.16em .4em .2em;border-radius:6px;
+  background:rgba(28,26,25,.9);}
 .ohg-rwWord.on .ohg-rwPlate{animation:ohgRwUp .62s cubic-bezier(.16,.84,.32,1) .12s both}
 .ohg-rwTitle{font-size:calc(clamp(26px,10.5vw,84px) * var(--ohg-rwScale,1));
   line-height:1;font-weight:900;letter-spacing:.03em;white-space:nowrap;
-  background:linear-gradient(180deg,var(--ohg-rwA) 4%,var(--ohg-rwB) 96%);
-  -webkit-background-clip:text;background-clip:text;color:transparent;
+  background:var(--ohg-rwB);color:transparent;
   -webkit-text-fill-color:transparent}
 /* Sweep is masked by the plate's overflow, so it reads as light crossing the
    letters rather than a bar flying over the screen. */
 .ohg-rwSweep{display:none;position:absolute;top:-40%;bottom:-40%;width:30%;left:-40%;
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);
-  transform:skewX(-16deg);mix-blend-mode:overlay}
+  background:rgba(255,255,255,.75);
+  transform:skewX(-16deg);}
 .ohg-electric .ohg-rwWord.on .ohg-rwSweep{display:block;
   animation:ohgRwSweep 1.15s cubic-bezier(.4,0,.25,1) .34s 2}
 @keyframes ohgRwSweep{0%{left:-40%}100%{left:120%}}
 .ohg-rwMsg{position:relative;max-width:min(520px,88%);text-align:center;
-  font-size:clamp(13px,2.9vmin,17px);font-weight:600;color:#e8ecf2;
-  text-shadow:0 2px 14px rgba(0,0,0,.85)}
+  font-size:clamp(13px,2.9vmin,17px);font-weight:600;color:#ffffff;}
 .ohg-rwWord.on .ohg-rwMsg{animation:ohgRwUp .6s cubic-bezier(.16,.84,.32,1) .2s both}
 @keyframes ohgRwUp{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}
 
@@ -9922,8 +9804,7 @@ export class OrbHuntGame extends Group {
 .ohg-electric .ohg-rwWord.on .ohg-rwArcs{display:block}
 .ohg-rwArcs i{position:absolute;left:0;top:0;width:2px;height:clamp(40px,9vmin,80px);
   margin-left:-1px;border-radius:2px;transform-origin:50% 0;opacity:0;
-  background:linear-gradient(180deg,var(--ohg-rwA),transparent);
-  filter:drop-shadow(0 0 6px var(--ohg-rwA))}
+  background:var(--ohg-rwA);}
 .ohg-electric .ohg-rwWord.on .ohg-rwArcs i{animation:ohgRwArc .9s ease-out both}
 .ohg-rwArcs i:nth-child(1){transform:rotate(18deg)  translateY(6vmin);animation-delay:.30s}
 .ohg-rwArcs i:nth-child(2){transform:rotate(74deg)  translateY(7vmin);animation-delay:.38s}
@@ -9943,36 +9824,28 @@ export class OrbHuntGame extends Group {
      --ohg-rwLift is the lounge bar's measured height when that's on screen. */
   bottom:calc(var(--safe-area-inset-bottom, 0px) + 104px + var(--ohg-rwLift, 0px));
   width:min(430px,calc(100% - 28px));display:flex;align-items:center;gap:13px;
-  padding:11px 20px 11px 11px;border-radius:999px;
+  padding:11px 20px 11px 11px;border-radius:6px;
   transform:translate(-50%,26px);opacity:0;visibility:hidden;
-  transition:opacity .34s ease, transform .44s cubic-bezier(.16,.84,.32,1), visibility 0s .44s;
+  transition:opacity .34s ease,transform .44s cubic-bezier(.16,.84,.32,1),visibility 0s .44s;
   /* Two layers, not color-mix: the tint rides on an OPAQUE base so the pill
      still paints on WebViews without color-mix support. Content sits on this
      surface, so a transparent fallback would be unreadable, not just off-hue. */
-  background:
-    linear-gradient(135deg,rgba(var(--ohg-rwArgb),.22) 0%,transparent 58%,
-                    rgba(var(--ohg-rwBrgb),.24) 100%),
-    linear-gradient(rgba(14,16,20,.94),rgba(14,16,20,.94));
-  border:1px solid rgba(var(--ohg-rwArgb),.42);
-  box-shadow:0 14px 44px rgba(0,0,0,.6),
-             0 0 42px -10px rgba(var(--ohg-rwArgb),.8);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  background:rgba(28,26,25,.94);
+  border:1px solid rgba(var(--ohg-rwArgb),.42);}
 .ohg-rwBadge.on{opacity:1;visibility:visible;transform:translate(-50%,0);
-  transition:opacity .3s ease, transform .5s cubic-bezier(.16,.84,.32,1)}
+  transition:opacity .3s ease,transform .5s cubic-bezier(.16,.84,.32,1)}
 .ohg-rwBadgeIc{width:46px;height:46px;border-radius:50%;flex:0 0 auto;
   display:grid;place-items:center;color:var(--ohg-rwIc);
-  background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.92) 0%,
-    var(--ohg-rwA) 42%,var(--ohg-rwB) 100%);
-  box-shadow:0 0 20px -2px rgba(var(--ohg-rwArgb),.85)}
+  background:var(--ohg-rwB);}
 .ohg-rwBadgeIc svg{width:25px;height:25px}
-.ohg-rwBadgeIc .ohg-rwOrb{width:30px;height:30px;box-shadow:none}
+.ohg-rwBadgeIc .ohg-rwOrb{width:30px;height:30px;}
 .ohg-electric .ohg-rwBadge.on .ohg-rwBadgeIc{animation:ohgRwSpark 1.8s ease-in-out 2}
-@keyframes ohgRwSpark{0%,100%{box-shadow:0 0 20px -2px rgba(var(--ohg-rwArgb),.85)}
-  50%{box-shadow:0 0 34px 2px rgba(var(--ohg-rwArgb),.95)}}
+@keyframes ohgRwSpark{0%,100%{}
+  50%{}}
 .ohg-rwBadgeTxt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .ohg-rwBadgeTitle{font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
-  color:#f2f7ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ohg-rwBadgeSub{font-size:12.5px;font-weight:500;color:#b8c3d2;line-height:1.35}
+  color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ohg-rwBadgeSub{font-size:12.5px;font-weight:500;color:#c9c2b8;line-height:1.35}
 /* @end reward */
 
 /* HUD ducked behind the wordmark. Not display:none — it fades, and it has to
@@ -10027,6 +9900,164 @@ export class OrbHuntGame extends Group {
    choices are on screen without scrolling the card. */
 @media (min-height:561px) and (max-height:940px){
   .ohg-intro.ohg-three .ohg-hero{aspect-ratio:auto;height:clamp(130px,24vh,260px)}
+}
+/* ════ EVADE lobby look ═══════════════════════════════════════════════════
+   Flat and homemade, after EVADE's own Roblox menus: warm black plates with a
+   thin grey outline, Montserrat in heavy capitals, rectangular buttons with a
+   darker line just inside the edge, photos stuck on with tape. No gradients,
+   glows or blur. The only shadows below are hard inset lines. */
+.ohg-root,.ohg-anchor,.ohg-layer,.ohg-rwLayer,.ohg-cdLayer{
+  --ev-plate:#1c1a19;--ev-head:#3a3330;--ev-line:#6d6964;--ev-text:#fff;--ev-mute:#c9c2b8;
+  --ev-green:#55e04f;--ev-greenD:#2f9a2c;--ev-gold:#f4c862;--ev-goldD:#b98c2c;--ev-cream:#f1e6cf;--ev-creamD:#b9a888;--ev-red:#b4474a;--ev-ink:#17130f;
+  font-family:"EV Montserrat",ui-sans-serif,system-ui,sans-serif}
+.ohg-root button,.ohg-anchor button,.ohg-layer button{font-family:inherit}
+.ohg-orb,.ohg-menuGlow,.ohg-claimGlow,.ohg-rwmSpin,.ohg-rwmSheen,.ohg-rwmBevel,.ohg-rwRays,.ohg-rwSweep,.ohg-rwArcs,.ohg-menuOrb{display:none!important}
+.ohg-scrim{background:rgba(14,11,9,.7)}
+
+/* buttons */
+.ohg-btn,.ohg-menu .ohg-btn.ohg-start{--b:var(--ev-cream);--d:var(--ev-creamD);--t:var(--ev-ink);
+  min-height:52px;padding:0 18px;border:0;border-radius:6px 5px 7px 5px;background:var(--b);color:var(--t);
+  box-shadow:inset 0 0 0 3px var(--b),inset 0 0 0 5px var(--d);
+  font-weight:800;font-size:16px;line-height:1.1;letter-spacing:.02em;text-transform:uppercase;animation:none;transition:transform .1s}
+.ohg-btn + .ohg-btn{margin-top:8px}
+.ohg-menu .ohg-btn + .ohg-btn{margin-top:0}
+.ohg-btn:active:not(:disabled){transform:translateY(2px)}
+.ohg-btn:hover:not(:disabled){background:var(--b);color:var(--t);filter:none;opacity:.94}
+.ohg-btn:focus-visible,.ohg-round:focus-visible,.ohg-place:focus-visible,.ohg-menuX:focus-visible,.ohg-icon:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ohg-btn.ohg-primary,.ohg-menu .ohg-btn.ohg-start,.ohg-btn.ohg-rwmReplay{--b:var(--ev-green);--d:var(--ev-greenD);background:var(--b);color:var(--ev-ink)}
+.ohg-btn.ohg-hideout,.ohg-btn.ohg-claim,.ohg-btn.ohg-claim.ohg-rwmClaim{--b:var(--ev-gold);--d:var(--ev-goldD);background:var(--b);color:var(--ev-ink);animation:none}
+.ohg-btn.ohg-lounge,.ohg-btn.ohg-rwmLounge,.ohg-toLayer .ohg-btn.ohg-ghost{--b:var(--ev-cream);--d:var(--ev-creamD);background:var(--b);color:var(--ev-ink)}
+.ohg-btn.ohg-primary:hover:not(:disabled),.ohg-btn.ohg-hideout:hover:not(:disabled),.ohg-btn.ohg-claim:hover:not(:disabled),.ohg-btn.ohg-claim.ohg-rwmClaim:hover:not(:disabled),
+.ohg-btn.ohg-lounge:hover:not(:disabled),.ohg-btn.ohg-rwmLounge:hover:not(:disabled),.ohg-btn.ohg-rwmReplay:hover:not(:disabled),.ohg-toLayer .ohg-btn.ohg-ghost:hover:not(:disabled){background:var(--b);color:var(--ev-ink)}
+.ohg-btn.ohg-ghost{background:none;box-shadow:none;color:#fff;min-height:44px;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.ohg-btn.ohg-ghost:hover:not(:disabled){background:none;color:#fff}
+.ohg-toLayer .ohg-btn.ohg-ghost{box-shadow:inset 0 0 0 3px var(--b),inset 0 0 0 5px var(--d);min-height:52px;font-size:16px;font-weight:800;text-transform:uppercase;text-decoration:none}
+
+/* plates */
+.ohg-modal{border:2px solid var(--ev-line);border-radius:7px 9px 6px 8px;background:var(--ev-plate);color:#fff}
+.ohg-menu{padding:0 16px 16px;gap:8px;overflow-y:auto}
+.ohg-menu .ohg-menuHead,.ohg-insTitle{margin:0 -16px 6px;padding:14px 56px 13px 16px;background:var(--ev-head);border-bottom:2px solid var(--ev-line)}
+.ohg-title,.ohg-insTitle{font-size:20px;font-weight:900;letter-spacing:.01em;text-transform:uppercase}
+.ohg-ins{padding:0 16px 16px;background:var(--ev-plate)}
+.ohg-menuX{top:5px;right:6px;width:44px;height:44px;padding:11px;border:0;background:none;color:#fff}
+.ohg-menuX:hover{background:none}
+.ohg-menuX svg{width:22px;height:22px;stroke-width:3.2}
+.ohg-div{background:var(--ev-head);height:2px}
+.ohg-toggle{font-weight:700;min-height:44px}
+.ohg-sw,.ohg-sw.on{width:50px;height:28px;border-radius:5px;border:2px solid var(--ev-line);background:var(--ev-plate)}
+.ohg-sw::after{top:3px;left:3px;width:18px;height:18px;border-radius:3px;background:var(--ev-line)}
+.ohg-sw.on{border-color:var(--ev-green)}
+.ohg-sw.on::after{left:25px;background:var(--ev-green)}
+.ohg-status,.ohg-status.ohg-good,.ohg-status.ohg-warn{border:0;border-radius:4px;background:var(--ev-head);color:#fff;letter-spacing:.03em}
+.ohg-dot{border-radius:2px;background:var(--ev-gold);animation:none}
+.ohg-legal{color:var(--ev-mute)}
+
+/* photos: a print with a white edge, held on with a strip of tape */
+.ohg-hero,.ohg-rwmArt,.ohg-toArt.ohg-photo{position:relative;overflow:visible;box-sizing:border-box;padding:0;border:6px solid #fbf6ea;border-bottom-width:14px;border-radius:2px;background:#fbf6ea}
+.ohg-hero::after,.ohg-rwmArt::after,.ohg-toArt.ohg-photo::after{content:"";position:absolute;inset:auto;left:50%;top:-18px;width:92px;height:24px;margin-left:-46px;background:#e3cf9a;opacity:.94;transform:rotate(-3deg);
+  clip-path:polygon(0 0,3% 20%,0 40%,3% 60%,0 80%,3% 100%,97% 100%,100% 80%,97% 60%,100% 40%,97% 20%,100% 0)}
+.ohg-hero img,.ohg-rwmArt img,.ohg-toArt img{display:block;width:100%;height:100%;object-fit:cover}
+
+/* how to play */
+.ohg-intro{padding:26px 18px 18px;background:var(--ev-plate)}
+.ohg-hero{aspect-ratio:16/9;margin:0 4px;transform:rotate(-1.1deg)}
+.ohg-introBody{margin:0;padding:18px 0 0}
+.ohg-h1{font-size:30px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.01em;color:var(--ev-gold);margin:0 0 6px}
+.ohg-lead{font-size:15px;line-height:1.45;color:#fff;font-weight:600;margin-bottom:14px}
+.ohg-legend{gap:10px;margin-bottom:18px}
+.ohg-row{align-items:center}
+.ohg-row strong{font-size:14.5px;font-weight:800;margin-bottom:1px}
+.ohg-row div>span{font-size:13px;line-height:1.35;color:var(--ev-mute)}
+.ohg-ic{flex-basis:44px;width:44px;height:44px;border:0;border-radius:5px;background:var(--ev-head)}
+.ohg-legImg{width:36px;height:36px;border-radius:0}
+.ohg-legNum{font-weight:900;color:#fff}
+.ohg-legCan .ohg-cb{fill:#8fc7ea;opacity:1}.ohg-legCan .ohg-cd{fill:#a3224a;opacity:1}.ohg-legCan .ohg-cl{fill:#dfe3e8}
+.ohg-legCan .ohg-cr{fill:#17130f;opacity:.5}.ohg-legCan .ohg-cs{display:none}
+.ohg-legOrb{background:var(--ev-gold)}
+.ohg-legPad{border:3px solid #fff}
+.ohg-legPad::after{background:#fff}
+.ohg-legPortal{background:none;border:5px solid #3f74c9}
+.ohg-legMenu i{height:3px;background:#fff}
+
+/* timer + score: the small dark boxes at the top of an EVADE round */
+.ohg-hud{padding:6px 14px 8px;border:2px solid var(--ev-line);border-radius:5px 6px 5px 7px;background:var(--ev-plate)}
+.ohg-lbl{font-size:11px;font-weight:800;letter-spacing:.04em;color:var(--ev-mute)}
+.ohg-val{font-weight:900;color:#fff}
+.ohg-val.ohg-big{font-size:34px;color:#fff}
+.ohg-val.ohg-warn{color:#ff7a70}
+.ohg-hudOrb{animation:none;border-radius:0;width:16px;height:24px;background:url(/evade/cola-run/assets/can.webp) center/contain no-repeat}
+.ohg-bar{height:8px;border-radius:2px;background:var(--ev-head)}
+.ohg-fill{border-radius:0;background:var(--ev-green)}
+.ohg-icon,.ohg-round,.ohg-mute{border:2px solid var(--ev-line);border-radius:7px 6px 8px 6px;background:var(--ev-plate);color:#fff}
+.ohg-icon:hover,.ohg-icon.on,.ohg-round:hover{border-color:#fff;transform:none}
+.ohg-roundLbl{padding:3px 7px;border-radius:4px;background:var(--ev-plate);color:#fff;font-weight:700}
+
+/* placing */
+.ohg-hint{padding:10px 14px;border:1px solid rgba(255,255,255,.16);border-radius:6px;background:rgba(8,8,10,.72);font-size:14px;font-weight:700;color:#fff}
+.ohg-hintTip{border:0;padding:0;color:#e6e0d6;font-weight:600}
+.ohg-place{--b:var(--ev-green);--d:var(--ev-greenD);min-width:190px;min-height:60px;justify-content:center;padding:0 28px;border:0;border-radius:7px 6px 8px 6px;background:var(--b);color:var(--ev-ink);
+  box-shadow:inset 0 0 0 3px var(--b),inset 0 0 0 5px var(--d);font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:.02em;animation:none}
+.ohg-place:hover{transform:none}
+.ohg-place:active{transform:translateY(2px)}
+.ohg-place.ohg-placeWait,.ohg-place:disabled{--b:#8d877f;--d:#6a645d;opacity:1;filter:none}
+
+/* 3-2-1 */
+.ohg-cdLayer{background:rgba(14,11,9,.34)}
+.ohg-cdTitle{padding:6px 12px;border-radius:4px;background:var(--ev-plate);color:#fff;font-size:15px;font-weight:800;letter-spacing:.02em}
+.ohg-cdNum{font-style:italic;font-size:150px;color:var(--ev-gold);-webkit-text-stroke:10px var(--ev-ink);paint-order:stroke fill;transform:rotate(-4deg)}
+.ohg-cdGo .ohg-cdNum{font-size:112px;color:var(--ev-green)}
+.ohg-cdSub{padding:6px 12px;border-radius:4px;background:var(--ev-plate);font-weight:700}
+
+/* win + time's up */
+.ohg-rwmShell{padding:0;overflow:visible;border:2px solid var(--ev-line);border-radius:7px 9px 6px 8px;background:var(--ev-plate)}
+.ohg-rwmGlass{padding:28px 18px 18px;border-radius:6px;background:var(--ev-plate)}
+.ohg-rwmArt,.ohg-toArt.ohg-photo{width:calc(100% - 8px);height:auto;aspect-ratio:16/9;margin:0 0 16px;transform:rotate(1.2deg)}
+.ohg-toArt.ohg-photo{transform:rotate(-1.4deg)}
+.ohg-toArt.ohg-photo>svg{display:none}
+.ohg-rwmArt:has(svg){width:120px;aspect-ratio:1;border:0;background:none}
+.ohg-rwmArt:has(svg)::after{display:none}
+.ohg-layer.on .ohg-rwmArt,.ohg-layer.on .ohg-toArt{animation:none}
+.ohg-rwmKicker{font-size:14px;letter-spacing:.02em;text-indent:0;color:var(--ev-green);font-weight:800;margin-bottom:2px}
+.ohg-rwmTitle{font-size:clamp(25px,7vw,31px);font-weight:900;font-style:italic;text-transform:uppercase;color:var(--ev-gold);line-height:1.05;margin-bottom:8px}
+.ohg-rwmBody{color:#fff;font-weight:600;font-size:15px;line-height:1.45;margin-bottom:16px}
+.ohg-rwmGlass .ohg-btn{flex:0 0 auto}
+
+/* win banner */
+.ohg-rwEmblem{color:var(--ev-gold)}
+.ohg-rwEmblem svg{width:52px;height:52px}
+.ohg-rwKicker{padding:5px 12px;border-radius:4px;background:var(--ev-plate);color:var(--ev-green);letter-spacing:.02em;text-indent:0;font-size:16px;opacity:1}
+.ohg-rwPlate{border:2px solid var(--ev-line);border-radius:6px 8px 6px 7px;background:var(--ev-plate);padding:.28em .5em .3em}
+.ohg-rwWord .ohg-rwPlate{rotate:-2.5deg}
+.ohg-rwTitle{background:none;color:var(--ev-gold);-webkit-text-fill-color:currentColor;font-style:italic;letter-spacing:-.01em;text-transform:uppercase}
+.ohg-rwMsg{padding:6px 12px;border-radius:4px;background:var(--ev-plate);color:#fff;font-weight:700}
+.ohg-rwBadge{border:2px solid var(--ev-line);border-radius:7px 9px 6px 8px;background:var(--ev-plate);padding:10px 16px 10px 10px}
+.ohg-rwBadgeIc{border-radius:5px;background:var(--ev-gold);color:var(--ev-ink)}
+.ohg-rwBadgeTitle{letter-spacing:0;font-weight:900}
+.ohg-rwBadgeSub{color:var(--ev-mute)}
+
+/* lounge */
+.ohg-loungeBtn{border-radius:7px 6px 8px 6px}
+.ohg-loungeExit{--b:var(--ev-green);--d:var(--ev-greenD);min-height:44px;padding:0 18px;border:0;border-radius:6px 5px 7px 5px;background:var(--b);color:var(--ev-ink);box-shadow:inset 0 0 0 3px var(--b),inset 0 0 0 5px var(--d);font-weight:800;font-size:14px;text-transform:uppercase}
+.ohg-loungeExit:hover{transform:none}
+
+@media (max-width:520px){
+  .ohg-hero{aspect-ratio:16/9}
+  .ohg-introBody{padding:14px 0 0}
+  .ohg-h1{font-size:27px}
+  .ohg-lead{font-size:14.5px;margin-bottom:12px}
+  .ohg-legend{gap:9px;margin-bottom:14px}
+  .ohg-ic{flex-basis:40px;width:40px;height:40px}
+  .ohg-menu{padding:0 14px 14px}
+  .ohg-menu .ohg-menuHead{margin:0 -14px 6px}
+}
+@media (min-height:561px) and (max-height:940px){.ohg-intro.ohg-three .ohg-hero{aspect-ratio:auto;height:clamp(110px,21vh,230px)}}
+@media (max-height:560px){
+  .ohg-hero{aspect-ratio:auto;height:112px}
+  .ohg-introBody{margin-top:0}
+  .ohg-rwmGlass{padding:22px 16px 12px}
+  .ohg-rwmArt,.ohg-toArt.ohg-photo{width:170px;aspect-ratio:auto;height:96px;margin-bottom:8px}
+  .ohg-rwmBody{margin-bottom:8px;font-size:13.5px}
+  .ohg-btn{min-height:46px}
 }
 `;
 

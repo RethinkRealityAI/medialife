@@ -4,29 +4,29 @@
 // parented to the hub's room root so it builds, folds, resizes and turns with the room.
 import * as THREE from "three";
 
-const YELLOW = 0xf6c344;
+const YELLOW = 0xf4c862;
 const INK = 0x15131a;
-const BODY = 0x1d2a3a;
-const TRIM = 0x4fd6e8;
-const RED = 0xe3243a;
+const BODY = 0x5b3820;
+const TRIM = 0xfbf6ea;
+const RED = 0xb4474a;
 
 function screenTexture() {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 200;
   const g = c.getContext("2d");
-  g.fillStyle = "#0a1c2a";
+  g.fillStyle = "#1c1a19";
   g.fillRect(0, 0, 256, 200);
   // a few flat "cans" and a cat-ear silhouette: reads as a game screen from a distance
-  g.fillStyle = "#4fd6e8";
-  g.font = "900 34px system-ui, sans-serif";
+  g.fillStyle = "#8fc7ea";
+  g.font = "900 34px 'EV Montserrat', system-ui, sans-serif";
   g.textAlign = "center";
   g.fillText("BOBO'S", 128, 62);
-  g.fillStyle = "#f6c344";
-  g.font = "900 40px system-ui, sans-serif";
+  g.fillStyle = "#f4c862";
+  g.font = "900 40px 'EV Montserrat', system-ui, sans-serif";
   g.fillText("ARCADE", 128, 108);
   g.fillStyle = "#ffffff";
-  g.font = "800 20px system-ui, sans-serif";
+  g.font = "800 20px 'EV Montserrat', system-ui, sans-serif";
   g.fillText("PRESS PLAY", 128, 160);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -38,10 +38,10 @@ function marqueeTexture() {
   c.width = 256;
   c.height = 64;
   const g = c.getContext("2d");
-  g.fillStyle = "#f6c344";
+  g.fillStyle = "#f4c862";
   g.fillRect(0, 0, 256, 64);
   g.fillStyle = "#15131a";
-  g.font = "italic 900 40px system-ui, sans-serif";
+  g.font = "italic 900 40px 'EV Montserrat', system-ui, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText("EVADE", 128, 34);

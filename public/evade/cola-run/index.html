@@ -13,13 +13,15 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
     <meta name="robots" content="noindex,nofollow" />
-    <meta name="theme-color" content="#0d0f13" />
+    <meta name="theme-color" content="#4a270c" />
     <title>Cola Run · EVADE</title>
     <meta
       name="description"
       content="Put Bobo on your floor and grab every Eclipse can before time runs out. Then visit Bobo's Hideout and jump into every EVADE experience from Bobo's Arcade."
     />
-    <link rel="preload" as="image" href="/evade/creators/assets/img/cola-run-splash.webp" />
+    <link rel="preload" as="image" href="./assets/splash.webp" media="(max-aspect-ratio: 1/1)" />
+    <link rel="preload" as="image" href="./assets/splash-wide.webp" media="(min-aspect-ratio: 1/1)" />
+    <link rel="preload" as="font" type="font/woff2" href="./assets/montserrat-black-italic.woff2" crossorigin />
     <script type="importmap">
       {
         "imports": {
@@ -29,7 +31,7 @@
       }
     </script>
     <link rel="stylesheet" href="/evade/cola-run-lab/assets/lab.css?v=8" />
-    <link rel="stylesheet" href="./style.css?v=4" />
+    <link rel="stylesheet" href="./style.css?v=5" />
   </head>
   <body>
     <canvas id="cam" aria-label="Your camera with Cola Run in your room"></canvas>
@@ -39,24 +41,37 @@
     <pre id="diag" hidden></pre>
 
     <section id="splash" aria-labelledby="splash-title">
-      <img
-        class="art"
-        src="/evade/creators/assets/img/cola-run-splash.webp"
-        alt=""
-        width="1080"
-        height="1934"
-      />
+      <picture>
+        <source media="(min-aspect-ratio: 1/1)" srcset="./assets/splash-wide.webp" />
+        <img class="art" src="./assets/splash.webp" alt="" width="1080" height="2160" />
+      </picture>
+      <h1 id="splash-title" class="sign">
+        <img src="/brand/evade-logo.webp" alt="EVADE" width="600" height="158" />
+        <span>Cola Run</span>
+      </h1>
       <div class="bottom">
-        <h1 id="splash-title" class="sr-only">EVADE Cola Run</h1>
+        <p class="lead">Bobo's cans are all over your floor. Grab them before time runs out!</p>
         <button id="start" class="primary" disabled>Loading…</button>
+        <div id="load" role="progressbar" aria-label="Loading"><i></i></div>
+        <img
+          class="by"
+          src="/activated-merch/media/ar/activated-by.webp"
+          alt="Activated by MEDIALIFE"
+          width="148"
+          height="58"
+        />
       </div>
     </section>
 
     <div id="error" hidden role="alertdialog" aria-labelledby="err-title">
-      <h2 id="err-title">Something went wrong</h2>
-      <p id="err-body"></p>
-      <div id="qr" hidden aria-label="QR code that opens this page on your phone" style="width:150px;height:150px;margin:0 auto 16px;background:#fff;border-radius:12px;padding:10px"></div>
-      <button id="err-retry" class="primary">Try again</button>
+      <div class="note">
+        <h2 id="err-title">Something went wrong</h2>
+        <div class="in">
+          <p id="err-body"></p>
+          <div id="qr" hidden aria-label="QR code that opens this page on your phone"></div>
+          <button id="err-retry" class="primary">Try again</button>
+        </div>
+      </div>
     </div>
 
     <script src="/vendor/ar-kit/qrcode.min.js"></script>
@@ -66,6 +81,6 @@
       crossorigin="anonymous"
       data-preload-chunks="slam"
     ></script>
-    <script type="module" src="./main.js?v=9"></script>
+    <script type="module" src="./main.js?v=10"></script>
   </body>
 </html>

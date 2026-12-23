@@ -32,7 +32,7 @@
 import * as THREE from 'three';
 import { Portal } from '/labs/portal-kit/portal.js?v=2';
 import { drawStars, label, faceTowards, easeOutBack } from '/labs/portal-kit/toolkit.js?v=1';
-import { buildCabinet } from './arcade-cabinet.js?v=2';
+import { buildCabinet } from './arcade-cabinet.js?v=3';
 
 const R = 3.8; // floor radius (m): 7.6 m across
 const H = 3.6; // wall height
@@ -43,20 +43,20 @@ const CLASSIC_WALL = 1.72; // the old can's inner radius
 const PUSH = R - CLASSIC_WALL; // wall-mounted pieces move out by this much
 const D = Math.PI / 180;
 const INK = '#15131a';
-const YELLOW = '#f6c344';
-const CYAN = '#4fd6e8';
-const PINK = '#ff4f9a';
+const YELLOW = '#f4c862';
+const CYAN = '#f4c862'; // trims: lamp gold
+const PINK = '#b4474a'; // accents: sofa red
 
 // BOBO OS apps on the big screen: same ids, names and tile colours as HubCore's APPS (flat, no gradients).
 const APPS = [
-  { id: 'arcade', name: "Bobo's Arcade", c: '#e3243a' },
-  { id: 'alerts', name: 'Alerts', c: '#d81b78' },
-  { id: 'globe', name: "Where's Bobo?", c: '#2a5bd7' },
-  { id: 'leaderboard', name: 'Leaderboard', c: '#6a32e8' },
-  { id: 'colarun', name: 'Cola Run', c: '#ff7a1a' },
-  { id: 'collection', name: 'Digital Collection', c: '#4b3fb8' },
-  { id: 'shop', name: 'Shop', c: '#078a61' },
-  { id: 'me', name: 'Me', c: '#2d3fa8' },
+  { id: 'arcade', name: "Bobo's Arcade", c: '#b4474a' },
+  { id: 'alerts', name: 'Alerts', c: '#d9823b' },
+  { id: 'globe', name: "Where's Bobo?", c: '#3f74c9' },
+  { id: 'leaderboard', name: 'Leaderboard', c: '#7a4a2c' },
+  { id: 'colarun', name: 'Cola Run', c: '#8fc7ea' },
+  { id: 'collection', name: 'Digital Collection', c: '#54408f' },
+  { id: 'shop', name: 'Shop', c: '#3f8f4c' },
+  { id: 'me', name: 'Me', c: '#a9713f' },
 ];
 
 const v1 = new THREE.Vector3();
@@ -141,7 +141,7 @@ function glyph(g, id, x, y, s) {
     case 'colarun': // can
       g.roundRect(-k * 0.42, -k * 0.75, k * 0.84, k * 1.5, k * 0.18);
       g.fill();
-      g.fillStyle = '#ff7a1a';
+      g.fillStyle = '#a3224a';
       g.beginPath();
       g.arc(0, 0, k * 0.24, 0, 7);
       g.fill();
@@ -221,22 +221,22 @@ function makeBigScreen(hub) {
     const key = [clock, unread, alerts[0]?.id, me?.name, hot, hotT > 0].join('|');
     if (key === last) return;
     last = key;
-    g.fillStyle = '#0a1430';
+    g.fillStyle = '#1c1a19';
     g.fillRect(0, 0, W, Hh);
     // top bar
-    g.fillStyle = '#121f4a';
+    g.fillStyle = '#3a3330';
     g.fillRect(0, 0, W, 104);
     g.fillStyle = YELLOW;
     g.font = 'italic 900 58px system-ui, sans-serif';
     g.textBaseline = 'middle';
     g.textAlign = 'left';
-    g.fillText('BOBO OS', 52, 54);
+    g.fillText("BOBO'S COMPUTER", 52, 54);
     g.fillStyle = '#ffffff';
     g.font = '700 40px system-ui, sans-serif';
     g.textAlign = 'right';
     g.fillText(clock, W - 52, 54);
     g.textAlign = 'center';
-    g.fillStyle = '#c9d6ff';
+    g.fillStyle = '#eae3d8';
     g.font = '600 36px system-ui, sans-serif';
     g.fillText(me?.name ? `Welcome home, ${me.name}` : "Welcome to Bobo's Hideout", W / 2, 54);
     // tiles
@@ -261,7 +261,7 @@ function makeBigScreen(hub) {
       }
     }
     // ticker
-    g.fillStyle = '#121f4a';
+    g.fillStyle = '#3a3330';
     g.fillRect(0, Hh - 100, W, 100);
     g.fillStyle = PINK;
     g.fillRect(0, Hh - 100, 14, 100);
@@ -298,7 +298,7 @@ function cabinetScreen(game) {
   tex.generateMipmaps = false;
   tex.minFilter = THREE.LinearFilter;
   const paint = (img) => {
-    g.fillStyle = '#0a1c2a';
+    g.fillStyle = '#1c1a19';
     g.fillRect(0, 0, 384, 288);
     if (img) {
       const k = Math.max(384 / img.width, 220 / img.height);
@@ -338,7 +338,7 @@ function cabinetScreen(game) {
 }
 
 export function setupHideoutPortal({ hub, camera, renderer, canvas, anchor, player, onActive, onAim, onCancel, busy = () => false, ready = () => true, maxTex = 2048, onEvent = () => {}, onDiag = () => {} }) {
-  const portal = new Portal({ renderer, width: DOOR.w, height: DOOR.h, colors: [CYAN, PINK, '#ffffff'], frame: '#1b2552', trim: CYAN });
+  const portal = new Portal({ renderer, width: DOOR.w, height: DOOR.h, colors: ['#8fc7ea', '#3f74c9', '#fbf6ea'], frame: '#5b3820', trim: CYAN });
   portal.group.visible = false;
   const scene = anchor.parent;
   scene.add(portal.group);
@@ -579,8 +579,8 @@ export function setupHideoutPortal({ hub, camera, renderer, canvas, anchor, play
        change the light count, which is part of every lit shader in the scene: all of them would recompile. */
     const LIT = [
       ['#ffd7b0', 7, 11, [0, 2.9, 0.2]],
-      ['#9fe9ff', 4, 7, [0, 2.4, -2.4]],
-      ['#ff6fb8', 3, 6, [-2.4, 2.2, -0.4]],
+      ['#ffe2b8', 4, 7, [0, 2.4, -2.4]],
+      ['#ffb070', 3, 6, [-2.4, 2.2, -0.4]],
     ];
     (hub._lights || [])
       .filter((l) => l.isPointLight)
@@ -801,22 +801,22 @@ export function setupHideoutPortal({ hub, camera, renderer, canvas, anchor, play
     </div>`;
   const css = document.createElement('style');
   css.textContent = `
-    .hp-aim{position:fixed;inset:0;pointer-events:none;z-index:60;font-family:system-ui,-apple-system,sans-serif}
+    .hp-aim{position:fixed;inset:0;pointer-events:none;z-index:60;font-family:"EV Montserrat",system-ui,sans-serif}
     .hp-aim[hidden]{display:none!important}
     .hp-note{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 74px);width:min(340px,calc(100% - 32px));
-      padding:12px 16px;border-radius:16px;background:#0d1533;border:1px solid #2a3a78;color:#fff;text-align:center;display:grid;gap:4px}
+      padding:12px 16px;border-radius:7px 9px 6px 8px;background:#1c1a19;border:2px solid #6d6964;color:#fff;text-align:center;display:grid;gap:4px}
     .hp-note b{font-size:15px;font-weight:800}
-    .hp-note span{font-size:13.5px;color:#c9d6ff}
+    .hp-note span{font-size:13.5px;color:#eae3d8}
     .hp-bottom{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);display:grid;justify-items:center;gap:6px}
-    .hp-place{pointer-events:auto;min-width:200px;min-height:52px;padding:0 24px;border:0;border-radius:999px;background:#f6c344;color:#15131a;font-family:inherit;font-weight:800;font-size:17px;line-height:1}
-    .hp-place:disabled{background:#3a3f55;color:#c3c8da}
-    .hp-back{pointer-events:auto;min-height:40px;padding:0 16px;border:1px solid #2a3a78;border-radius:999px;background:#0d1533;color:#fff;font-family:inherit;font-weight:700;font-size:14px;line-height:1}
+    .hp-place{pointer-events:auto;min-width:200px;min-height:52px;padding:0 24px;border:0;border-radius:7px 6px 8px 6px;background:#55e04f;color:#17130f;box-shadow:inset 0 0 0 3px #55e04f,inset 0 0 0 5px #2f9a2c;font-family:inherit;font-weight:900;font-size:18px;line-height:1;text-transform:uppercase}
+    .hp-place:disabled{background:#8d877f;color:#17130f;box-shadow:inset 0 0 0 3px #8d877f,inset 0 0 0 5px #6a645d}
+    .hp-back{pointer-events:auto;min-height:44px;padding:0 16px;border:2px solid #6d6964;border-radius:6px 5px 7px 5px;background:#1c1a19;color:#fff;font-family:inherit;font-weight:700;font-size:14px;line-height:1}
     .hp-track{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 74px);width:min(340px,calc(100% - 32px));z-index:61;
-      padding:12px 16px;border-radius:16px;background:#0d1533;border:1px solid #f6c344;color:#fff;text-align:center;display:grid;gap:4px;pointer-events:none;
-      font-family:system-ui,-apple-system,sans-serif}
+      padding:12px 16px;border-radius:7px 9px 6px 8px;background:#1c1a19;border:2px solid #f4c862;color:#fff;text-align:center;display:grid;gap:4px;pointer-events:none;
+      font-family:"EV Montserrat",system-ui,sans-serif}
     .hp-track[hidden]{display:none!important}
     .hp-track b{font-size:15px;font-weight:800}
-    .hp-track span{font-size:13.5px;color:#c9d6ff}
+    .hp-track span{font-size:13.5px;color:#eae3d8}
   `;
   document.head.appendChild(css);
   document.body.appendChild(ui);
