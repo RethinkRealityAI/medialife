@@ -363,13 +363,14 @@ function dressGame(g) {
     ["Grab the cans", "Run into one to pick it up. Look for the ring on the floor."],
     ["Fill the bar", "Your cans so far, and your goal."],
     ["Beat the clock", "It turns red when time is nearly up."],
-    ["Need a break?", "Tap Bobo's face, top right, to pause."],
+    ["Need a break?", "Tap the pause button, top right."],
   ];
   rows.forEach(([title, text], i) => {
     g[`legend${i + 1}Title`].value = title;
     g[`legend${i + 1}Text`].value = text;
   });
   g.legend1IconImage.value = ART + "can.webp";
+  g.legend4IconImage.value = ART + "pause.svg";
   g.placeHintText.value = "Point at the floor, then tap Place";
   g.placeHintTip.value = "Pinch to make the board bigger or smaller";
   g.timeoutTitle.value = "Time's up!";
