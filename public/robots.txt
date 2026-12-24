@@ -17,6 +17,7 @@ Disallow: /roblox/
 # Client concepts shared in pitches.
 Disallow: /monkey-quest/
 Disallow: /pitch/
+Disallow: /deck/
 Disallow: /anpanman/
 
 # Activated-retail tools: internal admin, published endcaps, the AR hand-off page,
