@@ -1,5 +1,6 @@
 """Step 3. Write the art and the 8th Wall targets.  cd WORKDIR; python3 <this folder>/bake.py <repo>/public/labs/living-ink BUILD_TARGET_PY
-(BUILD_TARGET_PY = snippets/build_target.py of the immersive skill.) Needs opencv, scipy, scikit-image, pillow."""
+(BUILD_TARGET_PY = snippets/build_target.py of the immersive skill.) Needs opencv, scipy, scikit-image, pillow.
+Hibiscus only. The six later tattoos use parts.py + cut.py, and every target now comes from targets.py."""
 import re,runpy,cv2,numpy as np,json,os,subprocess,sys
 from scipy import ndimage as ndi
 from PIL import Image
@@ -45,27 +46,10 @@ mask=cv2.GaussianBlur(cv2.dilate((lab>0).astype(np.uint8),np.ones((9,9),np.uint8
 sh=cv2.GaussianBlur(ratio.astype(np.float32),(0,0),.7); lo=.36
 sh=np.clip((sh-lo)/(.97-lo),0,1); sh=1-(1-sh)*mask
 out=sys.argv[1]; os.makedirs(out+'/art',exist_ok=True)
-Image.fromarray(lab.astype(np.uint8)).save(out+'/art/parts.png')
-Image.fromarray((sh*255).astype(np.uint8)).save(out+'/art/ink.webp',quality=90)
+Image.fromarray(lab.astype(np.uint8)).save(out+'/art/hibiscus/parts.png')
+Image.fromarray((sh*255).astype(np.uint8)).save(out+'/art/hibiscus/ink.webp',quality=90)
 parts=[]
 for i,p in enumerate(P):
     ys,xs=np.where(lab==i+1); parts.append(dict(id=i+1,name=p[0],kind=p[1],group=p[2],box=[int(xs.min()),int(ys.min()),int(xs.max()),int(ys.max())],c=[int(xs.mean()),int(ys.mean())],r=float(np.median(sh[ys,xs]).round(2))))
 edges=[[y,float(np.interp(y,g['np'].arange(H),L)),float(np.interp(y,np.arange(H),R))] for y in range(0,2001,100) for y in [min(y,1999)]]
-json.dump(dict(w=W,h=H,mm=100,edges=edges,parts=parts),open(out+'/art/tattoo.json','w'))
-# targets
-tdir=out+'/targets'; os.makedirs(tdir,exist_ok=True)
-inside=(np.arange(W)[None]>L[:,None]+6)&(np.arange(W)[None]<R[:,None]-10)
-pad=200; src=cv2.copyMakeBorder(cv2.addWeighted(art,.5,clean,.5,0),0,0,pad,pad,cv2.BORDER_REPLICATE).astype(np.float32); ins=np.pad(inside,((0,0),(pad,pad)))
-w=cv2.GaussianBlur(ins.astype(np.float32),(0,0),6)[...,None]
-fill=cv2.GaussianBlur(src*ins[...,None],(0,0),60)/np.maximum(cv2.GaussianBlur(ins.astype(np.float32),(0,0),60)[...,None],1e-3)
-fill=np.where(cv2.GaussianBlur(ins.astype(np.float32),(0,0),60)[...,None]>.02,fill,src[1700:1800,400:700].mean((0,1)))
-fill=fill*0+src[1720:1780,450:650].mean((0,1))
-comp=(src*w+fill*(1-w)).clip(0,255).astype(np.uint8)
-T={}
-for n,(x0,y0,x1,y1) in dict(full=(-91,320,884,1620),top=(85,318,705,1145),low=(72,806,702,1646)).items():
-    c=comp[y0:y1,x0+pad:x1+pad]; cv2.imwrite(f't_{n}.png',cv2.resize(c,None,fx=1.5,fy=1.5,interpolation=cv2.INTER_CUBIC))
-    T[n]=[x0,y0,x1,y1]
-    print(subprocess.run(['python3',sys.argv[2],f't_{n}.png',f'tattoo-{n}',tdir,'/labs/living-ink/targets/','--fit','crop'],capture_output=True,text=True).stdout)
-json.dump(T,open('T.json','w'))
-rng=np.random.RandomState(4); col=rng.randint(40,255,(len(names)+1,3)); v=np.where((lab>0)[...,None],sh[...,None]*col[lab],sh[...,None]*[215,233,243]).astype(np.uint8)
-cv2.imwrite('bake.png',np.hstack([v,cv2.cvtColor((sh*255).astype(np.uint8),cv2.COLOR_GRAY2BGR),cv2.resize(comp,(1200,2000))[:, :1200]]))
+json.dump(dict(w=W,h=H,mm=100,edges=edges,parts=parts),open(out+'/art/hibiscus/tattoo.json','w'))

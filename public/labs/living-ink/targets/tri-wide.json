@@ -1,0 +1,1 @@
+{"imagePath": "/labs/living-ink/targets/tri-wide.jpg", "metadata": null, "name": "tri-wide", "type": "PLANAR", "properties": {"left": 0, "top": 0, "width": 480, "height": 640, "isRotated": false, "originalWidth": 480, "originalHeight": 640}, "resources": {"luminanceImage": "tri-wide.jpg", "thumbnailImage": "tri-wide.jpg"}, "created": 0, "updated": 0}

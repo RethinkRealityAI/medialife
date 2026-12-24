@@ -6,12 +6,12 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#1d2a2e">
   <title>Living Ink · tattoo AR by MEDIALIFE</title>
-  <meta name="description" content="Point your phone at the tattoo. Color it with your finger, or bring it to life.">
+  <meta name="description" content="Point your phone at one of seven tattoos. Color it with your finger, or bring it to life.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
-  <link rel="preload" as="image" href="./art/ink.webp">
+  <link rel="preload" as="image" href="./art/hibiscus/ink.webp">
   <script type="importmap">{ "imports": { "three": "/roblox/creators/vendor/three/build/three.module.js" } }</script>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="/vendor/ar-kit/hint.css?v=1">
@@ -24,7 +24,7 @@
     <img class="brand" src="/brand/medialife-wordmark.webp" alt="MEDIALIFE" width="168" height="28">
     <div class="copy">
       <h1 id="title">Living Ink</h1>
-      <p class="lead">Color the tattoo with your finger, then bring it to life.</p>
+      <p class="lead">Color a real tattoo with your finger, then bring it to life.</p>
       <div id="desk" hidden>
         <div id="qr" role="img" aria-label="QR code that opens this page on your phone"></div>
         <p><b>Made for your phone.</b> Scan to open the camera there, or color it here first.</p>
@@ -38,9 +38,17 @@
 
   <div id="hud" hidden>
     <img class="logo" src="/brand/medialife-wordmark.webp" alt="MEDIALIFE" width="120" height="20">
+    <div id="top">
+    <button id="b-light" class="round" aria-label="Phone light" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 6 13h5l-1 8 7-10h-5z"/></svg>
+    </button>
+    <button id="b-pick" class="round" aria-label="Choose a tattoo" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+    </button>
     <button id="b-opts" class="round" aria-label="Options" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
     </button>
+    </div>
     <p id="hint" class="ml-hint" role="status" aria-live="polite"></p>
 
     <div id="tray-color" class="tray" hidden>
@@ -66,10 +74,18 @@
       <button id="o-sound" class="row" aria-pressed="true">Sound<span>On</span></button>
       <button id="o-clear" class="row">Start over<span>Back to black ink</span></button>
       <button id="o-swap" class="row"><b></b><span></span></button>
-      <a class="row" id="o-target" href="./target/">Test picture<span>Try it without the arm</span></a>
-      <p class="how">Tap a petal, leaf or shape to fill it, or switch to Brush and stay inside the lines without trying. Anything you leave blank gets its color when you bring it to life. Hold the shutter to film.</p>
+      <a class="row" id="o-target" href="./target/">Test pictures<span>Try it without the arm</span></a>
+      <p class="how">Tap a part of the drawing to fill it, or switch to Brush and stay inside the lines without trying. Anything you leave blank gets its color when you bring it to life. Hold the shutter to film.</p>
       <p class="fine">Camera pictures stay on your phone. <a href="./licences/">Licences</a></p>
       <button id="o-close" class="primary">Done</button>
+    </div>
+  </div>
+
+  <div id="pick" class="sheet" role="dialog" aria-modal="true" aria-labelledby="pick-t" hidden>
+    <div class="panel">
+      <h2 id="pick-t">Tattoos</h2>
+      <div id="pick-list"></div>
+      <button id="pick-close" class="primary">Done</button>
     </div>
   </div>
 

@@ -1,0 +1,1 @@
+{"imagePath": "/labs/living-ink/targets/shield-right.jpg", "metadata": null, "name": "shield-right", "type": "PLANAR", "properties": {"left": 0, "top": 0, "width": 480, "height": 640, "isRotated": false, "originalWidth": 480, "originalHeight": 640}, "resources": {"luminanceImage": "shield-right.jpg", "thumbnailImage": "shield-right.jpg"}, "created": 0, "updated": 0}

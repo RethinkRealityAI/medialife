@@ -1,0 +1,1 @@
+{"imagePath": "/labs/living-ink/targets/sax-front.jpg", "metadata": null, "name": "sax-front", "type": "PLANAR", "properties": {"left": 0, "top": 0, "width": 480, "height": 640, "isRotated": false, "originalWidth": 480, "originalHeight": 640}, "resources": {"luminanceImage": "sax-front.jpg", "thumbnailImage": "sax-front.jpg"}, "created": 0, "updated": 0}

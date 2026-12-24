@@ -1,8 +1,10 @@
 // Living Ink (/labs/living-ink/): the page around tattoo.js.
-// Two stages show the same tattoo: AR (open-source 8th Wall image targets, on the real arm) and FLAT (a porcelain arm
-// in 3D: the splash, computers, and anyone who can't use the camera). Colours carry over from one to the other.
+// One page, seven tattoos (tattoos.js). The camera works out which one it sees; the picker can also hold it to one.
+// Two stages show a tattoo: AR (open-source 8th Wall image targets, on the real arm) and FLAT (a porcelain arm
+// in 3D: the splash, computers, and anyone who can't use the camera). 
 import * as THREE from 'three';
-import { loadArt, createTattoo, LOOKS, ART_W, ART_H } from './tattoo.js';
+import { loadArt, createTattoo } from './tattoo.js';
+import { TATTOOS } from './tattoos.js';
 import { ColaCapture } from '/evade/cola-run-lab/assets/capture-core.js';
 window.THREE = THREE;   // XR8.Threejs looks for a global THREE
 
@@ -13,20 +15,23 @@ const PHONE = IOS || /Android|Mobile/i.test(navigator.userAgent) || params.has('
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buzz = (n) => { try { navigator.vibrate && navigator.vibrate(n); } catch (e) { /* not supported */ } };
 
-// ---------------------------------------------------------------- targets: three crops of one photo, in art pixels [x0, y0, x1, y1]
-// Whole tattoo first; the top and bottom crops keep it going when the phone is close.
-const TARGETS = { 'tattoo-full': [-91, 320, 884, 1620], 'tattoo-top': [85, 318, 705, 1145], 'tattoo-low': [72, 806, 702, 1646] };
+// ---------------------------------------------------------------- targets: six pictures per tattoo (targets/index.json, made by targets.py)
+// front, two side views, two close-ups, and a soft one from far away that still works in poor light.
 // ?picture: the target is flat (a print or a screen, from /target/), not a round arm.
 const PICTURE = params.has('picture');
 // A round arm shown to a flat-picture tracker reads as turned only about half as far as it is. Measured in the
 // simulator against known angles (README): turn the tattoo this much further and sink it a little, slip at 30 deg 8 px -> 2 px.
-const TURN = PICTURE ? 0 : 0.8, SINK = PICTURE ? 0 : 0.008;
+// The small triangle is nearly flat on the arm, so it needs none of that turn.
+const TURN = (id) => (PICTURE || id === 'tri' ? 0 : 0.8), SINK = PICTURE ? 0 : 0.008;
 const GRACE_MS = 120, STALE_MIN = 120, STALE_MAX = 300, DRAW_DPR = Math.min(devicePixelRatio || 1, parseFloat(params.get('dpr')) || 1);
 
 // ---------------------------------------------------------------- state
-let art, tattoo = null, camera = null, stage = 'flat', mode = 'splash', tool = 'fill', colour = '#f5265e', cameraUp = false, everFound = false;
+const nameOf = (id) => TATTOOS.find((t) => t.id === id).name;
+const arts = {}, getArt = (id) => (arts[id] ??= loadArt(import.meta.url, id).catch((e) => { delete arts[id]; throw e; }));
+let only = TATTOOS.some((t) => t.id === params.get('t')) ? params.get('t') : null;       // the picker holds the camera to one tattoo; null = any
+let tattoo = null, camera = null, stage = 'flat', mode = 'splash', tool = 'fill', colour = '#f5265e', cameraUp = false, everFound = false, foundAt = 0;
 const LOG_ON = !params.has('nolog') && (params.has('diag') || /^(localhost$|127\.|deploy-preview-)/.test(location.hostname));
-const diag = { page: PAGE, picture: PICTURE, sid: Math.random().toString(36).slice(2, 12), t0: Date.now(), targets: {}, fills: 0, strokes: 0, lives: 0, photos: 0, clips: 0, stage: 'flat', errors: [] }; let fpsN = 0, fpsT = 0;
+const diag = { page: PAGE, picture: PICTURE, sid: Math.random().toString(36).slice(2, 12), t0: Date.now(), targets: {}, fills: 0, strokes: 0, lives: {}, light: 0, only, photos: 0, clips: 0, stage: 'flat', errors: [] }; let fpsN = 0, fpsT = 0;
 
 // ---------------------------------------------------------------- sound: a few soft plucks, made on the spot
 const sound = {
@@ -45,15 +50,25 @@ function onTattoo(name, what) {
   if (name === 'mandala') { sound.air(1.2, 300, 1800, 0.3); [5, 7, 8].forEach((n, i) => sound.note(SCALE[n], i * 0.09, 1.8, 0.12, 'sine')); }
   if (name === 'wave') { sound.air(1.4, 1500, 260, 0.25); buzz(12); }
   if (name === 'bloom') { const n = 'BEADCGHI'.indexOf(what); sound.note(SCALE[(n + 2) % 10], 0, 1.1, 0.16); sound.note(SCALE[(n + 4) % 10], 0.08, 1.1, 0.1, 'sine'); }
+  if (name === 'laugh') [196, 185, 174.6, 164.8, 155.6].forEach((f, i) => sound.note(f, i * 0.11, 0.16, 0.16, 'square'));
+  if (name === 'fire') { sound.air(1.3, 220, 900, 0.5); buzz(18); }
+  if (name === 'tune') [[0, 392, 0.3], [0.36, 466.16, 0.3], [0.72, 523.25, 0.16], [0.9, 554.37, 0.3], [1.26, 587.33, 0.5], [1.8, 523.25, 0.3], [2.16, 466.16, 0.3], [2.52, 392, 1]].forEach(([at, f, len]) => { sound.note(f, at, len * 1.3, 0.07, 'sawtooth'); sound.note(f / 2, at, len * 1.3, 0.09, 'triangle'); });
   if (name === 'bird') [8, 9, 8, 9].forEach((n, i) => sound.note(SCALE[n] * 2, i * 0.09, 0.16, 0.08, 'sine'));
 }
 
 // ---------------------------------------------------------------- FLAT stage
-const flat = { canvas: $('flat'), renderer: null, scene: null, cam: null, t: null, ry: 0, rx: 0, vy: 0, last: 0, on: false };
-function flatInit() {
+const flat = { sets: {}, canvas: $('flat'), renderer: null, scene: null, cam: null, t: null, ry: 0, rx: 0, vy: 0, last: 0, on: false };
+function flatMake(art) {
+  const t = flat.sets[art.id] ??= createTattoo(art, { paper: true, calm: CALM }); t.onEvent = onTattoo; flat.scene.add(t.group); for (const o of Object.values(flat.sets)) o.group.visible = o === t; return t;
+}
+/** put another tattoo on the 3D arm */
+async function flatShow(id) {
+  const art = await getArt(id); if (!flat.on) return; flat.t = flatMake(art); flat.ry = flat.rx = flat.vy = 0; flatSize(); if (mode !== 'splash') changed();
+}
+function flatInit(art) {
   const r = flat.renderer = new THREE.WebGLRenderer({ canvas: flat.canvas, antialias: true, preserveDrawingBuffer: true });
   r.setClearColor(0x1d2a2e); flat.scene = new THREE.Scene(); flat.cam = new THREE.PerspectiveCamera(30, 1, 0.02, 5);
-  flat.t = createTattoo(art, { paper: true, calm: CALM }); flat.t.onEvent = onTattoo; flat.scene.add(flat.t.group);
+  flat.t = flatMake(art);
   flat.on = true; flatSize(); addEventListener('resize', flatSize); if (window.ResizeObserver) new ResizeObserver(flatSize).observe(document.querySelector('#splash .copy')); requestAnimationFrame(flatLoop);
 }
 function flatSize() {
@@ -64,63 +79,73 @@ function flatSize() {
   let top = mode === 'splash' ? 56 : 116, bottom = H - 14;
   if (mode === 'splash') { if (!wide) bottom = document.querySelector('#splash .copy').getBoundingClientRect().top; } else if (H >= 560 || W < H) for (const id of ['dock', 'tray-color', 'tray-look']) if (!$(id).hidden) bottom = Math.min(bottom, box(id).top);
   if (wide) top = 24; const room = Math.max(120, bottom - top - 20);
-  const hFit = 0.262 * H / room / 2 / tan, wFit = 0.135 / 2 / tan / flat.cam.aspect; flat.z = Math.max(hFit, wFit);
+  const s = flat.t.size, hFit = s.h * 1.05 * H / room / 2 / tan, wFit = s.w * 1.6 / 2 / tan / flat.cam.aspect; flat.z = Math.max(hFit, wFit);
   const span = 2 * flat.z * tan; flat.ox = !wide ? 0 : mode === 'splash' ? -span * flat.cam.aspect * 0.2 : H < 560 ? -span * flat.cam.aspect * 0.11 : 0; flat.oy = ((top + bottom) / 2 / H - 0.5) * span; flat.cam.updateProjectionMatrix();
 }
+let show = 0, turnNo = 0;
 function flatLoop() {
   if (!flat.on) return; requestAnimationFrame(flatLoop); const now = performance.now(), dt = Math.min((now - (flat.last || now)) / 1000, 0.05); flat.last = now; flatStep(dt, now / 1000);
 }
-let show = 0;
 function flatStep(dt, time) {
-  const g = flat.t.group; if (mode === 'splash') { show += dt; flat.ry = Math.sin(time * 0.35) * 0.32; flat.rx = 0.04; if (show > 1.4 && !flat.t.alive) { flat.t.bringToLife('tropical'); } else if (show > 19) { show = 0; flat.t.settle(); setTimeout(() => { if (mode === 'splash') flat.t.clear(); }, 700); } }
+  const g = flat.t.group; if (mode === 'splash') { show += dt; flat.ry = Math.sin(time * 0.35) * 0.32; flat.rx = 0.04; if (show > 1.2 && !flat.t.alive && show < 11) flat.t.bringToLife(); else if (show > 11.5 && flat.t.alive) { flat.t.settle(); getArt(TATTOOS[(turnNo + 1) % 7].id).catch(() => {}); } else if (show > 12.3) { show = 0; flat.t.clear(); if (!only) flatShow(TATTOOS[turnNo = (turnNo + 1) % 7].id).catch(() => {}); } }
   else if (!drag) { flat.ry += flat.vy; flat.vy *= 0.94; if (mode === 'alive' && !CALM) flat.ry += Math.sin(time * 0.35) * 0.0012; }
-  flat.ry = Math.min(Math.max(flat.ry, -0.95), 0.95);
+  const far = flat.t.wrap ? 1.5 : 0.95; flat.ry = Math.min(Math.max(flat.ry, -far), far);
   g.rotation.set(flat.rx, flat.ry, 0); flat.cam.position.set(flat.ox, flat.oy, flat.z); flat.t.update(dt, time); flat.renderer.render(flat.scene, flat.cam); if (capture && mode !== 'splash') capture.frame(); fpsN++; fpsT += dt; flushDiag(false);
 }
 
 // ---------------------------------------------------------------- AR stage
-const TS = {}; let root = null, active = null, renderer = null, last = 0;
+const TS = {}, AR = {}; let root = null, scene3 = null, targets = {}, active = null, renderer = null, last = 0;
 const tp = new THREE.Vector3(), tq = new THREE.Quaternion(), off = new THREE.Vector3(), look = new THREE.Vector3(), extra = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0); let snap = true, seen = false;
 function arScene({ scene, camera: c, renderer: r }) {
-  camera = c; renderer = r; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NoToneMapping;
+  camera = c; renderer = r; scene3 = scene; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NoToneMapping;
   camera.position.set(0, 0, 0); camera.quaternion.identity(); XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
-  root = new THREE.Group(); root.visible = false; scene.add(root);
-  tattoo = createTattoo(art, { calm: CALM, depth: PICTURE ? 0.02 : undefined }); tattoo.onEvent = onTattoo; root.add(tattoo.group); tattoo.setPixelHeight(canvas.height);
-  for (const [name, [x0, y0, x1, y1]] of Object.entries(TARGETS)) {
-    // the engine sees a flat picture; the arm is round. Its plane sits at the average height of the skin it shows.
-    let z = 0, n = 0; for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const x = Math.max(x0, 100) + (Math.min(x1, 690) - Math.max(x0, 100)) * i / 12, s = tattoo.surf(x, y0 + (y1 - y0) * j / 12); z += s.p.z; n++; }
-    const U = tattoo.U; TS[name] = { h: (y1 - y0) * U, off: new THREE.Vector3(-((x0 + x1) / 2 - ART_W / 2) * U, -(ART_H / 2 - (y0 + y1) / 2) * U, -z / n), tracked: false, at: 0, since: 0, gap: 40, lostAt: -1e9, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1 };
-    diag.targets[name] = { found: 0, lost: 0, firstFoundS: null, trackedS: 0 };
-    if (DEBUG) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry((x1 - x0) * U, (y1 - y0) * U)), new THREE.LineBasicMaterial({ color: 0x00ff88 })); e.position.copy(TS[name].off).negate(); tattoo.group.add(e); }
+  // compile every shader now, on the first frame, not in the middle of the animation: all tattoos share them
+  try { const a = arMake(only || 'hibiscus'); r.compile(scene, camera); void a; } catch (e) { console.warn('compile', e); }
+}
+/** the tattoo as it sits in AR, built the first time it is needed */
+function arMake(id) {
+  if (AR[id]) return AR[id]; const art = artNow[id]; if (!art) return null;
+  const t = createTattoo(art, { calm: CALM, depth: PICTURE ? 0.02 : undefined }), root = new THREE.Group(); t.onEvent = onTattoo; root.visible = false; root.add(t.group); scene3.add(root); t.setPixelHeight(canvas.height);
+  const at = {}, U = t.U;
+  for (const [view, { box: [x0, y0, x1, y1], yaw }] of Object.entries(targets[id])) {
+    // the engine sees a flat picture; the arm is round. The picture's plane sits at the average height of the skin it shows,
+    // and a picture taken from the side holds the arm turned by that angle.
+    const q = new THREE.Quaternion().setFromAxisAngle(UP, yaw * Math.PI / 180), v = new THREE.Vector3(), X0 = (x0 - t.W / 2) * U, X1 = (x1 - t.W / 2) * U; let z = 0, n = 0;
+    for (let j = 0; j <= 10; j++) { const y = Math.max(0, y0) + (Math.min(t.H, y1) - Math.max(0, y0)) * j / 10, [c, a] = t.tube(y); for (let i = 1; i < 40; i++) { const x = t.wrap ? t.W * i / 40 : c + a * Math.sin((i / 40 - 0.5) * Math.PI), s = t.surf(x, y); if (v.copy(s.n).applyQuaternion(q).z < 0.3) continue; v.copy(s.p).applyQuaternion(q); if (v.x > X0 && v.x < X1) { z += v.z; n++; } } }
+    at[view] = { h: (y1 - y0) * U, q, off: new THREE.Vector3(-(X0 + X1) / 2, -(t.H / 2 - (y0 + y1) / 2) * U, -z / Math.max(1, n)) };
+    if (DEBUG) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry((x1 - x0) * U, (y1 - y0) * U)), new THREE.LineBasicMaterial({ color: 0x00ff88 })), g = new THREE.Group(); g.quaternion.copy(q).invert(); e.position.copy(at[view].off).negate(); g.add(e); t.group.add(g); }
   }
-  // compile every shader now, on the first frame, not in the middle of the animation
-  try { r.compile(scene, camera); } catch (e) { console.warn('compile', e); }
+  return (AR[id] = { id, t, root, at });
 }
 function onTarget(d) {
-  const t = TS[d.name]; if (!t) return; const now = performance.now();
-  t.p.set(d.position.x, d.position.y, d.position.z); t.q.set(d.rotation.x, d.rotation.y, d.rotation.z, d.rotation.w); t.s = d.scale * (d.scaledHeight || 1) / t.h;
-  if (!t.tracked) { t.since = now; const g = diag.targets[d.name]; g.found++; g.firstFoundS ??= +((Date.now() - diag.t0) / 1000).toFixed(1); } else t.gap += (Math.min(Math.max(now - t.at, 8), 400) - t.gap) * 0.2;
+  const now = performance.now(), cut = d.name.lastIndexOf('-'), t = TS[d.name] ??= { name: d.name, id: d.name.slice(0, cut), view: d.name.slice(cut + 1), tracked: false, at: 0, since: 0, gap: 40, lostAt: -1e9, yaw: 0, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1 };
+  if (only && t.id !== only) return;
+  t.p.set(d.position.x, d.position.y, d.position.z); t.q.set(d.rotation.x, d.rotation.y, d.rotation.z, d.rotation.w); t.raw = d.scale * (d.scaledHeight || 1);
+  look.copy(camera.position).sub(t.p).applyQuaternion(tq.copy(t.q).invert()); t.yaw = Math.min(Math.max(Math.atan2(-look.x, look.z), -0.5), 0.5);   // which way we look at it, in the picture's own frame
+  if (!t.tracked) { t.since = now; const g = diag.targets[d.name] ??= { found: 0, lost: 0, firstFoundS: +((Date.now() - diag.t0) / 1000).toFixed(1), waitedS: foundAt ? +((now - foundAt) / 1000).toFixed(1) : null, trackedS: 0 }; g.found++; } else t.gap += (Math.min(Math.max(now - t.at, 8), 400) - t.gap) * 0.2;
   t.tracked = true; t.at = now;
 }
 const lose = (n) => { const t = TS[n]; if (t && t.tracked) { t.tracked = false; t.lostAt = performance.now(); diag.targets[n].lost++; } };
 function arTick(dt) {
   const now = performance.now();
   for (const n in TS) { const t = TS[n]; if (t.tracked && now - t.at > Math.min(Math.max(t.gap * 3, STALE_MIN), STALE_MAX)) lose(n); if (t.tracked) diag.targets[n].trackedS += dt; }
-  // one picture drives the tattoo at a time: keep it while it is seen, prefer the whole tattoo once it has settled
-  const cur = active && TS[active], full = TS['tattoo-full'];
-  if (!cur || !cur.tracked) { const next = Object.keys(TS).find((n) => TS[n].tracked); if (next) active = next; } else if (active !== 'tattoo-full' && full.tracked && now - full.since > 400) active = 'tattoo-full';
-  const t = active && TS[active], shown = !!t && (t.tracked || now - t.lostAt < GRACE_MS);
-  if (t && t.tracked) {
-    // which way we look at it, in the arm's own frame; then the round-arm correction (see TURN)
-    look.copy(camera.position).sub(t.p).applyQuaternion(tq.copy(t.q).invert()); const yaw = Math.min(Math.max(Math.atan2(-look.x, look.z), -0.5), 0.5);
-    off.copy(t.off); off.z -= SINK * Math.abs(yaw); extra.setFromAxisAngle(UP, yaw * TURN); off.applyQuaternion(extra);
-    tq.copy(t.q); tp.copy(t.p).add(off.multiplyScalar(t.s).applyQuaternion(tq)); tq.multiply(extra);
-    const c = (v) => Math.min(Math.max(v, 0.5), 1), aP = snap ? 1 : c(root.position.distanceTo(tp) / t.s / 0.0015), aR = snap ? 1 : c(root.quaternion.angleTo(tq) / 0.03), aS = snap ? 1 : c(Math.abs(root.scale.x - t.s) / t.s / 0.02);
-    root.position.lerp(tp, aP); root.quaternion.slerp(tq, aR); root.scale.setScalar(THREE.MathUtils.lerp(root.scale.x, t.s, aS)); snap = false;
+  // One picture drives the tattoo at a time: the one we look at most squarely. The soft far-away one only when nothing else is seen.
+  const score = (t) => Math.abs(t.yaw) + (t.view === 'wide' ? 0.5 : 0) + (t.view === 'front' ? 0 : 0.06), cur = active && TS[active], live = cur && cur.tracked;
+  let best = null; for (const n in TS) { const t = TS[n]; if (!t.tracked || (live && (t.id !== cur.id || now - t.since < 350))) continue; if (!best || score(t) < score(best)) best = t; }
+  if (best && best !== cur && (!live || score(best) < score(cur) - 0.18)) active = best.name;
+  const t = active && TS[active], shown = !!t && (t.tracked || now - t.lostAt < GRACE_MS) && !!arMake(t.id);
+  if (shown && tattoo !== AR[t.id].t) { if (root) root.visible = false; root = AR[t.id].root; tattoo = AR[t.id].t; snap = true; changed(); }
+  if (shown && t.tracked) {
+    const w = AR[t.id].at[t.view], s = t.raw / w.h;
+    off.copy(w.off); off.z -= SINK * Math.abs(t.yaw); extra.setFromAxisAngle(UP, t.yaw * TURN(t.id)); off.applyQuaternion(extra);        // the round-arm correction (see TURN)
+    tq.copy(t.q); tp.copy(t.p).add(off.multiplyScalar(s).applyQuaternion(tq)); tq.multiply(extra).multiply(w.q);
+    const c = (v) => Math.min(Math.max(v, 0.5), 1), aP = snap ? 1 : c(root.position.distanceTo(tp) / s / 0.0015), aR = snap ? 1 : c(root.quaternion.angleTo(tq) / 0.03), aS = snap ? 1 : c(Math.abs(root.scale.x - s) / s / 0.02);
+    root.position.lerp(tp, aP); root.quaternion.slerp(tq, aR); root.scale.setScalar(THREE.MathUtils.lerp(root.scale.x, s, aS)); snap = false;
   }
-  root.visible = shown; if (!shown) snap = true;
+  if (root) root.visible = shown; if (!shown) snap = true;
   if (shown) { tattoo.update(dt, now / 1000); if (!seen) { if (mode === 'ready' || !everFound) tattoo.sweep(); if (!everFound) { everFound = true; sound.note(523, 0, 0.8, 0.12, 'sine'); sound.note(784, 0.1, 0.9, 0.1, 'sine'); buzz(12); setMode('ready'); } } }
-  if (shown !== seen) { seen = shown; refresh(); }
+  if (shown !== seen) { seen = shown; if (!seen) { foundAt = now; aim(t.id); } refresh(); }
+  if (!shown) { if (focus && now - foundAt > 2500) aim(null); else search(); }
   if (!shown && drag) endDrag();
   fpsN++; fpsT += dt;
 }
@@ -141,14 +166,19 @@ function refresh() {
   if (colouring) face('b-left', 'undo', 'Undo'); else face('b-left', 'drop', 'Color');
   face('b-right', 'bloom', 'Bring to life'); if (mode === 'alive') face('b-right', 'bloom', 'Play again');
   $('b-left').disabled = colouring ? !(T() && T().canUndo) : lost && !everFound; $('b-right').disabled = lost;
-  if (lost) hint(everFound ? 'Point back at the tattoo' : 'Point at the tattoo');
+  if (lost) hint(performance.now() - foundAt > 6000 && Math.floor(performance.now() / 3500) % 3 ? (Math.floor(performance.now() / 3500) % 3 === 1 ? 'Move closer, fill the screen' : torch.on ? 'Hold the phone still' : torch.can ? 'Dark? Turn on the light' : 'More light helps') : everFound ? 'Point back at the tattoo' : only ? `Point at the ${nameOf(only).toLowerCase()}` : 'Point at a tattoo');
   else if (mode === 'ready') hint('Color it, or bring it to life');
-  else if (colouring) hint(hintFor > performance.now() || !T().coloured ? (tool === 'fill' ? 'Tap a petal or leaf' : 'Paint with your finger') : '');
-  else if (mode === 'alive') hint(hintFor > performance.now() ? 'Tap a flower' : '');
+  else if (colouring) hint(hintFor > performance.now() || !T().coloured ? (tool === 'fill' ? T().hint[0] : 'Paint with your finger') : '');
+  else if (mode === 'alive') hint(hintFor > performance.now() ? T().hint[1] : '');
   else hint('');
 }
 function setMode(m) { mode = m; document.body.dataset.mode = m; hintFor = performance.now() + 7000; if (m === 'alive') hintFor += 6000; refresh(); if (stage === 'flat') flatSize(); }
 setInterval(() => { if (mode !== 'splash') refresh(); }, 500);
+/** another tattoo is in front of us: its own looks, and the buttons that fit the state it was left in */
+function changed() {
+  endDrag(); const t = T(); buildLooks(); for (const b of $('pick-list').children) b.setAttribute('aria-pressed', String(b.dataset.id === (stage === 'ar' ? only || '' : t.id)));
+  if (t.alive && mode !== 'alive') setMode('alive'); else if (!t.alive && mode === 'alive') setMode('ready'); else refresh();
+}
 
 $('b-left').onclick = () => {
   if (mode === 'color') { if (T().undo()) { sound.note(220, 0, 0.3, 0.15); buzz(6); } refresh(); return; }
@@ -157,7 +187,7 @@ $('b-left').onclick = () => {
 $('b-right').onclick = () => {
   const t = T(); sound.init(); endDrag();
   if (mode === 'alive') { t.settle(); setTimeout(() => { if (mode === 'alive') t.bringToLife(); }, 750); } else t.bringToLife();
-  diag.lives++; setMode('alive');
+  diag.lives[t.id] = (diag.lives[t.id] || 0) + 1; setMode('alive');
 };
 const SWATCHES = [['Hibiscus red', '#f5265e'], ['Coral', '#ff6a3d'], ['Marigold', '#ffb01f'], ['Lemon', '#ffe45c'], ['Cream', '#fff3dc'], ['Leaf', '#35b85c'], ['Jungle', '#0e7a55'],
   ['Teal', '#12b5b0'], ['Sky', '#6fd0ff'], ['Ocean', '#1c5fd6'], ['Violet', '#7a4bf0'], ['Orchid', '#ee55c8'], ['Night', '#17324a'], ['Eraser, back to ink', null]];
@@ -165,9 +195,11 @@ for (const [name, c] of SWATCHES) {
   const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name); b.setAttribute('aria-checked', String(c === colour)); b.innerHTML = c ? `<i style="--c:${c}"></i>` : '<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="m8.5 19.5-5-5L14 4l6.5 6.5-9 9z"/><path d="m9 9 6.5 6.5M8.5 19.5H21"/></svg></i>'; if (!c) b.className = 'era';
   b.onclick = () => { colour = c; for (const o of $('swatches').children) o.setAttribute('aria-checked', String(o === b)); buzz(5); }; $('swatches').append(b);
 }
-for (const [k, L] of Object.entries(LOOKS)) {
-  const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === 'tropical')); b.innerHTML = `<span>${L.chip.map((c) => `<i style="--c:${c}"></i>`).join('')}</span>${L.label}`;
-  b.onclick = () => { for (const o of $('looks').children) o.setAttribute('aria-checked', String(o === b)); T().bringToLife(k); buzz(8); }; $('looks').append(b);
+function buildLooks() {
+  const t = T(); $('looks').replaceChildren(...Object.entries(t.looks).map(([k, L]) => {
+    const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === t.look)); b.innerHTML = `<span>${L.chip.map((c) => `<i style="--c:${c}"></i>`).join('')}</span>${L.label}`;
+    b.onclick = () => { for (const o of $('looks').children) o.setAttribute('aria-checked', String(o === b)); T().bringToLife(k); buzz(8); }; return b;
+  }));
 }
 const setTool = (t) => { tool = t; $('t-fill').setAttribute('aria-checked', String(t === 'fill')); $('t-brush').setAttribute('aria-checked', String(t === 'brush')); hintFor = performance.now() + 4000; refresh(); };
 $('t-fill').onclick = () => setTool('fill'); $('t-brush').onclick = () => setTool('brush');
@@ -192,10 +224,29 @@ function up(e) {
   if (!drag || e.pointerId !== drag.id) return; const d = drag; endDrag(); if (d.paint) { refresh(); return; } if (d.moved || !d.part) return;
   if (mode === 'ready') setMode('color');
   if (mode === 'color') T().fill(d.part, colour, d.p.x, d.p.y);
-  else if (mode === 'alive') T().poke(d.part.group);
+  else if (mode === 'alive') T().poke(d.part);
   refresh();
 }
 for (const el of [canvas, flat.canvas]) { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', endDrag); el.addEventListener('contextmenu', (e) => e.preventDefault()); }
+
+// ---------------------------------------------------------------- the picker
+for (const t of [{ id: '', name: 'Any tattoo' }, ...TATTOOS]) {
+  const b = document.createElement('button'); b.className = 'pickit'; b.dataset.id = t.id; b.setAttribute('aria-pressed', 'false'); b.innerHTML = t.id ? `<img src="./thumbs/${t.id}.webp" alt="" loading="lazy" width="160" height="200"><b>${t.name}</b>` : `<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3.4"/></svg></i><b>${t.name}</b>`;
+  b.onclick = () => choose(t.id || null); $('pick-list').append(b);
+}
+async function choose(id) {
+  sheet('pick', false); buzz(6);
+  if (stage !== 'ar') { if (id === flat.t.id) return; try { await flatShow(id); flat.t.sweep(); } catch (e) { hint('That one didn\'t load. Try again'); } return; }
+  only = diag.only = id; everFound = everFound && !!tattoo && (!id || tattoo.id === id); foundAt = performance.now(); for (const n in TS) TS[n].tracked = false; active = null; focus = null;
+  turn = 0; load(); if (tattoo) changed(); if (!everFound) setMode('find');
+}
+$('b-pick').onclick = () => { $('pick-list').firstElementChild.hidden = stage !== 'ar'; for (const b of $('pick-list').children) b.setAttribute('aria-pressed', String(b.dataset.id === (stage === 'ar' ? only || '' : flat.t.id))); sheet('pick', true); $('pick-close').focus(); };
+$('pick-close').onclick = () => sheet('pick', false);
+
+// ---------------------------------------------------------------- the phone's light, where the browser lets a page switch it
+const torch = { can: false, on: false, track: null };
+function torchReady(stream) { try { const t = torch.track = stream.getVideoTracks()[0], look = () => { const c = t.getCapabilities ? t.getCapabilities() : {}; torch.can = !!c.torch; $('b-light').hidden = !torch.can; }; look(); setTimeout(look, 1500); } catch (e) { /* no light */ } }
+$('b-light').onclick = async () => { try { await torch.track.applyConstraints({ advanced: [{ torch: !torch.on }] }); torch.on = !torch.on; if (torch.on) diag.light++; } catch (e) { torch.can = false; $('b-light').hidden = true; } $('b-light').setAttribute('aria-pressed', String(torch.on)); refresh(); };
 
 // options
 const sheet = (id, open) => { $(id).hidden = !open; };
@@ -204,7 +255,7 @@ $('o-close').onclick = () => sheet('opts', false);
 $('o-sound').onclick = () => { sound.set(!sound.on); $('o-sound').setAttribute('aria-pressed', String(sound.on)); $('o-sound').lastElementChild.textContent = sound.on ? 'On' : 'Off'; };
 $('o-clear').onclick = () => { const t = T(); const go = () => t.clear(); if (t.alive) { t.settle(); setTimeout(go, 650); } else go(); sheet('opts', false); setMode('ready'); };
 $('o-swap').onclick = () => { sheet('opts', false); if (stage === 'ar') { location.search = '?flat'; } else startAR(); };
-addEventListener('keydown', (e) => { if (e.key === 'Escape') { sheet('opts', false); sheet('shot', false); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { sheet('opts', false); sheet('shot', false); sheet('pick', false); } });
 
 // ---------------------------------------------------------------- photo and video
 const LOGO = { m: new Image(), act: new Image() }; LOGO.m.src = '/brand/medialife-wordmark.webp'; LOGO.act.src = '/activated-merch/media/ar/activated-by.webp';
@@ -243,31 +294,51 @@ $('shot-close').onclick = () => sheet('shot', false);
 function showError(title, body) { $('err-title').textContent = title; $('err-body').textContent = body; sheet('error', true); flushDiag(true); }
 $('err-retry').onclick = () => location.reload();
 $('err-flat').onclick = () => { location.search = '?flat'; };
-function startFlat() { sound.init(); stage = diag.stage = 'flat'; flat.t.settle(); flat.t.clear(); for (let i = 0; i < 20; i++) flat.t.update(0.05, i); flat.ry = 0; flat.rx = 0; if (!capture) makeCapture(flat.canvas); $('splash').classList.add('gone'); setTimeout(() => { $('splash').hidden = true; }, 400); $('hud').hidden = false; setMode('ready'); flat.t.sweep(); }
+function startFlat() { sound.init(); stage = diag.stage = 'flat'; $('b-light').hidden = true; flat.t.settle(); flat.t.clear(); for (let i = 0; i < 20; i++) flat.t.update(0.05, i); flat.ry = 0; flat.rx = 0; if (!capture) makeCapture(flat.canvas); $('splash').classList.add('gone'); setTimeout(() => { $('splash').hidden = true; }, 400); $('hud').hidden = false; buildLooks(); setMode('ready'); flat.t.sweep(); }
 
-function iosCamera() {   // iPhone: the engine's own request can open a stream that never delivers a frame
-  const md = navigator.mediaDevices; if (!IOS || !md || md.__ink) return; md.__ink = true; const ask = md.getUserMedia.bind(md);
-  md.getUserMedia = async (c) => { if (!c || !c.video) return ask(c); try { return await ask({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } }); } catch (e) { if (e.name === 'NotAllowedError') throw e; return ask(c); } };
+/** The engine asks Android for 640x480 on some browsers (Samsung Internet) and iPhones for a stream that may never deliver a frame:
+    ask for a sharp 4:3 picture ourselves, and fall back to the engine's own request. ?cam=engine = leave it alone. */
+function sharpCamera() {
+  const md = navigator.mediaDevices; if (!md || md.__ink) return; md.__ink = true; const ask = md.getUserMedia.bind(md), size = IOS ? [1920, 1440] : [1440, 1080];
+  md.getUserMedia = async (c) => {
+    if (!c || !c.video) return ask(c); let s = null;
+    if (params.get('cam') !== 'engine') try { s = await ask({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: size[0] }, height: { ideal: size[1] } } }); } catch (e) { if (e.name === 'NotAllowedError') throw e; }
+    s ||= await ask(c); try { const v = s.getVideoTracks()[0].getSettings(); diag.cam = [v.width, v.height, v.frameRate && Math.round(v.frameRate)]; } catch (e) { /* not told */ } torchReady(s); return s;
+  };
 }
 function sizeCanvas() { const w = Math.round(innerWidth * DRAW_DPR), h = Math.round(innerHeight * DRAW_DPR); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; if (tattoo) tattoo.setPixelHeight(h); } }
 const xrReady = new Promise((ok) => (window.XR8 ? ok() : addEventListener('xrloaded', () => ok(), { once: true })));
-const targetData = Promise.all(Object.keys(TARGETS).map((n) => fetch(`./targets/${n}.json`).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.json(); }))); targetData.catch(() => {});
+const VIEWS = PICTURE && ['front', 'wide', 'top', 'low'];      // a flat picture needs no side views; an arm uses every one
+const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
+// The more pictures the engine holds at once, the longer each one takes, and hard ones (from the side, dark and blurred) stop
+// being found at all. So while searching it takes turns: first the two or three best views of every tattoo, which find nearly
+// everything, then two tattoos at a time with all their pictures. Once it knows which tattoo it is (found or picked) it keeps to that one.
+const BEST = { tri: ['low', 'sun', 'night'], shield: ['front', 'nightf', 'nightl', 'nightr'] };
+const TURNS = [(id, v) => (BEST[id] || ['front', 'wide']).includes(v), ...[['hibiscus', 'king'], ['tri', 'pine'], ['shield'], ['cross', 'sax']].map((two) => (id) => two.includes(id))];
+let targetList = [], focus = null, turn = 0, turnAt = 0, turnFrames = 0;
+const targetSet = () => targetList.filter(({ name: n }) => { const cut = n.lastIndexOf('-'), id = n.slice(0, cut); return only || focus ? id === (only || focus) : TURNS[turn](id, n.slice(cut + 1)); });
+function load() { turnAt = performance.now(); turnFrames = 0; XR8.XrController.configure({ imageTargetData: targetSet() }); }
+function aim(id) { if (only || focus === id) return; focus = id; turn = 0; load(); }
+/** nothing in sight: move on to the next set once this one had a fair look */
+function search() { if (only || focus) return; if (++turnFrames >= (turn ? 14 : 30) && performance.now() - turnAt > (turn ? 600 : 1600)) { turn = (turn + 1) % TURNS.length; load(); } }
+const targetData = json('./targets/index.json').then(async (t) => { targets = t; for (const id in t) for (const v in t[id]) if (VIEWS && !VIEWS.includes(v)) delete t[id][v]; targetList = await Promise.all(Object.keys(t).flatMap((id) => Object.keys(t[id]).map((v) => json(`./targets/${id}-${v}.json`)))); }); targetData.catch(() => {});
+const artNow = {};   // art that is here already: AR builds a tattoo the moment it is recognised
 async function startAR() {
   $('b-start').disabled = true; $('b-start').textContent = 'Starting…'; sound.init();
   try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission(); } catch (e) { /* optional */ }
-  let data; try { await xrReady; data = await targetData; } catch (e) { showError('Could not load the tattoo', 'Check your connection and try again.'); return; }
-  iosCamera(); sizeCanvas(); addEventListener('resize', sizeCanvas); addEventListener('orientationchange', () => setTimeout(sizeCanvas, 300));
-  XR8.XrController.configure({ disableWorldTracking: true, imageTargetData: data });
+  try { await xrReady; await targetData; const got = await Promise.allSettled(TATTOOS.map((t) => getArt(t.id))); for (const g of got) if (g.status === 'fulfilled') artNow[g.value.id] = g.value; targetList = targetList.filter((d) => artNow[d.name.slice(0, d.name.lastIndexOf('-'))]); if (!targetList.length || (only && !artNow[only])) throw new Error('art'); } catch (e) { showError('Could not load the tattoo', 'Check your connection and try again.'); return; }
+  sharpCamera(); sizeCanvas(); addEventListener('resize', sizeCanvas); addEventListener('orientationchange', () => setTimeout(sizeCanvas, 300));
+  XR8.XrController.configure({ disableWorldTracking: true, imageTargetData: targetSet() });
   const dog = setTimeout(() => { if (!cameraUp) showError('The camera didn\'t start', 'Close other apps or tabs using the camera, allow camera access for this site, then try again.'); }, 15000);
   XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(), XR8.Threejs.pipelineModule(), XR8.XrController.pipelineModule(), XR8.CanvasScreenshot.pipelineModule(), {
     name: PAGE,
     onStart: () => arScene(XR8.Threejs.xrScene()),
-    onUpdate: () => { const n = performance.now(), dt = Math.min((n - (last || n)) / 1000, 0.05); last = n; if (root) arTick(dt); flushDiag(false); },
+    onUpdate: () => { const n = performance.now(), dt = Math.min((n - (last || n)) / 1000, 0.05); last = n; if (scene3) arTick(dt); flushDiag(false); },
     onRender: () => { if (capture && stage === 'ar') capture.frame(); },
     onCameraStatusChange: ({ status }) => {
       if (status === 'hasVideo' && !cameraUp) {
         cameraUp = true; clearTimeout(dog); stage = diag.stage = 'ar'; flat.on = false; flat.canvas.style.display = 'none'; setTimeout(() => { if (flat.renderer) { removeEventListener('resize', flatSize); flat.renderer.dispose(); flat.renderer.forceContextLoss(); flat.renderer = null; } }, 80);
-        capture = null; makeCapture(canvas); $('splash').classList.add('gone'); setTimeout(() => { $('splash').hidden = true; }, 400); $('hud').hidden = false; setMode('find');
+        capture = null; makeCapture(canvas); $('splash').classList.add('gone'); setTimeout(() => { $('splash').hidden = true; }, 400); $('hud').hidden = false; foundAt = performance.now(); setMode('find');
       }
       if (status === 'failed') { clearTimeout(dog); showError('The camera didn\'t start', 'Allow camera access for this site, and close other apps or tabs using the camera. On iPhone use Safari, on Android use Chrome.'); }
     },
@@ -279,8 +350,8 @@ async function startAR() {
 
 (async () => {
   const bar = $('load').firstElementChild; bar.style.width = '35%';
-  try { art = await loadArt(import.meta.url); } catch (e) { console.error(e); showError('Could not load the tattoo', 'Check your connection and try again.'); return; }
-  bar.style.width = '70%'; flatInit();
+  let art; try { art = await getArt(only || 'hibiscus'); turnNo = TATTOOS.findIndex((t) => t.id === art.id); } catch (e) { console.error(e); showError('Could not load the tattoo', 'Check your connection and try again.'); return; }
+  bar.style.width = '70%'; flatInit(art);
   if (PHONE && !params.has('flat')) {
     try { await Promise.race([xrReady.then(() => targetData), new Promise((_, no) => setTimeout(() => no(new Error('engine timeout')), 25000))]); $('b-start').textContent = 'Open the camera'; $('b-start').onclick = startAR; } catch (e) { diag.errors.push(String(e.message)); $('b-start').textContent = 'Color it'; $('b-start').onclick = startFlat; }
     $('b-flat').hidden = false; $('b-flat').onclick = startFlat;
@@ -289,16 +360,17 @@ async function startAR() {
     if (!PHONE) { const url = location.origin + location.pathname; try { $('qr').innerHTML = await window.QRCode.toString(url, { type: 'svg', margin: 0 }); $('desk').hidden = false; } catch (e) { console.warn('qr', e); } }
   }
   bar.style.width = '100%'; $('load').classList.add('done'); $('b-start').disabled = false;
+  for (const t of TATTOOS) await getArt(t.id).catch(() => {});   // the others, one after the other, while the splash plays
 })();
 
 // ---------------------------------------------------------------- test log (previews / localhost, or ?diag): GET /api/ar/kc-diag?limit=20
 let sentAt = 0;
 function flushDiag(force) {
   const n = performance.now(); if (!LOG_ON || mode === 'splash' || (!force && n - sentAt < 10000)) return; sentAt = n;
-  const body = JSON.stringify({ ...diag, fps: fpsT ? +(fpsN / fpsT).toFixed(1) : null, mode, coloured: T() ? T().coloured : 0, screen: [innerWidth, innerHeight, devicePixelRatio], note: params.get('note') || '' });
+  const body = JSON.stringify({ ...diag, fps: fpsT ? +(fpsN / fpsT).toFixed(1) : null, mode, tattoo: T() ? T().id : null, coloured: T() ? T().coloured : 0, screen: [innerWidth, innerHeight, devicePixelRatio], note: params.get('note') || '' });
   try { if (!(navigator.sendBeacon && navigator.sendBeacon('/api/ar/kc-diag', new Blob([body], { type: 'application/json' })))) fetch('/api/ar/kc-diag', { method: 'POST', body, keepalive: true }); } catch (e) { /* offline */ }
 }
 addEventListener('pagehide', () => flushDiag(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushDiag(true); });
 addEventListener('error', (e) => diag.errors.push(String(e.message).slice(0, 200)));
-if (params.has('test')) window.__ink = { TS, diag, flat, flatStep, setMode, get T() { return T(); }, get mode() { return mode; }, get seen() { return seen; }, get active() { return active; }, get root() { return root; }, get camera() { return camera; } };
+if (params.has('test')) window.__ink = { TS, AR, choose, torch, flatShow, get only() { return only; }, get turn() { return turn; }, diag, flat, flatStep, setMode, get T() { return T(); }, get mode() { return mode; }, get seen() { return seen; }, get active() { return active; }, get root() { return root; }, get camera() { return camera; } };
