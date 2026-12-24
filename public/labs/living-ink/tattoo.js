@@ -23,18 +23,29 @@ const POSE = { petal: [0.78, -0.86, 0.1], bloom: [0.7, -0.6, 0], leaf: [0.62, -0
 /** id: the folder in art/ and the file in scenes/ */
 export async function loadArt(base, id) {
   const img = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('could not load ' + src)); i.src = new URL(src, base).href; });
-  const [mod, def, parts, ink] = await Promise.all([import(`./scenes/${id}.js`), fetch(new URL(`art/${id}/tattoo.json`, base)).then((r) => { if (!r.ok) throw new Error('tattoo.json ' + r.status); return r.json(); }), img(`art/${id}/parts.png`), img(`art/${id}/ink.webp`)]);
+  const scene = import(`./scenes/${id}.js`), glb = scene.then((m) => (m.model ? loadModel(new URL(`art/${id}/model.glb`, base).href) : null));
+  const [mod, model, def, parts, ink] = await Promise.all([scene, glb, fetch(new URL(`art/${id}/tattoo.json`, base)).then((r) => { if (!r.ok) throw new Error('tattoo.json ' + r.status); return r.json(); }), img(`art/${id}/parts.png`), img(`art/${id}/ink.webp`)]);
   const ART_W = def.w, ART_H = def.h;
   const c = document.createElement('canvas'); c.width = ART_W; c.height = ART_H;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(parts, 0, 0);
   const d = g.getImageData(0, 0, ART_W, ART_H).data, labels = new Uint8Array(ART_W * ART_H);
   for (let i = 0; i < labels.length; i++) labels[i] = d[i * 4];
-  return { id, def, ink, labels, scene: mod.default, looks: mod.looks };
+  return { id, def, ink, labels, model, scene: mod.default, looks: mod.looks, bed: mod.bed };
+}
+/** art/<id>/model.glb, built in Blender (scripts/build-living-ink/blender): { piece name: [{ geo, mat }] }, in art pixels, y up. */
+async function loadModel(url) {
+  const at = '/roblox/creators/vendor/three/jsm/', [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import(at + 'loaders/GLTFLoader.js'), import(at + 'libs/meshopt_decoder.module.js')]);
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url), out = {}; g.scene.updateMatrixWorld(true);
+  g.scene.traverse((o) => { if (!o.isMesh) return; let p = o; while (p && !/^P_/.test(p.name)) p = p.parent; if (!p) return;
+    const src = o.geometry, geo = new THREE.BufferGeometry(), n = src.attributes.position.count, pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3), nor = new THREE.BufferAttribute(new Float32Array(n * 3), 3), ao = new Float32Array(n), v = V(0, 0, 0), c = src.attributes.color;
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(src.attributes.position, i).applyMatrix4(o.matrixWorld); pos.setXYZ(i, v.x, v.y, v.z); v.fromBufferAttribute(src.attributes.normal, i).transformDirection(o.matrixWorld); nor.setXYZ(i, v.x, v.y, v.z); ao[i] = c ? c.getX(i) : 1; }
+    geo.setAttribute('position', pos); geo.setAttribute('normal', nor); geo.setAttribute('aAO', new THREE.BufferAttribute(ao, 1)); geo.setIndex(src.index); (out[p.name.slice(2)] ??= []).push({ geo, mat: o.material.name }); });
+  return out;
 }
 
 const ART_GLSL = /* glsl */`
   uniform sampler2D tParts, tInk, tState, tPaint;
-  uniform float uTime, uPaper, uSweep, uWave, uLife; uniform vec2 ART, uMid;
+  uniform float uTime, uRecess, uPaper, uSweep, uWave, uLife; uniform vec2 ART, uMid; uniform vec4 uBed;
   vec4 st(float id, float row) { return texture2D(tState, vec2((id + .5) / 64., (row + .5) / 4.)); }
   float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -108,7 +119,7 @@ export function createTattoo(art, { paper = false, calm = false, depth = 0.62 } 
   const paintC = mk(), paint = paintC.getContext('2d', { willReadFrequently: true }), tmpC = mk(), tmp = tmpC.getContext('2d'), maskC = mk(), mask = maskC.getContext('2d');
   const tPaint = new THREE.CanvasTexture(paintC); tPaint.flipY = false; tPaint.colorSpace = THREE.NoColorSpace; tPaint.premultiplyAlpha = false; tPaint.generateMipmaps = false; tPaint.minFilter = THREE.LinearFilter;
 
-  const shared = { tParts: { value: tParts }, tInk: { value: tInk }, tState: { value: tState }, tPaint: { value: tPaint }, uTime: { value: 0 }, uPaper: { value: paper ? 1 : 0 }, uSweep: { value: -1 }, uWave: { value: -1 }, uLife: { value: 0 }, ART: { value: new THREE.Vector2(ART_W, ART_H) }, uMid: { value: new THREE.Vector2(ART_W / 2, ART_H / 2) } };
+  const shared = { tParts: { value: tParts }, tInk: { value: tInk }, tState: { value: tState }, tPaint: { value: tPaint }, uTime: { value: 0 }, uPaper: { value: paper ? 1 : 0 }, uRecess: { value: art.model ? 1 : 0 }, uBed: { value: new THREE.Vector4(...(art.bed || [.035, .025, .055, .16])) }, uSweep: { value: -1 }, uWave: { value: -1 }, uLife: { value: 0 }, ART: { value: new THREE.Vector2(ART_W, ART_H) }, uMid: { value: new THREE.Vector2(ART_W / 2, ART_H / 2) } };
 
   // ---- the skin layer: flat colour, exactly on the ink
   const COLS = 40, ROWS = 80;
@@ -127,8 +138,9 @@ export function createTattoo(art, { paper = false, calm = false, depth = 0.62 } 
         if (more.w > .5 && more.w < 2.5) {                                           // light runs round the rings of a mandala
           vec2 q = px - uMid; float a = atan(q.y, q.x), r = length(q);
           c.rgb += uLife * vec3(.34) * pow(max(0., cos((a + (more.w > 1.5 ? 1. : -1.) * uTime * 1.4) * 1.5)), 10.); }
-        c.rgb *= 1. - .5 * more.x;                                                   // under a lifted petal: its shadow
+        if (uRecess < .5) c.rgb *= 1. - .5 * more.x;                                 // under a lifted petal: its shadow
         c.a *= .95;
+        if (uRecess > .5) { float r = smoothstep(0., .3, more.x); c = mix(c, vec4(st(id, 0.).rgb * uBed.a + uBed.rgb, 1.), r); shade = mix(shade, 1., r); }   // or a clean dark bed it came out of, with no second copy of the drawing
         float ink = 1. - shade;
         float band = smoothstep(90., 0., abs(px.y - uSweep * ART.y)) * step(0., uSweep) + smoothstep(70., 0., abs(abs(px.y - uMid.y) - uWave * 1300.)) * step(0., uWave);
         if (uPaper > .5) { float a = max(c.a, ink); vec3 inkC = vec3(.11, .15, .16); c = vec4(mix(inkC, c.rgb, c.a), a); }
@@ -235,12 +247,76 @@ export function createTattoo(art, { paper = false, calm = false, depth = 0.62 } 
           c.rgb *= face_ ? mix(1., .74 + .36 * clamp(dot(n, uL), 0., 1.), uOpen) : .46;
           gl_FragColor = vec4(c.rgb, smoothstep(.3, .75, m)); }` }));
     m.visible = false; m.renderOrder = 2; m.frustumCulled = false; inner.add(m);
-    const P = { inner, frame: F, mesh: m, open: 0, from: 0, to: 0, t0: 0, dur: 1, on: false, kick: 0, pose, extras: [], top: thick * U / 2,
+    const P = { inner, frame: F, body: m, uOpen: m.material.uniforms.uOpen, open: 0, from: 0, to: 0, t0: 0, dur: 1, on: false, kick: 0, pose, extras: [], top: thick * U / 2,
       /** art pixel (and metres above the plate) -> a point in the tattoo's own space, wherever the plate is now */
       point(x, y, z = 0) { inner.updateMatrix(); return V((x - hx) * U, (hy - y) * U, z).applyMatrix4(inner.matrix).applyMatrix4(F.matrix); },
       /** something 3D that rides on the plate and grows as it opens */
       put(o, x, y, z = 0) { const h = new THREE.Group(); h.position.set((x - hx) * U, (hy - y) * U, z + thick * U / 2); h.add(o); h.visible = false; inner.add(h); P.extras.push(h); return o; } };
     for (const p of mine) { p.plate = P; state[at(p.id, 3) + 2] = no; } plates.push(P); return P;
+  }
+
+  // ---- solids: pieces modelled in Blender. They swell out of the drawing (open 0 = flat on the skin, 1 = the full model) and keep its ink and colours.
+  // The material's name says how it is painted: 'BONE' = that part's colour, '@' = whatever part lies under each point of the art, '#ff8800' = always that,
+  // '$gem' = that key of the current look; then the finish after a dot: 'BONE.gloss'.
+  //                 shine, gloss, rim light, ink lines, metal, facets, glow
+  const FINISH = { clay: [0.3, 34, 0.16, 1, 0, 0, 0], matte: [0, 10, 0.1, 1, 0, 0, 0], gloss: [0.9, 90, 0.2, 1, 0, 0, 0], plain: [0.3, 34, 0.16, 0, 0, 0, 0], shiny: [0.9, 90, 0.2, 0, 0, 0, 0], metal: [1, 60, 0.12, 0.8, 1, 0, 0], chrome: [1, 60, 0.12, 0, 1, 0, 0], gem: [1, 50, 0.25, 0, 0, 1, 0], glow: [0, 10, 0, 0, 0, 0, 1] };
+  const SOLID_VERT = `attribute vec3 aFlat; attribute float aAO; attribute vec2 aArt; uniform float uOpen; varying vec2 vArt; varying vec3 vN, vP; varying float vAO, vFront;
+    void main(){ vArt = aArt; vAO = aAO; float o = clamp(uOpen, 0., 1.); vec3 n = normalize(mix(vec3(0., 0., 1.), normal, o)); vFront = n.z; vN = normalMatrix * n;
+      vec3 q = mix(aFlat, position, o); q.z += position.z * max(uOpen - 1., 0.) * 1.4; vec4 p = modelViewMatrix * vec4(q, 1.); vP = p.xyz; gl_Position = projectionMatrix * p; }`;
+  const SOLID_FRAG = ART_GLSL + `uniform float uOpen, uPart; uniform vec3 uTint, uL; uniform vec4 uFin; uniform vec3 uFin2; varying vec2 vArt; varying vec3 vN, vP; varying float vAO, vFront;
+    void main(){
+      vec3 v = normalize(-vP), n = normalize(vN); if (uFin2.y > .5) n = normalize(cross(dFdx(vP), dFdy(vP))); if (dot(n, v) < 0.) n = -n;
+      vec2 uv = vArt / ART; float shade = mix(1., texture2D(tInk, uv).r, uFin.w * smoothstep(.12, .5, vFront)); vec3 c = uTint;
+      if (uPart > -.5) { float id = uPart; if (id < .5) { id = idAt(vArt); for (int i = 1; i < 5 && id < .5; i++) { float r = float(i) * 5.; id = max(max(idAt(vArt + vec2(r, 0.)), idAt(vArt - vec2(r, 0.))), max(idAt(vArt + vec2(0., r)), idAt(vArt - vec2(0., r)))); } }
+        vec4 k = partColour(id, vArt, shade, texture2D(tPaint, uv)); c = mix(vec3(.95, .9, .82) * (.25 + .75 * shade), k.rgb, k.a); }
+      float o = clamp(uOpen, 0., 1.), ao = mix(1., vAO, o), d = dot(n, uL) * .5 + .5; d *= mix(.72, 1., ao);
+      vec3 cool = vec3(.93, .9, 1.06), lit;
+      lit = c * mix(cool * .56, vec3(.86), smoothstep(.44, .52, d)); lit = mix(lit, c * 1.04 + .02, smoothstep(.72, .79, d)); lit *= mix(.52, 1., smoothstep(.15, .85, ao));
+      vec3 h = normalize(uL + v); float s = pow(max(dot(n, h), 0.), uFin.y);
+      if (uFin2.x > .5) { vec3 r = reflect(-v, n); float e = dot(r, normalize(vec3(.25, .8, .55))); vec3 m = c * c * .5; m = mix(m, c * .92, smoothstep(-.42, -.34, e)); m = mix(m, c * .6, smoothstep(.02, .06, e) * (1. - smoothstep(.2, .25, e))); m = mix(m, min(c * 1.22 + .06, 1.), smoothstep(.34, .42, e)); m = mix(m, mix(c, vec3(1.), .8), smoothstep(.84, .89, e)); lit = m * mix(.6, 1., ao); }
+      if (uFin2.y > .5) { vec3 r = reflect(-v, n); float e = dot(r, uL), f = fract(dot(n, vec3(3.1, 5.3, 2.7)) + uTime * .05); lit = c * (.5 + .3 * step(.35, f) + .35 * step(.7, f)); lit = mix(lit, vec3(1.), .85 * smoothstep(.8, .84, e)); }
+      lit += vec3(1.) * uFin.x * .75 * smoothstep(.5, .58, s) * smoothstep(.3, .7, ao);
+      lit += (c * .5 + .5) * uFin.z * smoothstep(.62, .72, 1. - dot(n, v)) * smoothstep(-.1, .5, n.y);
+      if (uFin2.z > .5) lit = c * (1. + .12 * sin(uTime * 4.));
+      gl_FragColor = vec4(mix(c, lit, smoothstep(.05, .6, o)), 1.); }`;
+  const solidMats = [];
+  function solidMat(name, uOpen) {
+    const [who, fin = 'clay'] = name.split('.'), f = FINISH[fin] || FINISH.clay, p = byName[who], tint = new THREE.Color(1, 1, 1); if (who[0] === '#') tint.setRGB(...hex(who));
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...shared, uOpen, uPart: { value: p ? p.id : who === '@' ? 0 : -1 }, uTint: { value: tint }, uL: { value: LIGHT }, uFin: { value: new THREE.Vector4(...f) }, uFin2: { value: V(f[4], f[5], f[6]) } }, vertexShader: SOLID_VERT, fragmentShader: SOLID_FRAG });
+    if (who[0] === '$') solidMats.push([tint, who.slice(1)]); return m;
+  }
+  const solidGeo = (src, move, flat) => { const n = src.attributes.position.count, P0 = src.attributes.position, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), fl = new Float32Array(n * 3), uv = new Float32Array(n * 2), v = V(0, 0, 0);
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(P0, i); uv[i * 2] = v.x; uv[i * 2 + 1] = -v.y; if (flat) flat(v.x, -v.y).toArray(fl, i * 3); move(v).multiplyScalar(U).toArray(pos, i * 3); if (!flat) v.toArray(fl, i * 3); }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aFlat', new THREE.BufferAttribute(fl, 3)); g.setAttribute('aArt', new THREE.BufferAttribute(uv, 2)); g.setAttribute('normal', src.attributes.normal); g.setAttribute('aAO', src.attributes.aAO); g.setIndex(src.index); return g; };
+  /** A modelled piece P_<name> that comes out of the drawing. at: the art pixel it is held at (its pivot; pz = pivot height in art pixels). parts: the drawn parts it replaces, as names or
+   *  a group. pose(inner, open, time, kick) moves it as in plate(). */
+  function solid(name, [hx, hy], { parts: who = [], pose = () => {}, pz = 0 } = {}) {
+    const mine = parts.filter((p) => (Array.isArray(who) ? who.includes(p.name) : p.group === who)), F = frame(hx, hy), inner = new THREE.Group(), body = new THREE.Group(), uOpen = { value: 0 }; F.add(inner); inner.add(body); F.updateMatrix(); body.visible = false;
+    const inv = F.matrix.clone().invert(), back = V(0, 0, -pz * U); if (!art.model?.[name]) throw new Error('no piece P_' + name);
+    for (const { geo, mat: n } of art.model[name]) { const m = new THREE.Mesh(solidGeo(geo, (v) => v.set(v.x - hx, v.y + hy, v.z - pz), (x, y) => surf(x, y, 0.0004).p.applyMatrix4(inv).add(back)), solidMat(n, uOpen)); m.frustumCulled = false; body.add(m); }
+    const P = { inner, frame: F, body, uOpen, solid: true, open: 0, from: 0, to: 0, t0: 0, dur: 1, on: false, kick: 0, pose, extras: [], pz: pz * U,
+      point(x, y, z = 0) { inner.updateMatrix(); return V((x - hx) * U, (hy - y) * U, z - pz * U).applyMatrix4(inner.matrix).applyMatrix4(F.matrix); },
+      put(o, x, y, z = 0) { const h = new THREE.Group(); h.position.set((x - hx) * U, (hy - y) * U, z - pz * U); h.add(o); h.visible = false; inner.add(h); P.extras.push(h); return o; } };
+    for (const p of mine) p.plate = P; plates.push(P); return P;
+  }
+  /** A modelled thing that is not part of the drawing (P_<name>, modelled round its own origin): a group in metres, scaled so 1 art pixel stays 1 art pixel. Cheap to call many times. */
+  const propCache = {};
+  function prop(name) {
+    const c = (propCache[name] ??= (art.model?.[name] || []).map(({ geo, mat: n }) => [solidGeo(geo, (v) => v), solidMat(n, { value: 1 })])); if (!c.length) throw new Error('no piece P_' + name);
+    const g = new THREE.Group(); for (const [geo, m] of c) g.add(new THREE.Mesh(geo, m)); return g;
+  }
+  /** A flat-colour flame or jet that always turns its broad side to the camera. aim(from, dir, power): points in the tattoo's space, dir's length = the flame's length in metres. */
+  function flame(width, colours = ['#ff3d1f', '#ff8a1f', '#ffd23e', '#fff6cf'], { rough = 1, speed = 1 } = {}) {
+    const N = 24, pos = [], idx = []; for (let j = 0; j <= N; j++) for (const s of [-1, 1]) { pos.push(s, j / N, 0); if (j < N && s < 0) { const a = j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const cols = colours.map((c) => new THREE.Color().setRGB(...hex(c)));
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: { uFrom: { value: V(0, 0, 0) }, uDir: { value: V(0, 0.01, 0) }, uW: { value: width }, uPow: { value: 0 }, uT: shared.uTime, uSeed: { value: Math.random() * 50 }, uC: { value: cols }, uR: { value: V(rough, speed, 0) } },
+      vertexShader: `uniform vec3 uFrom, uDir; uniform float uW, uPow; varying vec2 v; void main(){ v = position.xy; vec4 a = modelViewMatrix * vec4(uFrom + uDir * position.y * uPow, 1.); vec3 d = normalize((modelViewMatrix * vec4(uDir, 0.)).xyz + vec3(1e-6)), side = normalize(cross(d, normalize(-a.xyz)) + vec3(1e-6)); a.xyz += side * position.x * uW * length(modelMatrix[0].xyz) * (.6 + .4 * uPow); gl_Position = projectionMatrix * a; }`,
+      fragmentShader: `uniform float uT, uSeed, uPow; uniform vec3 uC[4], uR; varying vec2 v;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        void main(){ float t = uT * 5. * uR.y + uSeed, y = v.y; float x = v.x + (n(vec2(y * 3. - t, uSeed)) - .5) * .9 * y * uR.x; float w = .86 * sqrt(clamp(y * 7., 0., 1.)) * pow(1. - y, .62); float f = w - abs(x) + (n(vec2(x * 2.6 + uSeed, y * 5. - t * 1.3)) - .55) * .75 * uR.x * smoothstep(.02, .5, y);
+          if (f < .02 || uPow < .02) discard; vec3 c = uC[0]; if (f > .2) c = uC[1]; if (f > .4) c = uC[2]; if (f > .6 - .2 * (1. - y)) c = uC[3]; gl_FragColor = vec4(c, 1.); }` });
+    const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.visible = false; o.renderOrder = 3; group.add(o);
+    return { o, aim(from, dir, power = 1) { m.uniforms.uFrom.value.copy(from); m.uniforms.uDir.value.copy(dir); m.uniforms.uPow.value = power; o.visible = power > 0.02; }, colours(cs) { cs.forEach((c, i) => cols[i].setRGB(...hex(c))); } };
   }
 
   // ---- sparks: pollen, embers, fire
@@ -337,7 +413,7 @@ export function createTattoo(art, { paper = false, calm = false, depth = 0.62 } 
   const mesh = (geo, m = mat, c = [1, 1, 1]) => new THREE.Mesh(paintGeo(geo, typeof c === 'string' ? hex(c) : c), m);
   const extrude = (shape, d, bev = 0) => new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: bev > 0, bevelSize: bev, bevelThickness: bev, bevelSegments: 2, curveSegments: 12 });
   const setTint = (m, c) => m.uniforms.uTint.value.setRGB(...hex(c));
-  const kit = { parts, byName, group, looks, U, W: ART_W, H: ART_H, calm, surf, frame, tube, around, mat, toon, tinted, mesh, extrude, setTint, lifts, lift: (p, h) => (p.lift = makeLift(p, h)), setOpen, plate, burst, spark, later, autofill, spread, colourOf,
+  const kit = { parts, byName, group, looks, U, W: ART_W, H: ART_H, calm, surf, frame, tube, around, mat, toon, tinted, mesh, extrude, setTint, lifts, lift: (p, h) => (p.lift = makeLift(p, h)), setOpen, plate, solid, prop, flame, burst, spark, later, autofill, spread, colourOf,
     emit: (n, w) => onEvent(n, w), wave() { waveOn = now; }, get now() { return now; }, get age() { return now - lifeT; }, get alive() { return alive; }, get look() { return look; } };
   const scene = art.scene(kit); shared.uMid.value.set(...scene.mid);
 
@@ -362,10 +438,11 @@ export function createTattoo(art, { paper = false, calm = false, depth = 0.62 } 
     }
     for (const P of plates) {
       if (P.on && now >= P.t0) { const k = clamp((now - P.t0) / P.dur, 0, 1); P.open = P.from + (P.to - P.from) * (P.to > P.from ? backOut(k) : smooth(0, 1, k)); if (k >= 1) { P.on = false; P.open = P.to; } }
-      P.kick = Math.max(0, P.kick - dt / 1.2); P.mesh.visible = P.open > 0.004; P.mesh.material.uniforms.uOpen.value = clamp(P.open, 0, 1);
+      P.kick = Math.max(0, P.kick - dt / 1.2); P.body.visible = P.open > 0.004; P.uOpen.value = P.solid ? Math.max(P.open, 0) : clamp(P.open, 0, 1);
       P.inner.position.set(0, 0, 0); P.inner.rotation.set(0, 0, 0); P.pose(P.inner, P.open, time, P.kick); for (const h of P.extras) { h.visible = P.open > 0.05; h.scale.setScalar(Math.max(0.001, P.open)); }
     }
     for (const m of tints) { const p = m.userData.part, a = at(p.id, 0); if (state[a + 3]) m.uniforms.uTint.value.setRGB(state[a], state[a + 1], state[a + 2]); }
+    for (const [t, key] of solidMats) t.setRGB(...hex(looks[look][key] || '#ffffff'));
     scene.update(dt, time);
     let any = false; for (let i = 0; i < PN; i++) { const q = pv[i]; if (q.life <= 0) { ps[i] = 0; continue; } any = true; q.life -= dt; q.v.multiplyScalar(1 - dt * 1.1); q.v.y += (q.rise || 0) * dt; pp[i * 3] += (q.v.x + Math.sin(time * 2 + i) * 0.003) * dt; pp[i * 3 + 1] += q.v.y * dt; pp[i * 3 + 2] += (q.v.z + Math.cos(time * 1.7 + i) * 0.002) * dt; ps[i] = q.r * 2 * Math.min(1, q.life / q.max * 2.5); }
     pollen.visible = any; if (any) { pg.attributes.position.needsUpdate = true; pg.attributes.aSize.needsUpdate = true; }

@@ -6,14 +6,14 @@ works out which one it sees, or the person picks one (the grid button). Each has
 | id | tattoo | what happens |
 |---|---|---|
 | hibiscus | floral sleeve | mandala spins, flowers and leaves lift, a hummingbird and butterflies visit |
-| king | crowned skull | the crown floats up set with real gems, fire lights the eyes, the jaw laughs, a ring of gems circles the arm |
-| pine | pineapple skull | leaves fan out, the scales pop up in 3D, the jaw chatters, sunglasses drop on, a hummingbird visits |
-| tri | triangle | the lines light up and close round the arm, the chevrons rise into floating storeys, a pyramid turns above them |
-| sax | saxophone | the sax swings off the arm, its keys turn like gears, notes spiral out of the bell and the skull nods along |
-| cross | Celtic cross | it rises off the arm, its ring closes behind it and turns while the runes light one by one, the boss becomes a gem |
-| shield | shield with four guardians | the shield steps forward, the wings beat, the dragon breathes fire, the bull snorts, the northern lights come out |
+| king | crowned skull | the crown swells out of the arm as a full round gold crown, spins and lands; fire lights the eyes, the jaw laughs, gems and coins circle the arm |
+| pine | pineapple skull | the scales pop up in a wave, the leaves grow into a full crown, sunglasses drop on in a splash of juice, fruit slices circle, a hummingbird visits |
+| tri | triangle | the lines close round the arm as chrome bands, the drawing becomes nested frames turning round a crystal, light passes through and leaves as ribbons of color |
+| sax | saxophone | a real brass sax comes out of the drawing, its keys turn like gears, a stave with notes winds out of the bell round the arm |
+| cross | Celtic cross | the runes light one by one, the stone cross lifts out, turns once like a key and locks back, ivy climbs the arm, a raven lands on top |
+| shield | shield with four guardians | the shield slams down in a ring of light, rock columns rise, the eagle, bull, dragon and giant each take their turn, the northern lights come out |
 
-Colors the person already chose are kept, per tattoo.
+Colors the person already chose are kept, per tattoo. Quality bar (Dapo, 2026-12-24): the hibiscus is the minimum.
 
 - `/labs/living-ink/` camera page (`?t=<id>` starts with one tattoo picked). Computers (and "Color it without the camera") get a
   3D arm instead.
@@ -23,8 +23,15 @@ Colors the person already chose are kept, per tattoo.
 - `main.js`: page logic, picker, the 3D arm stage and the AR stage. `tattoo.js`: what every tattoo shares (parts, fills, brush, undo,
   lifting pieces, sparks). `scenes/<id>.js`: looks, hints and animation of one tattoo. `tattoos.js`: the list.
 - `art/<id>/`: `parts.png` (which part each pixel belongs to), `ink.webp` (linework and shading), `tattoo.json` (part names, arm
-  outline). `thumbs/`: picker pictures. `targets/`: 46 image targets `<id>-<view>` and `index.json` (which piece of the art each one
+  outline), and for all but the hibiscus `model.glb`: the pieces in 3D. `thumbs/`: picker pictures. `targets/`: 46 image targets `<id>-<view>` and `index.json` (which piece of the art each one
   shows, and from what angle).
+- 3D pieces: `scripts/build-living-ink/blender/<id>.py` (run with Blender or `pip install bpy`; shared helpers in `ink3d.py`) models each piece
+  straight on top of the drawing, in art pixels, and exports `P_<name>` meshes. `solid(name)` in a scene makes one swell out of the drawing, `prop(name)`
+  places a loose one, `flame()` is fire. A scene that exports `model = true` leaves a clean bed in the skin under lifted pieces (`bed` sets its color).
+  Do not name a piece `P`. Keep a tattoo under about 60k triangles, 75 draw calls and 450 KB.
+- `scripts/build-living-ink/clean.py` rounds the part edges and cleans the linework of a tattoo cut from a photo; run it after `cut.py`.
+- `scenes/pine.js` edits the shader of `solid()` by its text: if you change that shader, look for `pine: the solid shader changed` in the console.
+- While the camera searches, `warm()` builds the other tattoos one by one, so finding one does not stutter.
 - To add a tattoo: `scripts/build-living-ink/` (outlines in `parts.py`, then `cut.py`, then `targets.py`), a scene, a line in
   `tattoos.js`. The hibiscus was cut by the older crop.py, seg.py, bake.py. No source photo is in the repo, and none may be: they show
   other people and a card with a name.
@@ -53,4 +60,6 @@ Colors the person already chose are kept, per tattoo.
 - Simulator (headless browser, fake camera): all seven test pictures, front and side views, darkened and noisy pictures, and
   the real dim photos. Two were not found within 30 slow simulator seconds: the closest, darkest triangle photo and one side view of
   the shield. Layout checked at 320x568, 390x844, landscape phone and desktop.
-- **Not tested:** the six new tattoos, the Light button and the sharper camera on a real phone or a real arm.
+- Round 3 (rebuilt animations): each found and played on its test picture through the fake camera. In the slow simulator (about 3 frames a second) the
+  triangle needs two search rounds, about 40 seconds, when it is not picked first; picked, 4 seconds.
+- **Not tested:** the six new tattoos and how smoothly their 3D pieces run, the Light button and the sharper camera on a real phone or a real arm.

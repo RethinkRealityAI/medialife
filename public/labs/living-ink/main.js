@@ -99,7 +99,7 @@ const tp = new THREE.Vector3(), tq = new THREE.Quaternion(), off = new THREE.Vec
 function arScene({ scene, camera: c, renderer: r }) {
   camera = c; renderer = r; scene3 = scene; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NoToneMapping;
   camera.position.set(0, 0, 0); camera.quaternion.identity(); XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
-  // compile every shader now, on the first frame, not in the middle of the animation: all tattoos share them
+  // build it and compile its shaders now, on the first frame, not in the middle of the animation; warm() does the others while we search
   try { const a = arMake(only || 'hibiscus'); r.compile(scene, camera); void a; } catch (e) { console.warn('compile', e); }
 }
 /** the tattoo as it sits in AR, built the first time it is needed */
@@ -319,8 +319,11 @@ let targetList = [], focus = null, turn = 0, turnAt = 0, turnFrames = 0;
 const targetSet = () => targetList.filter(({ name: n }) => { const cut = n.lastIndexOf('-'), id = n.slice(0, cut); return only || focus ? id === (only || focus) : TURNS[turn](id, n.slice(cut + 1)); });
 function load() { turnAt = performance.now(); turnFrames = 0; XR8.XrController.configure({ imageTargetData: targetSet() }); }
 function aim(id) { if (only || focus === id) return; focus = id; turn = 0; load(); }
+/** one more tattoo made ready every half second, so finding it never costs a stutter */
+let warmAt = 0;
+function warm() { const n = performance.now(); if (n - warmAt < 500) return; warmAt = n; const t = TATTOOS.find((q) => artNow[q.id] && !AR[q.id]); if (t) try { arMake(t.id); renderer.compile(AR[t.id].root, camera, scene3); } catch (e) { console.warn('warm', e); } }
 /** nothing in sight: move on to the next set once this one had a fair look */
-function search() { if (only || focus) return; if (++turnFrames >= (turn ? 14 : 30) && performance.now() - turnAt > (turn ? 600 : 1600)) { turn = (turn + 1) % TURNS.length; load(); } }
+function search() { if (only || focus) return; warm(); if (++turnFrames >= (turn ? 14 : 30) && performance.now() - turnAt > (turn ? 600 : 1600)) { turn = (turn + 1) % TURNS.length; load(); } }
 const targetData = json('./targets/index.json').then(async (t) => { targets = t; for (const id in t) for (const v in t[id]) if (VIEWS && !VIEWS.includes(v)) delete t[id][v]; targetList = await Promise.all(Object.keys(t).flatMap((id) => Object.keys(t[id]).map((v) => json(`./targets/${id}-${v}.json`)))); }); targetData.catch(() => {});
 const artNow = {};   // art that is here already: AR builds a tattoo the moment it is recognised
 async function startAR() {
