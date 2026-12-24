@@ -146,6 +146,12 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow, noarchive"
 
+# The capabilities deck: sent by link, and it shows pitch concepts, so it stays out of search.
+[[headers]]
+  for = "/deck/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
 # Security headers for STATIC responses only. Netlify does not merge these onto
 # responses from the SSR function, so every HTML page gets them from
 # src/server.ts instead. Keep the two lists in sync.
