@@ -47,7 +47,7 @@ def save(T, n, v, g):
         resources=dict(luminanceImage=name + '.jpg', thumbnailImage=name + '.jpg'), created=0, updated=0), open(f'{T}/{name}.json', 'w'))
 
 if __name__ == '__main__':
-    crops, page = sys.argv[1:3]; ids = sys.argv[3:] or ['hibiscus', 'king', 'pine', 'tri', 'sax', 'cross', 'shield']; T = page + '/targets'; os.makedirs(T, exist_ok=True)
+    crops, page = sys.argv[1:3]; ids = sys.argv[3:] or ['hibiscus', 'king', 'pine', 'tri', 'sax', 'cross', 'shield', 'ribs']; T = page + '/targets'; os.makedirs(T, exist_ok=True)
     f = T + '/index.json'; index = json.load(open(f)) if os.path.exists(f) else {}
     for n in ids:
         d = json.load(open(f'{page}/art/{n}/tattoo.json')); art = cv2.imread(f'{crops}/{n}.png'); H, W = art.shape[:2]; index[n] = {}

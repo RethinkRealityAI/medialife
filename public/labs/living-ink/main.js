@@ -1,5 +1,5 @@
 // Living Ink (/labs/living-ink/): the page around tattoo.js.
-// One page, seven tattoos (tattoos.js). The camera works out which one it sees; the picker can also hold it to one.
+// One page, eight tattoos (tattoos.js). The camera works out which one it sees; the picker can also hold it to one.
 // Two stages show a tattoo: AR (open-source 8th Wall image targets, on the real arm) and FLAT (a porcelain arm
 // in 3D: the splash, computers, and anyone who can't use the camera). 
 import * as THREE from 'three';
@@ -22,6 +22,8 @@ const PICTURE = params.has('picture');
 // A round arm shown to a flat-picture tracker reads as turned only about half as far as it is. Measured in the
 // simulator against known angles (README): turn the tattoo this much further and sink it a little, slip at 30 deg 8 px -> 2 px.
 // The small triangle is nearly flat on the arm, so it needs none of that turn.
+/** pictures that only match from their own side: when one of these is seen, it knows better than the front view how the arm is turned */
+const SURE = { 'ribs-gears': 0.4, 'ribs-gearw': 0.3 };
 const TURN = (id) => (PICTURE || id === 'tri' ? 0 : 0.8), SINK = PICTURE ? 0 : 0.008;
 const GRACE_MS = 120, STALE_MIN = 120, STALE_MAX = 300, DRAW_DPR = Math.min(devicePixelRatio || 1, parseFloat(params.get('dpr')) || 1);
 
@@ -53,6 +55,10 @@ function onTattoo(name, what) {
   if (name === 'laugh') [196, 185, 174.6, 164.8, 155.6].forEach((f, i) => sound.note(f, i * 0.11, 0.16, 0.16, 'square'));
   if (name === 'fire') { sound.air(1.3, 220, 900, 0.5); buzz(18); }
   if (name === 'tune') [[0, 392, 0.3], [0.36, 466.16, 0.3], [0.72, 523.25, 0.16], [0.9, 554.37, 0.3], [1.26, 587.33, 0.5], [1.8, 523.25, 0.3], [2.16, 466.16, 0.3], [2.52, 392, 1]].forEach(([at, f, len]) => { sound.note(f, at, len * 1.3, 0.07, 'sawtooth'); sound.note(f / 2, at, len * 1.3, 0.09, 'triangle'); });
+  if (name === 'tick') [0, 1, 2, 3].forEach((i) => sound.note(1500 + (i % 2) * 400, i * 0.12, 0.05, 0.05, 'square'));
+  if (name === 'bone') sound.note(520 + what * 55, 0, 0.09, 0.16, 'triangle');
+  if (name === 'beat') { const v = 0.12 + 0.3 * what; sound.note(62, 0, 0.22, v, 'sine'); sound.note(124, 0, 0.12, v * 0.35, 'sine'); sound.note(52, 0.24, 0.26, v * 0.8, 'sine'); if (what > 0.6) buzz(10); }
+  if (name === 'doors') { sound.air(0.9, 240, 1500, 0.4); [3, 5, 8].forEach((n, i) => sound.note(SCALE[n], i * 0.07, 1.5, 0.12, 'sine')); buzz(25); }
   if (name === 'bird') [8, 9, 8, 9].forEach((n, i) => sound.note(SCALE[n] * 2, i * 0.09, 0.16, 0.08, 'sine'));
 }
 
@@ -130,7 +136,7 @@ function arTick(dt) {
   const now = performance.now();
   for (const n in TS) { const t = TS[n]; if (t.tracked && now - t.at > Math.min(Math.max(t.gap * 3, STALE_MIN), STALE_MAX)) lose(n); if (t.tracked) diag.targets[n].trackedS += dt; }
   // One picture drives the tattoo at a time: the one we look at most squarely. The soft far-away one only when nothing else is seen.
-  const score = (t) => Math.abs(t.yaw) + (t.view === 'wide' ? 0.5 : 0) + (t.view === 'front' ? 0 : 0.06), cur = active && TS[active], live = cur && cur.tracked;
+  const score = (t) => Math.abs(t.yaw) + (t.view === 'wide' ? 0.5 : 0) + (t.view === 'front' ? 0 : 0.06) - (SURE[t.name] || 0), cur = active && TS[active], live = cur && cur.tracked;
   let best = null; for (const n in TS) { const t = TS[n]; if (!t.tracked || (live && (t.id !== cur.id || now - t.since < 350))) continue; if (!best || score(t) < score(best)) best = t; }
   if (best && best !== cur && (!live || score(best) < score(cur) - 0.18)) active = best.name;
   const t = active && TS[active], shown = !!t && (t.tracked || now - t.lostAt < GRACE_MS) && !!arMake(t.id);
@@ -313,8 +319,8 @@ const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + ' ' + 
 // The more pictures the engine holds at once, the longer each one takes, and hard ones (from the side, dark and blurred) stop
 // being found at all. So while searching it takes turns: first the two or three best views of every tattoo, which find nearly
 // everything, then two tattoos at a time with all their pictures. Once it knows which tattoo it is (found or picked) it keeps to that one.
-const BEST = { tri: ['low', 'sun', 'night'], shield: ['front', 'nightf', 'nightl', 'nightr'] };
-const TURNS = [(id, v) => (BEST[id] || ['front', 'wide']).includes(v), ...[['hibiscus', 'king'], ['tri', 'pine'], ['shield'], ['cross', 'sax']].map((two) => (id) => two.includes(id))];
+const BEST = { ribs: ['front', 'gears', 'chest'], tri: ['low', 'sun', 'night'], shield: ['front', 'nightf', 'nightl', 'nightr'] };
+const TURNS = [(id, v) => (BEST[id] || ['front', 'wide']).includes(v), ...[['hibiscus', 'king'], ['tri', 'pine'], ['shield'], ['ribs'], ['cross', 'sax']].map((two) => (id) => two.includes(id))];
 let targetList = [], focus = null, turn = 0, turnAt = 0, turnFrames = 0;
 const targetSet = () => targetList.filter(({ name: n }) => { const cut = n.lastIndexOf('-'), id = n.slice(0, cut); return only || focus ? id === (only || focus) : TURNS[turn](id, n.slice(cut + 1)); });
 function load() { turnAt = performance.now(); turnFrames = 0; XR8.XrController.configure({ imageTargetData: targetSet() }); }

@@ -45,7 +45,7 @@ async function loadModel(url) {
 
 const ART_GLSL = /* glsl */`
   uniform sampler2D tParts, tInk, tState, tPaint;
-  uniform float uTime, uRecess, uPaper, uSweep, uWave, uLife; uniform vec2 ART, uMid; uniform vec4 uBed;
+  uniform float uTime, uRecess, uPaper, uSweep, uWave, uLife, uHole; uniform vec2 ART, uMid; uniform vec4 uBed;
   vec4 st(float id, float row) { return texture2D(tState, vec2((id + .5) / 64., (row + .5) / 4.)); }
   float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -64,7 +64,7 @@ const ART_GLSL = /* glsl */`
     if (more.y > .5) rgb = c.rgb * (.74 + .75 * shade);                             // solid black ink: colour replaces it
     else { float k = smoothstep(.04, .86, shade); rgb = mix(c.rgb * c.rgb * vec3(.34, .26, .36), c.rgb, k); rgb = mix(rgb, vec3(1.), .16 * smoothstep(.9, 1., shade)); }
     rgb = mix(rgb, now.rgb * .55, rim * .5);
-    rgb += uLife * step(2.5, more.w) * (.13 + .13 * sin(uTime * 3.1 + px.x * .012));    // glows breathe
+    rgb += uLife * step(2.5, more.w) * step(more.w, 3.5) * (.13 + .13 * sin(uTime * 3.1 + px.x * .012));    // glows breathe
     rgb += how.w * vec3(.42);                                                       // a tap makes the part flash
     return vec4(rgb, c.a);
   }
@@ -119,7 +119,7 @@ export function createTattoo(art, { paper = false, calm = false, depth = 0.62 } 
   const paintC = mk(), paint = paintC.getContext('2d', { willReadFrequently: true }), tmpC = mk(), tmp = tmpC.getContext('2d'), maskC = mk(), mask = maskC.getContext('2d');
   const tPaint = new THREE.CanvasTexture(paintC); tPaint.flipY = false; tPaint.colorSpace = THREE.NoColorSpace; tPaint.premultiplyAlpha = false; tPaint.generateMipmaps = false; tPaint.minFilter = THREE.LinearFilter;
 
-  const shared = { tParts: { value: tParts }, tInk: { value: tInk }, tState: { value: tState }, tPaint: { value: tPaint }, uTime: { value: 0 }, uPaper: { value: paper ? 1 : 0 }, uRecess: { value: art.model ? 1 : 0 }, uBed: { value: new THREE.Vector4(...(art.bed || [.035, .025, .055, .16])) }, uSweep: { value: -1 }, uWave: { value: -1 }, uLife: { value: 0 }, ART: { value: new THREE.Vector2(ART_W, ART_H) }, uMid: { value: new THREE.Vector2(ART_W / 2, ART_H / 2) } };
+  const shared = { tParts: { value: tParts }, tInk: { value: tInk }, tState: { value: tState }, tPaint: { value: tPaint }, uTime: { value: 0 }, uPaper: { value: paper ? 1 : 0 }, uRecess: { value: art.model ? 1 : 0 }, uBed: { value: new THREE.Vector4(...(art.bed || [.035, .025, .055, .16])) }, uSweep: { value: -1 }, uWave: { value: -1 }, uLife: { value: 0 }, uHole: { value: 0 }, ART: { value: new THREE.Vector2(ART_W, ART_H) }, uMid: { value: new THREE.Vector2(ART_W / 2, ART_H / 2) } };
 
   // ---- the skin layer: flat colour, exactly on the ink
   const COLS = 40, ROWS = 80;
@@ -145,6 +145,7 @@ export function createTattoo(art, { paper = false, calm = false, depth = 0.62 } 
         float band = smoothstep(90., 0., abs(px.y - uSweep * ART.y)) * step(0., uSweep) + smoothstep(70., 0., abs(abs(px.y - uMid.y) - uWave * 1300.)) * step(0., uWave);
         if (uPaper > .5) { float a = max(c.a, ink); vec3 inkC = vec3(.11, .15, .16); c = vec4(mix(inkC, c.rgb, c.a), a); }
         c.rgb = mix(c.rgb, vec3(1.), band * .55 * max(ink, c.a)); c.a = max(c.a, band * .6 * ink);
+        if (uHole > .5 && more.w > 4.5) c.a = 0.;                                    // an opening: the inside of the arm shows, see hole()
         return vec4(c.rgb * c.a, c.a);
       }
       void main() {
@@ -168,6 +169,15 @@ export function createTattoo(art, { paper = false, calm = false, depth = 0.62 } 
       fragmentShader: 'varying vec3 vC, vN; uniform vec3 uL; void main(){ vec3 n = normalize(vN); gl_FragColor = vec4(vC * (.66 + .36 * clamp(dot(n, uL) * .6 + .4, 0., 1.)), 1.); }' })
       : new THREE.MeshBasicMaterial({ colorWrite: false });
     const arm = new THREE.Mesh(g, m); arm.renderOrder = -2; group.add(arm);
+  }
+
+  /** An opening in the arm in the shape of these parts. It wipes the depth of the arm there, so what is modelled below the skin can be seen through it, with real depth. */
+  function hole(names) {
+    for (const n of names) byName[n].hole = true;
+    const m = new THREE.Mesh(skin.geometry, new THREE.ShaderMaterial({ uniforms: shared, depthFunc: THREE.AlwaysDepth, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: ART_GLSL + 'varying vec2 vUv; void main(){ if (st(idAt(vUv * ART), 3.).w < 4.5) discard; gl_FragColor = vec4(.05, .02, .06, 1.); gl_FragDepth = .9999; }' }));
+    m.visible = false; m.frustumCulled = false; m.renderOrder = -1; group.add(m);
+    return { set open(v) { m.visible = v; shared.uHole.value = v ? 1 : 0; } };
   }
 
   // ---- lifted pieces: the tattoo's own petals, leaves and ferns, cut out along their ink and hinged
@@ -413,7 +423,7 @@ export function createTattoo(art, { paper = false, calm = false, depth = 0.62 } 
   const mesh = (geo, m = mat, c = [1, 1, 1]) => new THREE.Mesh(paintGeo(geo, typeof c === 'string' ? hex(c) : c), m);
   const extrude = (shape, d, bev = 0) => new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: bev > 0, bevelSize: bev, bevelThickness: bev, bevelSegments: 2, curveSegments: 12 });
   const setTint = (m, c) => m.uniforms.uTint.value.setRGB(...hex(c));
-  const kit = { parts, byName, group, looks, U, W: ART_W, H: ART_H, calm, surf, frame, tube, around, mat, toon, tinted, mesh, extrude, setTint, lifts, lift: (p, h) => (p.lift = makeLift(p, h)), setOpen, plate, solid, prop, flame, burst, spark, later, autofill, spread, colourOf,
+  const kit = { parts, byName, group, looks, U, W: ART_W, H: ART_H, calm, surf, frame, tube, around, mat, toon, tinted, mesh, extrude, setTint, lifts, lift: (p, h) => (p.lift = makeLift(p, h)), setOpen, plate, solid, prop, flame, hole, partAt, burst, spark, later, autofill, spread, colourOf,
     emit: (n, w) => onEvent(n, w), wave() { waveOn = now; }, get now() { return now; }, get age() { return now - lifeT; }, get alive() { return alive; }, get look() { return look; } };
   const scene = art.scene(kit); shared.uMid.value.set(...scene.mid);
 
@@ -425,7 +435,7 @@ export function createTattoo(art, { paper = false, calm = false, depth = 0.62 } 
       const a1 = at(p.id, 1);
       if (p.anim) { const k = clamp((now - p.anim.t0) / p.anim.dur, 0, 1); state[a1 + 2] = Math.min(0.68, p.anim.far) * (1 - (1 - k) * (1 - k)); if (k >= 1) finish(p); }
       p.flash = Math.max(0, p.flash - dt * 1.8); state[a1 + 3] = p.flash; state[at(p.id, 3)] = p.lift ? p.lift.open : p.plate ? p.plate.open * 0.9 : 0;
-      state[at(p.id, 3) + 3] = p.kind === 'mring' ? 2 : p.kind === 'mpetal' || p.kind === 'mdiamond' ? 1 : p.kind === 'glow' ? 3 : 0;
+      state[at(p.id, 3) + 3] = p.kind === 'mring' ? 2 : p.kind === 'mpetal' || p.kind === 'mdiamond' ? 1 : p.kind === 'glow' ? 3 : p.hole ? 5 : 0;
     }
     tState.needsUpdate = true;
     if (sweepT >= 0) { sweepT += dt / 1.3; shared.uSweep.value = sweepT * 1.2 - 0.1; if (sweepT > 1) { sweepT = -1; shared.uSweep.value = -1; } }

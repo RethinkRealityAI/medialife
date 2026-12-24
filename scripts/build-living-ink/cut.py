@@ -8,7 +8,7 @@ from PIL import Image
 from parts import SPEC
 
 THIN = {'line', 'line2', 'line3', 'rune', 'dot'}
-HAIRY = {'pine', 'king', 'shield'}
+HAIRY = {'pine', 'king', 'shield', 'ribs'}
 disc = lambda d: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d))
 
 def even_light(a):

@@ -1,0 +1,1 @@
+{"imagePath": "/labs/living-ink/targets/ribs-wide.jpg", "metadata": null, "name": "ribs-wide", "type": "PLANAR", "properties": {"left": 0, "top": 0, "width": 480, "height": 640, "isRotated": false, "originalWidth": 480, "originalHeight": 640}, "resources": {"luminanceImage": "ribs-wide.jpg", "thumbnailImage": "ribs-wide.jpg"}, "created": 0, "updated": 0}

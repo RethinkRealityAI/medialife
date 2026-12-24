@@ -16,6 +16,9 @@ for n in sys.argv[2:]:
         k, c, st, _ = cv2.connectedComponentsWithStats((lab == i).astype(np.uint8))
         for j in range(1, k):
             if st[j, 4] < max(60, .04 * st[1:, 4].max()): lab[c == j] = 0
+    if d['parts'][0]['name'] == 'GRD':                                                # a full sleeve: crumbs with no part join the dark part next to them
+        d['parts'][0]['dark'] = 1; dark = [p['id'] for p in d['parts'] if p['kind'] in ('ground', 'cave')]; hull = cv2.morphologyEx(np.pad((lab > 0).astype(np.uint8), 90), cv2.MORPH_CLOSE, np.ones((61, 61)))[90:-90, 90:-90]
+        _, near = cv2.distanceTransformWithLabels((~np.isin(lab, dark)).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(np.isin(lab, dark)); own = np.zeros(near.max() + 1, np.uint8); own[near[ys, xs]] = lab[ys, xs]; gap = (lab == 0) & (hull > 0); lab[gap] = own[near][gap]
     ink = cv2.imread(o + '/ink.webp', 0); a = cv2.medianBlur(ink, 5)
     for _ in range(3): a = cv2.bilateralFilter(a, 9, 34, 5)
     a = a.astype(np.float32) / 255; a = np.clip((a - .06) / .84, 0, 1); a = a * a * (3 - 2 * a) * .55 + a * .45
