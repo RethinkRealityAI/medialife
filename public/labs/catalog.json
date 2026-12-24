@@ -1,5 +1,30 @@
 [
   {
+    "slug": "living-ink",
+    "title": "Living Ink",
+    "lead": "Point at a real forearm tattoo, color it with your finger, then bring it to life: flowers lift off the skin, the mandala spins and a hummingbird visits.",
+    "url": "/labs/living-ink/",
+    "extraLinks": [
+      {
+        "label": "Test picture",
+        "url": "/labs/living-ink/target/"
+      }
+    ],
+    "thumb": "/labs/img/living-ink.webp",
+    "alt": "Living Ink: a floral forearm tattoo in full color with 3D flowers and a hummingbird",
+    "client": "MEDIALIFE",
+    "categories": [
+      "showcase",
+      "capture"
+    ],
+    "tech": [
+      "image-target"
+    ],
+    "status": "lab",
+    "year": 2026,
+    "tested": "simulator"
+  },
+  {
     "slug": "monkey-quest-hub",
     "title": "Hypergalactic Monkey Quest Hub",
     "lead": "Scan the Monkey Quest enamel pin and pick an experience: spray paint the pin as it pops out in 3D next to the Monkey Quest logo, or launch it into your room on world tracking. One session, paint carries over.",

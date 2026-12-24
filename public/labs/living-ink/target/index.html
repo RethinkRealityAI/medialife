@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#1d2a2e">
+  <title>Living Ink | Test picture</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    /* Flat colours only. */
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:#1d2a2e;color:#fff;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+    main{min-height:100vh;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:32px;padding:16px}
+    main>img{display:block;max-width:100%;height:calc(100vh - 32px);width:auto;object-fit:contain}
+    div{max-width:260px}
+    p{margin:0 0 16px;font-size:18px}
+    #qr{width:180px;padding:12px;background:#fff;border-radius:12px;margin-bottom:16px}#qr svg{display:block;width:100%;height:auto}
+    a{color:#ffc531;font-weight:700}
+  </style>
+</head>
+<body>
+  <main>
+    <img src="../targets/tattoo-full.jpg" alt="The tattoo, for testing without the arm">
+    <div>
+      <p><b>1.</b> Open the camera page on your phone.</p>
+      <div id="qr" role="img" aria-label="QR code for the camera page"></div>
+      <p><b>2.</b> Point it at the picture.</p>
+      <a href="../?picture">Open it on this device</a>
+    </div>
+  </main>
+  <script src="/vendor/ar-kit/qrcode.min.js"></script>
+  <script>QRCode.toString(new URL('../?picture', location.href).href, { type: 'svg', margin: 0 }).then(function (s) { document.getElementById('qr').innerHTML = s; });</script>
+</body>
+</html>
