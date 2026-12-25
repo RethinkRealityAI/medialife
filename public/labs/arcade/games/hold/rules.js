@@ -3,7 +3,8 @@ import { LEVELS } from './levels.js';
 import { K, Ball, compile, gripAngles, planeOf, follow } from './sim.js';
 
 export const meta = { id: 'hold', name: 'Hold It Together', tagline: 'One maze, one ball, everyone holds a side', min: 1, max: 4, kind: 'coop', bot: false, levels: LEVELS.length,
-  seatAngle: (seat, n) => gripAngles(Math.min(4, Math.max(1, n)))[seat] || 0 };   // where a seat's side is (0 = +z, a quarter turn = +x)
+  seatAngle: (seat, n) => gripAngles(Math.min(4, Math.max(1, n)))[seat] || 0,
+  how: ['<b>Hold your side</b> of the tray. On your own you hold all of it.', '<b>Lift or lower your phone</b> (or drag) to tilt the tray and roll the ball.', '<b>Reach the flag</b> together and miss the holes.'] };   // where a seat's side is (0 = +z, a quarter turn = +x)
 
 const HEARTS = 3, GATE_MAX = 6, GO_BEAT = 0.7, FALL_BEAT = 1.25, WON_BEAT = 1.7, BUILD_BEAT = 1.5, SILENT = 2.5;
 const num = (v, m) => (Number.isFinite(v) ? Math.max(-m, Math.min(m, v)) : 0);

@@ -1,7 +1,8 @@
 // Teeter, host side: a wooden tower everybody takes blocks out of. Real physics (Rapier) runs here and nowhere else.
 import { T, N, createSim } from './physics.js';
 
-export const meta = { id: 'tower', name: 'Teeter', tagline: 'Pull a block. Keep it standing.', min: 1, max: 6, kind: 'turns', bot: false };
+export const meta = { id: 'tower', name: 'Teeter', tagline: 'Pull a block. Keep it standing.', min: 1, max: 6, kind: 'turns', bot: false,
+  how: ['<b>Tap a block</b> below the top rows. Loose ones come out easier.', '<b>Pull it slowly</b> the way the arrow points: drag, or move your phone.', '<b>Drop it on top.</b> Take turns. Whoever makes it fall loses.'] };
 
 export const RULE = {
   commit: 0.34,        // out by more than this share of its length: the block is yours

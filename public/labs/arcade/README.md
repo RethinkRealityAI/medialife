@@ -23,11 +23,22 @@ everything inside radius 0.95 and below y = 1.6. The stage scales the table (rad
 it so your seat is nearest you. Seat 0 sits at **+z** looking toward -z, seat 1 at -z. Everything sent over the
 network is in table units, so phones never need to share a tracking origin.
 
+## Life-size games (`meta.arena`)
+Shield Down is played around you, not on the table: with `meta.arena: true` the view goes into `stage.arena`, where one
+unit is one metre, the floor is y = 0, and rays and `ctx.cam()` speak that space. The view exposes `home` = `{ a, r }`
+(its player's spot: angle and distance from the middle); the stage puts that spot under the phone and the middle toward
+the table that was placed. **The phones do not share a coordinate space.** Each phone's movement around its own spot
+drives a robot at that seat on every other phone, so it plays the same in one room or across the world. Two people on
+opposite sides of the same table will see each other's robot roughly where the other person stands, no more than that.
+In the 3D view `ctx.eye(pos, look, fov)` is the camera (WASD / arrows to dodge, buttons to duck and mend).
+
 ## Game contract
 
 ### `rules.js` (runs on the host phone only; also in node)
 ```js
-export const meta = { id, name, tagline, min: 1, max: 2, kind: 'versus' | 'turns' | 'coop', bot: true };
+export const meta = { id, name, tagline, min: 1, max: 2, kind: 'versus' | 'turns' | 'coop' | 'brawl', bot: true,
+  how: ['<b>First.</b> Then.', ...] };                // how: up to three steps, shown the first time someone plays (and in the menu)
+// brawl = up to `max` people against each other; the house fills in when you are alone or someone leaves
 export async function load() {}                 // optional: start a WASM engine, etc. Called once before create
 export function createRules(api) {
   return {
@@ -46,7 +57,7 @@ export function createRules(api) {
 ```
 `api.changed()` send `g` to everyone. `api.fx(name, data)` a one-off reliable event for every view (crash, capture).
 `api.over({ winners: [pid], text, score, best })` ends the round (`winners: []` = draw; coop: everyone or nobody).
-`api.players()` -> `[{ id, name, color, on, bot }]`, `api.name(pid)`, `api.now()` ms.
+`api.players()` -> `[{ id, name, color, on, bot }]`, `api.name(pid)`, `api.now()` ms, `api.wins(pid)` rounds won at this table.
 Everything a new host needs must be in `g` + the latest `snapFull()`.
 
 ### `view.js` (every phone, including the host)
@@ -77,7 +88,8 @@ table space (ray = centre of the screen), `aim(vec3 | null)` where this player i
 players see a dot in your colour), `reduced`, `confetti.burst(...)`,
 `hud.hint(text)` one short line, verb first, about 5 words (`''` clears), `hud.toast(text)`,
 `hud.actions([{ id, label, hold, primary, disabled }])` buttons above the shutter (max 2; hold = sends down/up),
-`hud.meter(0..1 | null, label)` a thin bar, `hud.crosshair(bool)`, `hud.score(text)` short text beside the turn banner.
+`hud.meter(0..1 | null, label)` a thin bar, `hud.crosshair(bool)`, `hud.score(text)` short text beside the turn banner,
+`hud.hurt('hit' | 'jam')` a red frame for a moment, `placed` (the table stands), `busy` (a card or sheet is open).
 The app draws the turn banner from `g.turn` (a pid or 'bot', or null) and the result card from `api.over`.
 
 ## House rules that apply here
@@ -93,7 +105,10 @@ Local: `npx vite dev` (the `/api/arcade` routes keep their data in `.data/`).
 
 ## Tested
 - Headless Chromium: several players on one table, host handover, late joiners, relay only, every game's rules in node.
-- 8th Wall simulator: placing, Move, a game on the table, photo.
+- 8th Wall simulator: placing, Move, a game on the table, Shield Down (fight, Move mid-fight), photo.
 - **Not yet on real phones**: tracking feel, frame rate, two phones on mobile data (TURN), sound and haptics.
 
 Game names are our own on purpose: the well-known names for the block tower and the disc game are Hasbro trademarks.
+
+Tuning Shield Down after a phone test: `K` in `games/shields/geo.js` (bolt speed, tile hits, heat, jam, mending, body size,
+round length), `V` in `games/shields/view.js` (where the blaster sits), the robot's habits in `think()` in `rules.js`.

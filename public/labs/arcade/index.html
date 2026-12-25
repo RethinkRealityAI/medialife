@@ -64,6 +64,7 @@
       <p id="hint" class="ml-hint" role="status" aria-live="polite"></p>
     </div>
     <div id="cross" hidden aria-hidden="true"><i></i></div>
+    <div id="hurt" aria-hidden="true"></div>
     <p id="toast" role="status" aria-live="polite"></p>
     <div id="bubbles" aria-hidden="true"></div>
 
@@ -75,6 +76,11 @@
       <section id="lobby" class="card" hidden aria-label="Pick a game">
         <div id="games" role="radiogroup" aria-label="Games"></div>
         <div class="pick"><div><h2 id="g-name"></h2><p id="g-line"></p></div><button type="button" id="b-play" class="primary">Play</button></div>
+      </section>
+
+      <section id="how" class="card" hidden aria-labelledby="how-t">
+        <h2 id="how-t"></h2><ol id="how-l"></ol>
+        <button type="button" id="how-ok" class="primary">Got it</button>
       </section>
 
       <section id="result" class="card" hidden aria-live="polite">
@@ -105,6 +111,7 @@
   <dialog id="d-menu" class="sheet" aria-labelledby="menu-h">
     <h2 id="menu-h">Menu</h2>
     <button type="button" class="opt" id="o-end" hidden><span><b>End this game</b><small>Back to the table to pick another</small></span></button>
+    <button type="button" class="opt" id="o-play" hidden><span><b>How to play this game</b><small>Three short steps</small></span></button>
     <button type="button" class="opt" id="o-how"><span><b>How it works</b><small>Place, invite, play</small></span></button>
     <button type="button" class="opt" id="o-sound" role="switch" aria-checked="true"><span><b>Sound</b><small>Clicks, crashes and cheers</small></span><i class="sw" aria-hidden="true"></i></button>
     <button type="button" class="opt" id="o-phones" role="switch" aria-checked="true"><span><b>Show players' phones</b><small>See where everyone is around the table</small></span><i class="sw" aria-hidden="true"></i></button>
@@ -117,7 +124,7 @@
     <ol>
       <li><b>Place the table.</b> Point at a desk or the floor and tap Place. Pinch to size it and twist to turn it, any time.</li>
       <li><b>Invite.</b> Friends scan the code on your screen, or open the link from anywhere. Everyone sees the same live game on their own table.</li>
-      <li><b>Play.</b> Tap a game to pick it. No friends around? Chess and Four in a Row have a house player, and the other two work solo.</li>
+      <li><b>Play.</b> Tap a game to pick it. No friends around? Shield Down, Chess and Four in a Row have a house player, and the other two work solo.</li>
       <li><b>Stay or go.</b> If someone leaves, even the person who started the table, the game carries on.</li>
     </ol>
     <div class="row"><button type="button" class="primary" data-close>Got it</button></div>

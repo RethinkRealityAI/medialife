@@ -1,7 +1,8 @@
 // Four in a Row, host side. Intents: { t:'drop', col, ply } and { t:'hover', col } (lossy).
 import { COLS, ROWS, ORDER, cell, dropRow, winAt, scoreCol } from './logic.js';
 
-export const meta = { id: 'four', name: 'Four in a Row', tagline: 'Drop discs, line up four', min: 1, max: 2, kind: 'versus', bot: true };
+export const meta = { id: 'four', name: 'Four in a Row', tagline: 'Drop discs, line up four', min: 1, max: 2, kind: 'versus', bot: true,
+  how: ['<b>Tap a column</b> to drop a disc.', '<b>Line up four</b> across, down or diagonally before they do.'] };
 const isCol = (c) => Number.isInteger(c) && c >= 0 && c < COLS;
 
 export function createRules(api) {

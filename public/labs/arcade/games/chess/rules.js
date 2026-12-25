@@ -1,7 +1,8 @@
 // Chess, host side. Intents: { t:'move', from, to, promo:'q'|'n'|'r'|'b', ply } and { t:'sel', sq } (lossy, sq -1 = none).
 import { START, unpack, packBoard, legal, make, inCheck, kingSq, deadPosition, posKey, search, mFrom, mTo, mFlag, mPromo, FL, sideOf, typeOf } from './logic.js';
 
-export const meta = { id: 'chess', name: 'Chess', tagline: 'The classic, on your table', min: 1, max: 2, kind: 'versus', bot: true };
+export const meta = { id: 'chess', name: 'Chess', tagline: 'The classic, on your table', min: 1, max: 2, kind: 'versus', bot: true,
+  how: ['<b>Tap a piece,</b> then tap where it goes. The dots show its moves.', '<b>Trap their king</b> to win. Nobody around? You play the house.'] };
 const PROMO = { q: 5, r: 4, b: 3, n: 2 }, LET = '.pnbrqk', int = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
 const BUDGET = 6;       // ms of house thinking per tick
 const now = () => performance.now();

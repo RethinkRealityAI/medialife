@@ -45,8 +45,8 @@ $('b-code').onclick = () => {
 
 // ================================================================= what stands on the table
 const confetti = new Confetti(); stage.table.add(confetti.mesh);
-const lobbyG = new THREE.Group(), phonesG = new THREE.Group(); stage.table.add(lobbyG, phonesG); phonesG.visible = store.get('phones', '1') !== '0';
-const spots = [];                    // the four games in the lobby
+const lobbyG = new THREE.Group(), phonesG = new THREE.Group(); stage.table.add(lobbyG, phonesG); let phonesOn = store.get('phones', '1') !== '0'; phonesG.visible = phonesOn;
+const spots = [];                    // the games in the lobby
 let sel = store.get('game', ORDER[0]); if (!ORDER.includes(sel)) sel = ORDER[0];
 let hero = null;
 async function boot() {
@@ -55,8 +55,8 @@ async function boot() {
   document.fonts && await Promise.race([document.fonts.load('700 20px "Space Grotesk"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
   const minis = [];
   mods.forEach((m, i) => {
-    const id = ORDER[i], g = new THREE.Group(), mini = m.createMini(), a = Math.PI / 4 + i * Math.PI / 2; minis.push(mini.clone());
-    g.position.set(Math.sin(a) * 0.53, 0, Math.cos(a) * 0.53);
+    const id = ORDER[i], g = new THREE.Group(), mini = m.createMini(), a = Math.PI / 5 + i * Math.PI * 2 / ORDER.length; minis.push(mini.clone());
+    g.position.set(Math.sin(a) * 0.59, 0, Math.cos(a) * 0.59);
     const halo = ring(0.3, 0.335, flat(i % 2 ? C.magenta : C.blue), 56); halo.position.y = 0.004; halo.visible = false;
     const tag = label(meta(id).name, { h: 0.085 }); tag.position.y = 0.6;
     const spin = new THREE.Group(); spin.add(mini); g.add(spin, halo, tag); lobbyG.add(g); spots.push({ id, g, spin, halo, tag, k: 1 });
@@ -124,14 +124,15 @@ function ctxFor(mine) {                                               // each vi
   return {
     get me() { return table.me; }, seat: () => table.mySeat(), seats: () => table.S.seats, players: () => table.S.players.map((p) => table.player(p.id)), player: (p) => table.player(p),
     send: live((m) => table.send(m)), sendFast: live((m) => table.sendFast(m)), get ar() { return stage.mode === 'ar'; }, cam: () => stage.cam(),
-    aim: live((v) => { aimV = v ? aimHold.copy(v) : null; }), reduced: REDUCED, confetti,
+    aim: live((v) => { aimV = v ? aimHold.copy(v) : null; }), reduced: REDUCED, confetti, get placed() { return stage.state === 'placed'; }, get busy() { return !$('how').hidden || !!document.querySelector('dialog[open]'); }, eye: (p, l, f) => stage.eye(p, l, f),
     hud: {
-      hint: live((t) => { H.hint = t || ''; hints(); }), toast: live((t) => toast(t)), actions: live((a) => { H.acts = a || []; acts(); }), crosshair: live((b) => { H.cross = !!b; ui(); }),
+      hint: live((t) => { H.hint = t || ''; hints(); }), toast: live((t) => toast(t)), actions: live((a) => { H.acts = a || []; acts(); }), crosshair: live((b) => { H.cross = !!b; $('cross').className = typeof b === 'string' ? b : ''; ui(); }), hurt: live((k) => hurt(k)),
       meter: live((v, t) => meter(v, t)), score: live((t) => { H.score = t || ''; banner(); }),
     },
   };
 }
 function clearView() {
+  if (vGame && meta(vGame).arena) stage.table.add(confetti.mesh);
   if (!view) return; const old = view, root = vRoot, token = vToken; view = null; vGame = null; vRoot = null; lastG = null; aimV = null;
   try { old.dispose(); } catch (e) { console.error(e); } token.on = false; root.removeFromParent();
   Object.assign(H, { hint: '', score: '', acts: [], cross: false }); acts(); meter(null); hints();
@@ -142,13 +143,15 @@ function mount() {
   if (!table || !stage.mode) return; const S = table.S, id = S.phase === 'lobby' ? null : S.game;
   if (vGame && vGame !== id) clearView();
   if (id && !vGame && V[id]) {
-    vToken = { on: true }; view = V[id].createView(ctxFor(vToken)); vGame = id; vRoot = view.root; stage.table.add(vRoot); vN = S.n; lastG = null;
-    if (!REDUCED) { vRoot.scale.setScalar(0.6); const r = vRoot; tween(420, (k) => r.scale.setScalar(0.6 + 0.4 * k), { ease: ease.back }); }
+    vToken = { on: true }; view = V[id].createView(ctxFor(vToken)); vGame = id; vRoot = view.root; const big = !!meta(id).arena; (big ? stage.arena : stage.table).add(vRoot); if (big) stage.arena.add(confetti.mesh); vN = S.n; lastG = null;
+    if (!REDUCED && !big) { vRoot.scale.setScalar(0.6); const r = vRoot; tween(420, (k) => r.scale.setScalar(0.6 + 0.4 * k), { ease: ease.back }); }
     if (table.g) { feed(table.g, null); if (table.full) view.snap && view.snap(table.full, true); }
     stage.warm();
   }
   if (id && vN !== S.n) { vN = S.n; }
-  lobbyG.visible = !id; stage.setHeight(id === 'tower' ? 1.6 : 0.6); seatYaw(); }
+  lobbyG.visible = !id; stage.setHeight(id === 'tower' ? 1.6 : 0.6); seatYaw(); arena(); phonesG.visible = phonesOn && !inArena(); }
+const inArena = () => !!(vGame && meta(vGame).arena);
+function arena() { stage.setArena(inArena() && view.home ? view.home : null); }
 function feed(g, prev) { if (!view) return; try { view.state(g, prev); } catch (e) { console.error('[arcade] view.state', e); diag('state ' + e.message); } lastG = g; }
 
 // which side of the table is mine: seats in a game, else a fixed place by colour so nobody's table turns when someone joins
@@ -164,12 +167,12 @@ const handlers = {
   state(S, prev) {
     mount();
     if (S.phase !== prev.phase || S.n !== prev.n) {
-      if (S.phase === 'play') { sfx.place(1); lastTurn = null; const i = table.mySeat(); if (i < 0 && prev.n) toast('You\'re watching this round'); }
-      if (S.phase === 'over' && S.result && prev.phase === 'play') { const r = S.result, me = r.winners.includes(table.me), any = r.winners.some((w) => w !== 'bot'); if (me || (any && table.mySeat() < 0)) { sfx.win(); buzz([20, 50, 20, 50, 40]); for (const x of [-0.4, 0, 0.4]) confetti.burst(new THREE.Vector3(x, 0.5, 0), undefined, 45, { speed: 1, up: 1.5 }); } else if (table.mySeat() >= 0 && r.winners.length) sfx.lose(); }
+      if (S.phase === 'play') { howTo(S.game); sfx.place(1); lastTurn = null; const i = table.mySeat(); if (i < 0 && prev.n) toast('You\'re watching this round'); }
+      if (S.phase === 'over' && S.result && prev.phase === 'play') { const r = S.result, me = r.winners.includes(table.me), any = r.winners.some((w) => w !== 'bot'); if (me || (any && table.mySeat() < 0)) { sfx.win(); buzz([20, 50, 20, 50, 40]); const k = inArena() ? 2.4 : 1; for (const x of [-0.4, 0, 0.4]) confetti.burst(new THREE.Vector3(x * k, 0.5 * k, 0), undefined, 45, { speed: k, up: 1 + k / 2, size: 0.022 * k }); } else if (table.mySeat() >= 0 && r.winners.length) sfx.lose(); }
     }
     ui();
   },
-  game(g, prev) { mount(); if (g && view) { if (g !== lastG) feed(g, prev || (lastG && vN === table.S.n ? lastG : null)); seatYaw(); } turn(); ui(); },
+  game(g, prev) { mount(); if (g && view) { if (g !== lastG) feed(g, prev || (lastG && vN === table.S.n ? lastG : null)); seatYaw(); arena(); } turn(); ui(); },
   snap(s, full) { if (view && view.snap) view.snap(s, full); },
   fx(a, d) { if (view && view.fx) view.fx(a, d || {}); },
   aims(a) { phones(a); },
@@ -213,8 +216,9 @@ function acts() {
     }
     text(el, a.label); el.disabled = !!a.disabled; el.classList.toggle('primary', !!a.primary); el.classList.toggle('hold', !!a.hold); box.append(el);
   }
-  show(box, stage.state === 'placed' && !!table && table.S.phase === 'play');
+  show(box, stage.state === 'placed' && !!table && table.S.phase === 'play' && $('how').hidden);
 }
+let hurtT = 0; function hurt(k) { const e = $('hurt'); e.className = k || 'hit'; clearTimeout(hurtT); hurtT = setTimeout(() => { e.className = ''; }, k === 'jam' ? 420 : 130); }
 function banner() {
   const S = table && table.S, on = !!S && S.phase === 'play' && !!view, g = table && table.g; let t = '', me = false, col = '#8a94a0';
   if (on && g && g.turn) { const p = table.player(g.turn); me = g.turn === table.me; t = me ? 'Your turn' : g.turn === 'bot' ? 'The house is thinking' : `${p.name}'s turn`; col = p.color; }
@@ -224,6 +228,7 @@ const dots = (list) => list.map((p) => { const i = document.createElement('i'), 
 function lobbyLine() {
   const m = meta(sel), n = table.S.players.filter((p) => p.on).length;
   if (m.kind === 'versus') return n < 2 ? 'Play the house while you wait' : n > 2 ? `You start. ${n - 2} watching, winner stays on` : `You against ${table.S.players.find((p) => p.on && p.id !== table.me)?.name || 'a friend'}`;
+  if (m.kind === 'brawl') return n < 2 ? 'Fight the house robot' : n > m.max ? `${m.max} fight, the rest watch` : n === 2 ? `You against ${table.S.players.find((p) => p.on && p.id !== table.me)?.name || 'a friend'}` : 'Last shield standing wins';
   if (n < 2) return m.kind === 'coop' ? 'Solo works, better with friends' : 'Solo: how high can you go?';
   return m.kind === 'coop' ? `Together, up to ${m.max} hands` : 'Take turns. Don\'t be the one';
 }
@@ -232,17 +237,18 @@ function ui() {
   const key = S.players.map((p) => p.id + p.c + p.on).join(); if ($('room-dots').dataset.k !== key) { $('room-dots').dataset.k = key; $('room-dots').replaceChildren(...dots(S.players)); }
   const ln = table.session.link;
   text($('room-t'), table.session.solo ? 'Offline' : ln === 'lost' || (ln === 'connecting' && !S.v) ? 'Connecting…' : here.length < 2 ? 'Just you' : `${here.length} here`);
-  show($('b-place'), ar && stage.state === 'placing'); show($('b-shutter'), placed); show($('b-move'), ar && placed); show($('b-invite'), !table.session.solo); show($('b-emo'), placed && here.length > 1);
+  show($('b-place'), ar && stage.state === 'placing'); show($('b-move'), ar && placed); show($('b-invite'), !table.session.solo); show($('b-emo'), placed && here.length > 1);
   if (here.length < 2) show($('emos'), false);
-  show($('lobby'), placed && S.phase === 'lobby' && S.v > 0); show($('result'), placed && S.phase === 'over' && !!S.result);
+  show($('lobby'), placed && S.phase === 'lobby' && S.v > 0); show($('result'), placed && S.phase === 'over' && !!S.result); if (S.phase !== 'play') show($('how'), false); const how = !$('how').hidden;
+  show($('b-shutter'), placed && !how); show($('o-play'), S.phase === 'play' && !!meta(S.game).how);
   show($('b-sit'), placed && S.phase === 'play' && table.mySeat() < 0 && S.seats.includes('bot'));
   show($('cross'), placed && ar && S.phase === 'play' && H.cross);
   if (S.phase === 'lobby') lobbyCard(); if (S.phase === 'over' && S.result) resultCard(S);
   show($('o-end'), S.phase === 'play' && (table.mySeat() >= 0 || table.isHost));
-  if ($('d-invite').open) inviteList(); banner(); hints(); show($('acts'), placed && S.phase === 'play' && H.acts.length > 0);
+  if ($('d-invite').open) inviteList(); banner(); hints(); show($('acts'), placed && S.phase === 'play' && H.acts.length > 0 && !how);
   if (stage.mode === 'flat') { const card = $('lobby').hidden ? ($('result').hidden ? null : $('result')) : $('lobby'); stage.setInset(card ? innerHeight - card.getBoundingClientRect().top - 40 : 0); }
 }
-const SHORT = { tower: 'Teeter', hold: 'Hold It', chess: 'Chess', four: 'Four' };
+const SHORT = { shields: 'Shields', tower: 'Teeter', hold: 'Hold It', chess: 'Chess', four: 'Four' };
 for (const id of ORDER) { const b = document.createElement('button'); b.type = 'button'; b.role = 'radio'; b.dataset.id = id; b.textContent = SHORT[id]; b.setAttribute('aria-label', meta(id).name); b.onclick = () => choose(id); $('games').append(b); }
 function choose(id) { if (id !== sel) { sel = id; store.set('game', id); sfx.tap(); buzz(6); } ui(); }
 function lobbyCard() { for (const b of $('games').children) b.setAttribute('aria-checked', String(b.dataset.id === sel)); text($('g-name'), meta(sel).name); text($('g-line'), `${meta(sel).tagline.replace(/[.\s]*$/, '')}. ${lobbyLine().replace(/[^?!]$/, '$&.')}`); }
@@ -252,6 +258,12 @@ function resultCard(S) {
   text($('r-title'), title); text($('r-text'), r.text + (r.record && S.best[S.game] ? ' Best at this table.' : ''));
   const wins = S.players.filter((p) => S.tally[p.id]), key = wins.map((p) => p.id + S.tally[p.id] + p.name).join(); if ($('r-tally').dataset.k !== key) { $('r-tally').dataset.k = key; $('r-tally').replaceChildren(...wins.map((p) => { const s = document.createElement('span'), i = document.createElement('i'); i.style.background = table.player(p.id).color; s.append(i, `${p.name} ${S.tally[p.id]}`); return s; })); }
 }
+/** The first time you play a game: three short steps over the shutter. Later it's in the menu. */
+function howTo(id, again) {
+  const m = meta(id); if (!m.how || (!again && (store.get('how-' + id, '') || table.mySeat() < 0))) return;
+  text($('how-t'), m.name); $('how-l').innerHTML = m.how.map((x) => `<li>${x}</li>`).join(''); show($('how'), true); ui();
+}
+$('how-ok').onclick = () => { show($('how'), false); sfx.init(); sfx.tap(); if (table.S.game) store.set('how-' + table.S.game, '1'); ui(); };
 const once = (el, f) => { el.onclick = () => { if (el.busy) return; el.busy = true; setTimeout(() => { el.busy = false; }, 700); sfx.tap(); f(); }; };
 once($('b-play'), () => table.pick(sel)); once($('b-again'), () => table.again()); once($('b-other'), () => table.lobby()); once($('b-sit'), () => table.sit());
 $('b-place').onclick = () => { if (stage.place()) { sfx.place(1); buzz(20); } };
@@ -271,7 +283,7 @@ stage.onFrame = (dt, t) => {
   }
   if (stage.state === 'placing') $('b-place').disabled = !stage.canPlace;
   if (table && (aimT += dt) > 0.11) {                                 // where my phone is and what it points at
-    aimT = 0; const S = table.S; if (S.players.length > 1 && stage.state === 'placed') {
+    aimT = 0; const S = table.S; if (S.players.length > 1 && stage.state === 'placed' && !inArena()) {
       const c = stage.cam(); _c.copy(c.pos); if (stage.mode === 'flat') { _c.y *= 0.55; _c.clampLength(0, 1.75); }
       const k = (v) => Math.round(v * 1000); table.aim([k(_c.x), k(_c.y), k(_c.z), k(c.quat.x), k(c.quat.y), k(c.quat.z), k(c.quat.w)], aimV ? [k(aimV.x), k(aimV.y), k(aimV.z)] : 0);
     }
@@ -338,9 +350,10 @@ $('inv-share').onclick = async () => {
   try { await navigator.clipboard.writeText(url); text($('inv-share'), 'Copied'); } catch (e) { text($('inv-share'), url); }
 };
 const sw = (el, on) => el.setAttribute('aria-checked', String(on));
-$('b-menu').onclick = () => { sw($('o-sound'), sfx.on); sw($('o-phones'), phonesG.visible); emos(false); open('d-menu'); };
+$('b-menu').onclick = () => { sw($('o-sound'), sfx.on); sw($('o-phones'), phonesOn); emos(false); open('d-menu'); };
 $('o-sound').onclick = () => { sfx.setOn(!sfx.on); sw($('o-sound'), sfx.on); sfx.tap(); };
-$('o-phones').onclick = () => { phonesG.visible = !phonesG.visible; store.set('phones', phonesG.visible ? '1' : '0'); sw($('o-phones'), phonesG.visible); };
+$('o-phones').onclick = () => { phonesOn = !phonesOn; phonesG.visible = phonesOn && !inArena(); store.set('phones', phonesOn ? '1' : '0'); sw($('o-phones'), phonesOn); };
+$('o-play').onclick = () => { $('d-menu').close(); howTo(table.S.game, true); };
 $('o-how').onclick = () => { $('d-menu').close(); open('d-how'); };
 $('o-lic').onclick = () => { $('d-menu').close(); open('d-lic'); };
 $('o-end').onclick = () => { $('d-menu').close(); const n = table.S.seats.filter((s) => s !== 'bot').length; if (n < 2) table.lobby(); else ask('End this game?', 'It ends for everyone at the table.', 'End the game', () => table.lobby()); };

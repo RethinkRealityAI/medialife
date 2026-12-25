@@ -2,10 +2,10 @@
   {
     "slug": "ar-arcade",
     "title": "Live AR Arcade",
-    "lead": "One game table, everyone's phone. Start a table, friends scan in from the same room or anywhere, and you play live in AR: a pull-a-block tower with real physics, a maze you tilt together, chess and four in a row.",
+    "lead": "One game table, everyone's phone. Start a table, friends scan in from the same room or anywhere, and you play live in AR: a life-size blaster duel from behind shields (against friends or a robot), a pull-a-block tower with real physics, a maze you tilt together, chess and four in a row.",
     "url": "/labs/arcade/",
     "thumb": "/labs/img/ar-arcade.webp",
-    "alt": "A round game table with a wooden block tower, a tilting maze, chess pieces and a four in a row board",
+    "alt": "A round game table with a robot behind a hexagon shield, a wooden block tower, a tilting maze, chess pieces and a four in a row board",
     "client": "MEDIALIFE",
     "categories": [
       "game",

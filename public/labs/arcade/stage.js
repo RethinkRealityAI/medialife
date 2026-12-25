@@ -9,6 +9,9 @@
 //       ├ shadow                   soft contact shadow on the real surface
 //       ├ sunRig (sun + target)    the light turns with the player's side, never with the pieces
 //       └ table (stage.table)      slab + whatever the app adds; turned by the seat yaw
+//    └ arena (stage.arena)          life-size games (setArena): metres, floor at y = 0, laid out so that your spot is under
+//                                   your phone and the middle lies toward the table you placed. Rays and cam() then speak
+//                                   arena space, the table top is put away, and pinch / twist rest
 //
 // Practice followed (8thwall-world-tracking-handoff.md): settle gate before Place, projection inverse refreshed before
 // every ray, sizes from the projection matrix, environment map and shader warm-up only once tracking has settled.
@@ -112,7 +115,7 @@ export function createStage({ canvas, page = 'arcade' }) {
   if (!document.getElementById('arcade-stage-css')) { const s = document.createElement('style'); s.id = 'arcade-stage-css'; s.textContent = CSS; document.head.appendChild(s); }
 
   // ---------------------------------------------------------------- persistent scene content
-  const world = new THREE.Group(), anchor = new THREE.Group(), table = new THREE.Group(), sunRig = new THREE.Group();
+  const world = new THREE.Group(), anchor = new THREE.Group(), table = new THREE.Group(), sunRig = new THREE.Group(), arena = new THREE.Group();
   const slab = new THREE.Mesh(slabGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }));
   slab.receiveShadow = true; slab.name = 'table-top';
   const shadow = contactShadow(), marker = placeMarker();
@@ -124,7 +127,7 @@ export function createStage({ canvas, page = 'arcade' }) {
   hemi.layers.enable(WARM_LAYER); sun.layers.enable(WARM_LAYER);
   sunRig.add(sun, sun.target);
   table.name = 'table'; table.position.y = SLAB; table.add(slab);
-  anchor.add(shadow, sunRig, table); world.add(hemi, anchor, marker);
+  anchor.add(shadow, sunRig, table); world.add(hemi, anchor, marker, arena); arena.visible = false; arena.name = 'arena';
   anchor.visible = false;
 
   // the shadow camera's box, in table units: a cylinder of radius 1, height 2 (a good tower gets to 1.8), seen from the light
@@ -148,7 +151,7 @@ export function createStage({ canvas, page = 'arcade' }) {
   const measure = () => { const r = canvas.getBoundingClientRect(); rect.left = r.left; rect.top = r.top; rect.width = r.width || 1; rect.height = r.height || 1; };
 
   const stage = {
-    THREE, table, onPointer: null, onFrame: null, onRendered: null, onHint: null, onState: null,
+    THREE, table, arena, setArena, eye, onPointer: null, onFrame: null, onRendered: null, onHint: null, onState: null,
     get canvas() { return canvas; }, get mode() { return mode; }, get state() { return state; },
     get scene() { return scene; }, get camera() { return camera; }, get renderer() { return renderer; },
     get scale() { return mode === 'ar' ? base * sizeK : 1; },
@@ -168,7 +171,8 @@ export function createStage({ canvas, page = 'arcade' }) {
     camera.updateMatrixWorld(); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     caster.setFromCamera(ndc, camera); return caster.ray;
   }
-  function toTable() { table.updateWorldMatrix(true, false); return _inv.copy(table.matrixWorld).invert(); }
+  const space = () => (home ? arena : table);                         // what rays, cam() and toScreen() are measured in
+  function toTable() { const o = space(); o.updateWorldMatrix(true, false); return _inv.copy(o.matrixWorld).invert(); }
   function ndcOf(x, y) { return _ndc.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1); }
   function rayInto(x, y, out) { if (!camera) return out; return out.copy(worldRay(ndcOf(x, y))).applyMatrix4(toTable()); }
   function rayAt(x, y) { return rayInto(x, y, new THREE.Ray()); }
@@ -177,13 +181,13 @@ export function createStage({ canvas, page = 'arcade' }) {
     if (!camera) return camOut;
     camOut.ray.copy(worldRay(_ndc.set(0, 0))).applyMatrix4(toTable());
     camOut.pos.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(_inv);
-    table.matrixWorld.decompose(_v, _q, _s); camOut.quat.copy(_q.invert()).multiply(camera.quaternion);
+    space().matrixWorld.decompose(_v, _q, _s); camOut.quat.copy(_q.invert()).multiply(camera.quaternion);
     return camOut;
   }
   function toScreen(p, out = {}) {
     if (!camera) { out.x = out.y = 0; out.behind = true; return out; }
-    table.updateWorldMatrix(true, false); camera.updateMatrixWorld();
-    _v.copy(p).applyMatrix4(table.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+    const o = space(); o.updateWorldMatrix(true, false); camera.updateMatrixWorld();
+    _v.copy(p).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
     out.behind = _v.z > -0.001; _v.applyMatrix4(camera.projectionMatrix);
     out.x = rect.left + (_v.x + 1) / 2 * rect.width; out.y = rect.top + (1 - _v.y) / 2 * rect.height;
     return out;
@@ -252,7 +256,7 @@ export function createStage({ canvas, page = 'arcade' }) {
   }
   function place() {
     if (!stage.canPlace) return false;
-    sized = true; land = 0; marker.visible = false; limitedAt = 0; hint(''); setState('placed'); return true;
+    sized = true; land = 0; marker.visible = false; limitedAt = 0; hint(''); if (home) fitArena(); setState('placed'); return true;
   }
   function move() {
     if (mode !== 'ar' || state !== 'placed') return false;
@@ -263,14 +267,44 @@ export function createStage({ canvas, page = 'arcade' }) {
     if (mode === 'flat') { orbit.az = orbit.azNow + wrapPi(-seatYaw - orbit.azNow); }
     if (!animate) { seatNow = seatYaw; orbit.az = orbit.azNow = -seatYaw; }
   }
+  // ---------------------------------------------------------------- the arena: a life-size game around the player
+  let home = null; const ARENA_R = 2.3;                               // home = { a, r }: my spot, angle and distance from the middle
+  function setArena(h) {
+    const was = home; home = h ? { a: h.a, r: h.r } : null;
+    if (home && was && was.a === home.a && was.r === home.r) return;
+    if (!home && !was) return;
+    if (!!home !== !!was) {
+      (home ? arena : anchor).add(sunRig); sunRig.scale.setScalar(home ? ARENA_R : 1); sunRig.position.y = home ? -SLAB * ARENA_R : 0; sunRig.rotation.y = 0; fitted = 0;
+      if (mode === 'flat') { if (!home) camera.fov = 38; insetNow = -1; sizeFlat(); }
+    }
+    if (home) fitArena();
+  }
+  /** My spot goes under my phone, the middle toward the table I placed: two people either side of one table face each other. */
+  function fitArena() {
+    if (!home || !camera) return;
+    if (mode === 'flat') { arena.position.set(0, 0, 0); arena.rotation.y = 0; sunRig.rotation.y = home.a; return; }
+    const at = land < 1 ? aimAt : anchor.position; _v.copy(at).sub(camera.position).setY(0);
+    if (_v.length() < 0.3) { _v.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0); if (_v.length() < 0.1) _v.set(0, 0, -1); }
+    _v.normalize(); arena.rotation.y = Math.atan2(-_v.x, -_v.z) - home.a; sunRig.rotation.y = home.a;
+    arena.position.set(camera.position.x + _v.x * home.r, clamp(0, camera.position.y - 1.55, camera.position.y - 1.15), camera.position.z + _v.z * home.r);   // sitting or tall: the floor is where it feels right
+  }
+  const eyeAt = { pos: new THREE.Vector3(0, 1.35, 1.6), look: new THREE.Vector3(0, 0.9, 0), fov: 60 };
+  /** The 3D view's camera in the arena: where my head is and where it looks. fov = the angle the short side of the screen sees. */
+  function eye(pos, look, fov = 48) { eyeAt.pos.copy(pos); eyeAt.look.copy(look); eyeAt.fov = fov; }
+  function tickEye() {
+    const t = Math.tan(THREE.MathUtils.degToRad(eyeAt.fov / 2)), v = 2 * THREE.MathUtils.radToDeg(Math.atan(camera.aspect < 1 ? t / camera.aspect : t * 1.15)); if (Math.abs(camera.fov - v) > 0.05) { camera.fov = Math.min(88, v); camera.updateProjectionMatrix(); }
+    camera.position.copy(eyeAt.pos); camera.lookAt(eyeAt.look); camera.updateMatrixWorld();
+  }
+
   // where everything stands this frame
   let hover = 0;                                                      // 1 = riding the aim, 0 = standing on the surface
   function layout(dt) {
+    const away = !!home && state === 'placed'; arena.visible = away; slab.visible = shadow.visible = !away;
     scene.environmentRotation.y = mode === 'flat' ? -seatNow : faceYaw + turn;   // reflections turn with the light
     seatNow += wrapPi(seatYaw - seatNow) * damp(REDUCED ? 14 : 5, dt); if (Math.abs(wrapPi(seatYaw - seatNow)) < 1e-4) seatNow = seatYaw;
     if (mode === 'flat') {                                            // the camera walks round to the seat; the light goes with it
       anchor.position.set(0, 0, 0); anchor.rotation.y = 0; anchor.scale.setScalar(1); anchor.visible = true;
-      table.rotation.y = 0; table.position.y = SLAB; table.scale.setScalar(1); sunRig.rotation.y = -seatNow; fitSun(1); shadow.material.opacity = 0.42; return;
+      table.rotation.y = 0; table.position.y = SLAB; table.scale.setScalar(1); if (!home) sunRig.rotation.y = -seatNow; fitSun(home ? ARENA_R : 1); shadow.material.opacity = 0.42; return;
     }
     let s = 1, lift = 0;
     if (state === 'placing') hover += (1 - hover) * damp(10, dt);
@@ -280,8 +314,8 @@ export function createStage({ canvas, page = 'arcade' }) {
     } else hover = 0;
     s = 1 - 0.1 * hover; lift = Math.max(0, hover) * 0.09;
     const r = base * sizeK;
-    anchor.scale.setScalar(r); anchor.rotation.y = faceYaw + turn; table.rotation.y = seatNow; sunRig.rotation.y = 0;
-    table.scale.setScalar(s); table.position.y = SLAB * s + lift; fitSun(r);
+    anchor.scale.setScalar(r); anchor.rotation.y = faceYaw + turn; table.rotation.y = seatNow; if (!home) sunRig.rotation.y = 0;
+    table.scale.setScalar(s); table.position.y = SLAB * s + lift; fitSun(home ? ARENA_R : r);
     shadow.material.opacity = 0.45 - 0.2 * clamp(hover, 0, 1);
   }
 
@@ -303,6 +337,7 @@ export function createStage({ canvas, page = 'arcade' }) {
     if (e.pointerType === 'mouse' && pts.has(e.pointerId)) return;    // another button of the same mouse
     try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* synthetic or old */ }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); mouse.x = e.clientX; mouse.y = e.clientY; mouse.any = true;
+    if (home && state === 'placed' && pts.size > 1) return;           // a second thumb: the first one keeps firing
     if (pts.size >= 2) {
       dropGesture(); spent = true;
       if (pts.size === 2) { const p = pair(); two = { d: Math.max(20, p.d), a: p.a, s: sizeK, r: turn, dist: orbit.dist, az: orbit.az }; }
@@ -315,7 +350,7 @@ export function createStage({ canvas, page = 'arcade' }) {
   function onMove(e) {
     if (!pts.has(e.pointerId)) { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.any = true; } return; }
     const p = pts.get(e.pointerId); p.x = e.clientX; p.y = e.clientY; mouse.x = p.x; mouse.y = p.y;
-    if (two && pts.size === 2) {
+    if (two && pts.size === 2 && !(home && state === 'placed')) {
       const q = pair(), k = Math.max(20, q.d) / two.d, da = wrapPi(q.a - two.a);
       if (mode === 'ar') { sizeK = clamp(two.s * k, SIZE[0], SIZE[1]); turn = two.r - da; }      // clockwise on screen = clockwise from above
       else { orbit.dist = clamp(two.dist / k, ZOOM[0], ZOOM[1]); orbit.az = two.az + da; }
@@ -361,7 +396,7 @@ export function createStage({ canvas, page = 'arcade' }) {
     if (!fpsT) fpsT = now; fpsN++;
     if (now - fpsT >= 1000) { fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; easeOff(now); }
     measure();
-    if (mode === 'flat') tickOrbit(dt);
+    if (mode === 'flat') { if (home) tickEye(); else tickOrbit(dt); }
     else if (state === 'placing') tickPlacing(now, dt);
     else if (state === 'placed') {
       if (tracking && tracking !== 'NORMAL') limitedAt = limitedAt || now; else limitedAt = 0;
@@ -596,7 +631,7 @@ export function createStage({ canvas, page = 'arcade' }) {
     used = true;
     const rd = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     adopt(new THREE.Scene(), new THREE.PerspectiveCamera(38, 1, 0.05, 40), rd);
-    scene.background = new THREE.Color(bg); mode = 'flat'; marker.visible = false;
+    scene.background = new THREE.Color(bg); mode = 'flat'; marker.visible = false; if (home) fitArena();
     sizeFlat(); listenResize(); orbit.az = orbit.azNow = -seatYaw; seatNow = seatYaw; buildEnv(0.55);
     const loop = () => { if (mode !== 'flat') return; raf = requestAnimationFrame(loop); frame(performance.now()); renderer.render(scene, camera); stage.onRendered && stage.onRendered(); };
     hint(''); setState('placed'); loop(); warm();

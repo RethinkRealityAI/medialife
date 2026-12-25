@@ -18,6 +18,7 @@ const SNAP = 0.05, SLOW_SNAP = 0.4, KEEP = 2.5, AIMS = 0.11;
 const EMOTES = ['👏', '😂', '🔥', '😱', '🤔', '❤️'];
 export { EMOTES };
 const copy = (o) => JSON.parse(JSON.stringify(o));
+const keeps = (m) => m.kind === 'versus' || m.kind === 'brawl';     // seats that stay when someone leaves: the house plays on
 const finite = (a, n) => Array.isArray(a) && a.length === n && a.every((v) => Number.isFinite(v) && Math.abs(v) < 1e5);
 
 /** A table with nobody to call: used when the server can't be reached, so you can still play the house. */
@@ -46,7 +47,8 @@ export function createTable({ session, name, on }) {
   // ---------------------------------------------------------------- everybody
   const player = (pid) => { if (pid === 'bot') return HOUSE; const p = S.players.find((x) => x.id === pid); return p ? { ...p, color: PLAYER_COLORS[p.c % PLAYER_COLORS.length] } : { id: pid, name: 'Guest', color: '#8a94a0', on: false }; };
   const save = () => { if (session.solo) return; try { sessionStorage.setItem(saveKey, JSON.stringify({ S, g, full, at: Date.now() })); } catch (e) { /* private mode */ } };
-  function setS(next) { const prev = S; S = next; session.succession = S.players.filter((p) => p.on).map((p) => p.id); call('state', S, prev); }
+  let seen = { phase: S.phase, n: S.n };             // what the app last heard: the host changes S in place before it is announced
+  function setS(next) { const prev = { ...S, ...seen }; S = next; seen = { phase: S.phase, n: S.n }; session.succession = S.players.filter((p) => p.on).map((p) => p.id); call('state', S, prev); }
   function setG(next, first) { const prev = first ? null : g; g = next; call('game', g, prev); }
 
   // ---------------------------------------------------------------- the host
@@ -62,7 +64,7 @@ export function createTable({ session, name, on }) {
     if (fresh) { S.waits[pid] = 99; if (pid !== me) say(`${nm || 'A guest'} is at the table`, 'join'); }
     if (S.phase === 'play' && rules) {
       const m = meta(S.game), i = S.owners.indexOf(pid);
-      if (m.kind === 'versus') { if (i >= 0 && S.seats[i] === 'bot') seat(S.seats.map((s, k) => (k === i ? pid : s))); }      // back from a break: your seat is yours
+      if (keeps(m)) { if (i >= 0 && S.seats[i] === 'bot') seat(S.seats.map((s, k) => (k === i ? pid : s))); }      // back from a break: your seat is yours
       else if (m.kind === 'coop' && !S.seats.includes(pid) && S.seats.length < m.max) seat([...S.seats, pid]);
     }
     push();
@@ -78,7 +80,7 @@ export function createTable({ session, name, on }) {
     if (S.phase === 'play' && S.seats.includes(pid)) {
       const m = meta(S.game), others = S.seats.some((s) => s !== 'bot' && s !== pid);
       if (!others) toLobby();
-      else if (m.kind === 'versus') { seat(S.seats.map((s) => (s === pid ? 'bot' : s))); say(`${p.name} stepped away. The house plays on`); }
+      else if (keeps(m)) { seat(S.seats.map((s) => (s === pid ? 'bot' : s))); say(`${p.name} stepped away. The house plays on`); }
       else { seat(S.seats.filter((s) => s !== pid)); say(`${p.name} stepped away`); }
     }
     if (forGood) { S.players = S.players.filter((x) => x.id !== pid); delete S.waits[pid]; delete aims[pid]; } else p.on = false;
@@ -97,9 +99,10 @@ export function createTable({ session, name, on }) {
       if (stay) return [q.find((p) => p !== stay), stay];
       return first && q.includes(first) ? [first, q.find((p) => p !== first)] : q.slice(0, 2);
     }
+    if (m.kind === 'brawl' && one) return [q[0], 'bot'];
     const all = q.slice(0, m.max); all.sort((a, b) => S.players.findIndex((p) => p.id === a) - S.players.findIndex((p) => p.id === b));
     const at = Math.max(0, first && all.includes(first) ? all.indexOf(first) : m.kind === 'turns' ? S.n % all.length : 0);
-    return m.kind === 'coop' ? all : [...all.slice(at), ...all.slice(0, at)];
+    return m.kind === 'coop' || m.kind === 'brawl' ? all : [...all.slice(at), ...all.slice(0, at)];
   }
   function begin(game, first, last) {
     const m = meta(game), seats = line(m, first, last); if (!seats.length) return;
@@ -117,7 +120,7 @@ export function createTable({ session, name, on }) {
       changed() { gDirty = true; },
       fx(a, d) { sendG(); if (S.n !== n) return; session.send('all', { t: 'fx', n, a, d }); call('fx', a, d); },
       over(r) { if (id !== starting || S.phase !== 'play') return; sendG(); finish(r); },
-      players: () => S.players.map((p) => ({ ...player(p.id), bot: false })), name: (p) => player(p).name, now: () => performance.now(),
+      players: () => S.players.map((p) => ({ ...player(p.id), bot: false })), name: (p) => player(p).name, now: () => performance.now(), wins: (p) => S.tally[p] || 0,
     };
     rules = R.createRules(api); let failed = null;
     try { rules.start(S.seats.slice(), saved); } catch (e) { failed = e; console.error('[arcade] start', e); }

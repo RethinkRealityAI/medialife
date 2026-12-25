@@ -1,4 +1,4 @@
-// The splash hero: the arcade table with the four games on it, turning slowly. Its own small renderer, thrown away the
+// The splash hero: the arcade table with the games on it, turning slowly. Its own small renderer, thrown away the
 // moment the camera (or the 3D view) starts.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -16,7 +16,7 @@ export function createHero(canvas, slab, minis, { onReady, still } = {}) {
   Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.3, bottom: -1.2, near: 0.5, far: 6 });
   const top = new THREE.Mesh(slab.geometry, slab.material); top.receiveShadow = true;
   scene.add(spin, sun, new THREE.HemisphereLight(0xffffff, 0x4a5058, 0.8)); spin.add(top);
-  minis.forEach((m, i) => { const a = (i / minis.length) * Math.PI * 2 + Math.PI / 4; m.position.set(Math.sin(a) * 0.52, 0, Math.cos(a) * 0.52); m.rotation.y = a; m.scale.setScalar(1.28); spin.add(m); });
+  minis.forEach((m, i) => { const a = (i / minis.length) * Math.PI * 2 + 0.1; m.position.set(Math.sin(a) * 0.57, 0, Math.cos(a) * 0.57); m.rotation.y = a; m.scale.setScalar(1.2); spin.add(m); });
   let raf = 0, w = 0, h = 0, t0 = performance.now(), n = 0, dead = false;
   function draw(t) {
     const W = canvas.clientWidth, H = canvas.clientHeight; if (!W || !H) return;
