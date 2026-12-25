@@ -620,7 +620,7 @@ const VIEWER_KINDS = new Set(["join", "answer", "relay", "leave"]);
 const HOST_KINDS = new Set(["offer", "bye"]);
 const SID_RE = /^[A-Za-z0-9]{4,40}$/;
 
-async function iceServers(): Promise<unknown[]> {
+export async function iceServers(): Promise<unknown[]> {
   const out: unknown[] = [
     { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
   ];

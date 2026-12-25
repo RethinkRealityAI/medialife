@@ -1,5 +1,28 @@
 [
   {
+    "slug": "ar-arcade",
+    "title": "Live AR Arcade",
+    "lead": "One game table, everyone's phone. Start a table, friends scan in from the same room or anywhere, and you play live in AR: a pull-a-block tower with real physics, a maze you tilt together, chess and four in a row.",
+    "url": "/labs/arcade/",
+    "thumb": "/labs/img/ar-arcade.webp",
+    "alt": "A round game table with a wooden block tower, a tilting maze, chess pieces and a four in a row board",
+    "client": "MEDIALIFE",
+    "categories": [
+      "game",
+      "live-data",
+      "showcase",
+      "capture"
+    ],
+    "tech": [
+      "world",
+      "web-3d"
+    ],
+    "status": "lab",
+    "year": 2026,
+    "featured": true,
+    "tested": "simulator"
+  },
+  {
     "slug": "monkey-quest-hub",
     "title": "Hypergalactic Monkey Quest Hub",
     "lead": "Scan the Monkey Quest enamel pin and pick an experience: spray paint the pin as it pops out in 3D next to the Monkey Quest logo, or launch it into your room on world tracking. One session, paint carries over.",

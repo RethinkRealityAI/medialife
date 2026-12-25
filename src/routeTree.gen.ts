@@ -81,6 +81,8 @@ import { Route as AdminUgcShippingRouteImport } from './routes/admin.ugc.shippin
 import { Route as ApiArKcDiagRouteImport } from './routes/api.ar.kc-diag'
 import { Route as ApiArLinkRouteImport } from './routes/api.ar.link'
 import { Route as ApiArTrackRouteImport } from './routes/api.ar.track'
+import { Route as ApiArcadeCodeRouteImport } from './routes/api.arcade.$code'
+import { Route as ApiArcadeRoomsRouteImport } from './routes/api.arcade.rooms'
 import { Route as ApiBoboEventsRouteImport } from './routes/api.bobo.events'
 import { Route as ApiBoboFeedDotjsonRouteImport } from './routes/api.bobo.feed[.]json'
 import { Route as ApiBoboNearRouteImport } from './routes/api.bobo.near'
@@ -580,6 +582,16 @@ const ApiArLinkRoute = ApiArLinkRouteImport.update({
 const ApiArTrackRoute = ApiArTrackRouteImport.update({
   id: '/api/ar/track',
   path: '/api/ar/track',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiArcadeCodeRoute = ApiArcadeCodeRouteImport.update({
+  id: '/api/arcade/$code',
+  path: '/api/arcade/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiArcadeRoomsRoute = ApiArcadeRoomsRouteImport.update({
+  id: '/api/arcade/rooms',
+  path: '/api/arcade/rooms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBoboEventsRoute = ApiBoboEventsRouteImport.update({
@@ -1371,6 +1383,8 @@ export interface FileRoutesByFullPath {
   '/api/ar/kc-diag': typeof ApiArKcDiagRoute
   '/api/ar/link': typeof ApiArLinkRoute
   '/api/ar/track': typeof ApiArTrackRoute
+  '/api/arcade/$code': typeof ApiArcadeCodeRoute
+  '/api/arcade/rooms': typeof ApiArcadeRoomsRoute
   '/api/bobo/events': typeof ApiBoboEventsRoute
   '/api/bobo/feed.json': typeof ApiBoboFeedDotjsonRoute
   '/api/bobo/near': typeof ApiBoboNearRoute
@@ -1574,6 +1588,8 @@ export interface FileRoutesByTo {
   '/api/ar/kc-diag': typeof ApiArKcDiagRoute
   '/api/ar/link': typeof ApiArLinkRoute
   '/api/ar/track': typeof ApiArTrackRoute
+  '/api/arcade/$code': typeof ApiArcadeCodeRoute
+  '/api/arcade/rooms': typeof ApiArcadeRoomsRoute
   '/api/bobo/events': typeof ApiBoboEventsRoute
   '/api/bobo/feed.json': typeof ApiBoboFeedDotjsonRoute
   '/api/bobo/near': typeof ApiBoboNearRoute
@@ -1787,6 +1803,8 @@ export interface FileRoutesById {
   '/api/ar/kc-diag': typeof ApiArKcDiagRoute
   '/api/ar/link': typeof ApiArLinkRoute
   '/api/ar/track': typeof ApiArTrackRoute
+  '/api/arcade/$code': typeof ApiArcadeCodeRoute
+  '/api/arcade/rooms': typeof ApiArcadeRoomsRoute
   '/api/bobo/events': typeof ApiBoboEventsRoute
   '/api/bobo/feed.json': typeof ApiBoboFeedDotjsonRoute
   '/api/bobo/near': typeof ApiBoboNearRoute
@@ -2001,6 +2019,8 @@ export interface FileRouteTypes {
     | '/api/ar/kc-diag'
     | '/api/ar/link'
     | '/api/ar/track'
+    | '/api/arcade/$code'
+    | '/api/arcade/rooms'
     | '/api/bobo/events'
     | '/api/bobo/feed.json'
     | '/api/bobo/near'
@@ -2204,6 +2224,8 @@ export interface FileRouteTypes {
     | '/api/ar/kc-diag'
     | '/api/ar/link'
     | '/api/ar/track'
+    | '/api/arcade/$code'
+    | '/api/arcade/rooms'
     | '/api/bobo/events'
     | '/api/bobo/feed.json'
     | '/api/bobo/near'
@@ -2416,6 +2438,8 @@ export interface FileRouteTypes {
     | '/api/ar/kc-diag'
     | '/api/ar/link'
     | '/api/ar/track'
+    | '/api/arcade/$code'
+    | '/api/arcade/rooms'
     | '/api/bobo/events'
     | '/api/bobo/feed.json'
     | '/api/bobo/near'
@@ -2606,6 +2630,8 @@ export interface RootRouteChildren {
   ApiArKcDiagRoute: typeof ApiArKcDiagRoute
   ApiArLinkRoute: typeof ApiArLinkRoute
   ApiArTrackRoute: typeof ApiArTrackRoute
+  ApiArcadeCodeRoute: typeof ApiArcadeCodeRoute
+  ApiArcadeRoomsRoute: typeof ApiArcadeRoomsRoute
   ApiBoboEventsRoute: typeof ApiBoboEventsRoute
   ApiBoboFeedDotjsonRoute: typeof ApiBoboFeedDotjsonRoute
   ApiBoboNearRoute: typeof ApiBoboNearRoute
@@ -3168,6 +3194,20 @@ declare module '@tanstack/react-router' {
       path: '/api/ar/track'
       fullPath: '/api/ar/track'
       preLoaderRoute: typeof ApiArTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/arcade/$code': {
+      id: '/api/arcade/$code'
+      path: '/api/arcade/$code'
+      fullPath: '/api/arcade/$code'
+      preLoaderRoute: typeof ApiArcadeCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/arcade/rooms': {
+      id: '/api/arcade/rooms'
+      path: '/api/arcade/rooms'
+      fullPath: '/api/arcade/rooms'
+      preLoaderRoute: typeof ApiArcadeRoomsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/bobo/events': {
@@ -4697,6 +4737,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiArKcDiagRoute: ApiArKcDiagRoute,
   ApiArLinkRoute: ApiArLinkRoute,
   ApiArTrackRoute: ApiArTrackRoute,
+  ApiArcadeCodeRoute: ApiArcadeCodeRoute,
+  ApiArcadeRoomsRoute: ApiArcadeRoomsRoute,
   ApiBoboEventsRoute: ApiBoboEventsRoute,
   ApiBoboFeedDotjsonRoute: ApiBoboFeedDotjsonRoute,
   ApiBoboNearRoute: ApiBoboNearRoute,
