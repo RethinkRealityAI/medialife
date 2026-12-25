@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- MEDIALIFE Live AR Arcade: one table, everyone's phone. World tracking comes from 8th Wall's distributed engine
+       binary (@8thwall/engine-binary 1.0.0, Copyright (c) 2026 Niantic Spatial, Inc., XR Engine License Agreement:
+       https://github.com/8thwall/engine/blob/main/LICENSE), loaded unmodified from jsDelivr as the licence asks. -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,interactive-widget=resizes-visual">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0b0d10">
+  <title>Live AR Arcade · MEDIALIFE</title>
+  <meta name="description" content="Put a game table in your room, let friends scan in, and play together live in AR: a wobbling tower, a tilting maze, chess and four in a row.">
+  <meta property="og:title" content="Live AR Arcade">
+  <meta property="og:description" content="You're invited to the table. Open it on your phone and play live in AR.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <script type="importmap">{ "imports": { "three": "/roblox/creators/vendor/three/build/three.module.js", "three/addons/": "/roblox/creators/vendor/three/jsm/" } }</script>
+  <script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js" async crossorigin="anonymous" data-preload-chunks="slam"></script>
+  <script src="/vendor/ar-kit/qrcode.min.js" defer></script>
+  <link rel="stylesheet" href="./style.css?v=1">
+  <link rel="stylesheet" href="/vendor/ar-kit/hint.css?v=1">
+</head>
+<body>
+  <canvas id="cam" aria-label="The game table"></canvas>
+
+  <!-- ---------------------------------------------------------------- splash (full, branded: house rule 1) -->
+  <section id="splash" aria-labelledby="title">
+    <img class="brand" src="/brand/medialife-wordmark.webp" alt="MEDIALIFE" height="24">
+    <div class="hero" aria-hidden="true"><img id="hero-still" src="./media/hero.webp" alt="" width="900" height="760"><canvas id="hero"></canvas></div>
+    <div class="copy">
+      <p class="kicker" id="kicker">MEDIALIFE Labs · Multiplayer AR</p>
+      <h1 id="title">Live AR <span>Arcade</span></h1>
+      <p class="lead" id="lead">Put a game table in your room. Friends scan in and you play it together, live.</p>
+      <div id="desk" hidden>
+        <div class="qr" id="qr" role="img" aria-label="QR code that opens the arcade on your phone"></div>
+        <p><b>Best on your phone, in AR.</b> Scan to open it there, or play here in 3D.</p>
+      </div>
+      <form id="join" autocomplete="off">
+        <label class="field"><span>Your name</span><input id="name" type="text" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="What friends will see"></label>
+        <label class="field" id="code-f" hidden><span>Table code</span><input id="code" type="text" maxlength="5" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="5 letters"></label>
+        <button id="b-start" class="primary" type="submit" disabled>Loading…</button>
+      </form>
+      <div id="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <button type="button" class="link" id="b-code">Have a table code?</button>
+      <img class="act-by" src="/activated-merch/media/ar/activated-by.webp" alt="Activated by MEDIALIFE" width="148" height="58">
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------- at the table -->
+  <div id="hud" hidden>
+    <div class="tl">
+      <img src="/brand/medialife-wordmark.webp" alt="MEDIALIFE" height="16">
+      <button type="button" id="b-room" class="chip" aria-haspopup="dialog" aria-label="Who is at the table"><span id="room-dots" aria-hidden="true"></span><span id="room-t">Connecting…</span></button>
+    </div>
+    <div id="side">
+      <button type="button" id="b-menu" class="ib" aria-haspopup="dialog" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button type="button" id="b-emo" class="ib" aria-expanded="false" aria-controls="emos" aria-label="Send a reaction" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2.3 5.2 2.3 7 0"/><path d="M9 9.5v.5M15 9.5v.5"/></svg></button>
+      <div id="emos" role="group" aria-label="Reactions" hidden></div>
+    </div>
+    <div id="top">
+      <div id="banner" role="status" aria-live="polite" hidden><i></i><b id="turn-t"></b><span id="score-t"></span></div>
+      <p id="hint" class="ml-hint" role="status" aria-live="polite"></p>
+    </div>
+    <div id="cross" hidden aria-hidden="true"><i></i></div>
+    <div id="hurt" aria-hidden="true"></div>
+    <p id="toast" role="status" aria-live="polite"></p>
+    <div id="bubbles" aria-hidden="true"></div>
+
+    <div id="dock">
+      <div id="meter" hidden><span id="meter-t"></span><div><i></i></div></div>
+      <div id="acts"></div>
+      <button type="button" id="b-sit" class="primary" hidden>Take the house's seat</button>
+
+      <section id="lobby" class="card" hidden aria-label="Pick a game">
+        <div id="games" role="radiogroup" aria-label="Games"></div>
+        <div class="pick"><div><h2 id="g-name"></h2><p id="g-line"></p></div><button type="button" id="b-play" class="primary">Play</button></div>
+      </section>
+
+      <section id="how" class="card" hidden aria-labelledby="how-t">
+        <h2 id="how-t"></h2><ol id="how-l"></ol>
+        <button type="button" id="how-ok" class="primary">Got it</button>
+      </section>
+
+      <section id="result" class="card" hidden aria-live="polite">
+        <h2 id="r-title"></h2><p id="r-text"></p><div id="r-tally"></div>
+        <div class="row"><button type="button" id="b-again" class="primary">Play again</button><button type="button" id="b-other">Other games</button></div>
+      </section>
+
+      <div id="bar">
+        <div><button type="button" id="b-invite" class="tool" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><path d="M18 8v6M15 11h6"/></svg><span>Invite</span></button></div>
+        <div>
+          <button type="button" id="b-place" class="primary big" hidden disabled>Place the table</button>
+          <button type="button" id="b-shutter" hidden aria-label="Take a photo. Press and hold to film"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="33" class="rim"/><circle id="rec-prog" cx="38" cy="38" r="33" stroke-dasharray="207" stroke-dashoffset="207" transform="rotate(-90 38 38)"/><circle class="core" cx="38" cy="38" r="26"/></svg><span id="rec-time" hidden>0:00</span></button>
+        </div>
+        <div><button type="button" id="b-move" class="tool" hidden aria-label="Move the table"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg><span>Move</span></button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---------------------------------------------------------------- sheets -->
+  <dialog id="d-invite" class="sheet" aria-labelledby="inv-h">
+    <h2 id="inv-h">Invite friends</h2>
+    <p>They scan this with their camera, or open the link from anywhere.</p>
+    <div class="qr big" id="inv-qr" role="img" aria-label="QR code for this table"></div>
+    <p class="code">Table code <b id="inv-code"></b></p>
+    <ul id="inv-list" aria-label="At the table"></ul>
+    <div class="row"><button type="button" id="inv-share" class="primary">Share the link</button><button type="button" data-close>Done</button></div>
+  </dialog>
+  <dialog id="d-menu" class="sheet" aria-labelledby="menu-h">
+    <h2 id="menu-h">Menu</h2>
+    <button type="button" class="opt" id="o-end" hidden><span><b>End this game</b><small>Back to the table to pick another</small></span></button>
+    <button type="button" class="opt" id="o-play" hidden><span><b>How to play this game</b><small>Three short steps</small></span></button>
+    <button type="button" class="opt" id="o-how"><span><b>How it works</b><small>Place, invite, play</small></span></button>
+    <button type="button" class="opt" id="o-sound" role="switch" aria-checked="true"><span><b>Sound</b><small>Clicks, crashes and cheers</small></span><i class="sw" aria-hidden="true"></i></button>
+    <button type="button" class="opt" id="o-phones" role="switch" aria-checked="true"><span><b>Show players' phones</b><small>See where everyone is around the table</small></span><i class="sw" aria-hidden="true"></i></button>
+    <button type="button" class="opt" id="o-leave"><span><b>Leave the table</b><small>The others keep playing</small></span></button>
+    <button type="button" class="opt small" id="o-lic"><span><b>Licences</b></span></button>
+    <div class="row"><button type="button" data-close>Close</button></div>
+  </dialog>
+  <dialog id="d-how" class="sheet" aria-labelledby="how-h">
+    <h2 id="how-h">How it works</h2>
+    <ol>
+      <li><b>Place the table.</b> Point at a desk or the floor and tap Place. Pinch to size it and twist to turn it, any time.</li>
+      <li><b>Invite.</b> Friends scan the code on your screen, or open the link from anywhere. Everyone sees the same live game on their own table.</li>
+      <li><b>Play.</b> Tap a game to pick it. No friends around? Shield Down, Chess and Four in a Row have a house player, and the other two work solo.</li>
+      <li><b>Stay or go.</b> If someone leaves, even the person who started the table, the game carries on.</li>
+    </ol>
+    <div class="row"><button type="button" class="primary" data-close>Got it</button></div>
+  </dialog>
+  <dialog id="d-lic" class="sheet" aria-labelledby="lic-h">
+    <h2 id="lic-h">Licences</h2>
+    <p>World tracking by 8th Wall, © 2026 Niantic Spatial, Inc., used under the <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">XR Engine License Agreement</a>, provided as is, without warranty.</p>
+    <p>Physics by <a href="https://rapier.rs/" target="_blank" rel="noopener">Rapier</a>, Dimforge, <a href="./vendor/rapier/LICENSE" target="_blank" rel="noopener">Apache License 2.0</a>.</p>
+    <p>3D rendering by <a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a>, MIT licence.</p>
+    <div class="row"><button type="button" data-close>Close</button></div>
+  </dialog>
+  <dialog id="d-ask" class="sheet" aria-labelledby="ask-h">
+    <h2 id="ask-h"></h2><p id="ask-p"></p>
+    <div class="row"><button type="button" id="ask-yes" class="primary"></button><button type="button" id="ask-no" data-close>Cancel</button></div>
+  </dialog>
+  <dialog id="d-shot" class="sheet" aria-labelledby="shot-h">
+    <h2 id="shot-h">Your photo</h2>
+    <img id="shot-img" alt="Your photo of the table">
+    <div class="row"><button type="button" id="shot-share" class="primary" hidden>Share</button><a id="shot-save" class="btn">Save</a><button type="button" data-close>Back</button></div>
+  </dialog>
+  <div id="flashw" aria-hidden="true"></div>
+  <noscript><p style="padding:24px">The arcade needs JavaScript.</p></noscript>
+  <script type="module" src="./main.js?v=1"></script>
+</body>
+</html>

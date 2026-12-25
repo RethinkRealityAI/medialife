@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex"><title>Arcade stage test</title>
+<script type="importmap">{ "imports": { "three": "/roblox/creators/vendor/three/build/three.module.js", "three/addons/": "/roblox/creators/vendor/three/jsm/" } }</script>
+<!-- @8thwall/engine-binary 1.0.0, (c) Niantic Spatial, XR Engine License: https://github.com/8thwall/engine/blob/main/LICENSE, loaded unmodified -->
+<script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js" async crossorigin="anonymous" data-preload-chunks="slam"></script>
+<link rel="stylesheet" href="/vendor/ar-kit/hint.css?v=1">
+<style>html,body{margin:0;height:100%;background:#0b0d10;color:#fff;font:14px "Space Grotesk",system-ui;overflow:hidden}#hint{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:3}#log{position:fixed;left:8px;top:8px;right:8px;z-index:3;pointer-events:none;margin:0;font:12px/1.4 ui-monospace,monospace;text-shadow:0 1px 2px #000}#a{position:fixed;bottom:20px;left:0;right:0;z-index:3;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:none}button{pointer-events:auto;min-height:48px;padding:0 16px;border-radius:12px;border:0;background:#fff;font:700 15px inherit}button:disabled{opacity:.5}</style></head>
+<body><canvas id="c" aria-label="Table"></canvas><p id="hint" class="ml-hint" role="status"></p><pre id="log"></pre>
+<div id="a"><button id="b-ar">AR</button><button id="b-flat">3D view</button><button id="b-place" disabled>Place</button><button id="b-move">Move</button><button id="b-seat">Other seat</button><button id="b-photo">Photo</button></div>
+<script type="module" src="./stage-test.js"></script></body></html>
