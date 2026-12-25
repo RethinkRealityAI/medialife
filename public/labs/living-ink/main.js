@@ -1,5 +1,5 @@
 // Living Ink (/labs/living-ink/): the page around tattoo.js.
-// One page, eight tattoos (tattoos.js). The camera works out which one it sees; the picker can also hold it to one.
+// One page, nine tattoos (tattoos.js). The camera works out which one it sees; the picker can also hold it to one.
 // Two stages show a tattoo: AR (open-source 8th Wall image targets, on the real arm) and FLAT (a porcelain arm
 // in 3D: the splash, computers, and anyone who can't use the camera). 
 import * as THREE from 'three';
@@ -22,9 +22,10 @@ const PICTURE = params.has('picture');
 // A round arm shown to a flat-picture tracker reads as turned only about half as far as it is. Measured in the
 // simulator against known angles (README): turn the tattoo this much further and sink it a little, slip at 30 deg 8 px -> 2 px.
 // The small triangle is nearly flat on the arm, so it needs none of that turn.
-/** pictures that only match from their own side: when one of these is seen, it knows better than the front view how the arm is turned */
-const SURE = { 'ribs-gears': 0.4, 'ribs-gearw': 0.3 };
-const TURN = (id) => (PICTURE || id === 'tri' ? 0 : 0.8), SINK = PICTURE ? 0 : 0.008;
+/** pictures that only match from their own side: when one of these is seen, it knows better than the front view how the arm is turned (below 0: only when nothing else is seen) */
+const SURE = { 'ribs-gears': 0.4, 'ribs-gearw': 0.3, 'geisha-facew': 0.2, 'geisha-side': 0.05, 'geisha-sidew': 0.05, 'geisha-pins': 0.05, 'geisha-left': -0.2, 'geisha-right': -0.2, 'geisha-top': -0.4 };
+// Neither do the geisha's side pictures, which were taken from their own side to begin with.
+const TURN = (t) => (PICTURE || t.id === 'tri' || (t.id === 'geisha' && SURE[t.name] > 0) ? 0 : 0.8), SINK = PICTURE ? 0 : 0.008;
 const GRACE_MS = 120, STALE_MIN = 120, STALE_MAX = 300, DRAW_DPR = Math.min(devicePixelRatio || 1, parseFloat(params.get('dpr')) || 1);
 
 // ---------------------------------------------------------------- state
@@ -143,7 +144,7 @@ function arTick(dt) {
   if (shown && tattoo !== AR[t.id].t) { if (root) root.visible = false; root = AR[t.id].root; tattoo = AR[t.id].t; snap = true; changed(); }
   if (shown && t.tracked) {
     const w = AR[t.id].at[t.view], s = t.raw / w.h;
-    off.copy(w.off); off.z -= SINK * Math.abs(t.yaw); extra.setFromAxisAngle(UP, t.yaw * TURN(t.id)); off.applyQuaternion(extra);        // the round-arm correction (see TURN)
+    off.copy(w.off); off.z -= SINK * Math.abs(t.yaw); extra.setFromAxisAngle(UP, t.yaw * TURN(t)); off.applyQuaternion(extra);        // the round-arm correction (see TURN)
     tq.copy(t.q); tp.copy(t.p).add(off.multiplyScalar(s).applyQuaternion(tq)); tq.multiply(extra).multiply(w.q);
     const c = (v) => Math.min(Math.max(v, 0.5), 1), aP = snap ? 1 : c(root.position.distanceTo(tp) / s / 0.0015), aR = snap ? 1 : c(root.quaternion.angleTo(tq) / 0.03), aS = snap ? 1 : c(Math.abs(root.scale.x - s) / s / 0.02);
     root.position.lerp(tp, aP); root.quaternion.slerp(tq, aR); root.scale.setScalar(THREE.MathUtils.lerp(root.scale.x, s, aS)); snap = false;
@@ -319,8 +320,8 @@ const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + ' ' + 
 // The more pictures the engine holds at once, the longer each one takes, and hard ones (from the side, dark and blurred) stop
 // being found at all. So while searching it takes turns: first the two or three best views of every tattoo, which find nearly
 // everything, then two tattoos at a time with all their pictures. Once it knows which tattoo it is (found or picked) it keeps to that one.
-const BEST = { ribs: ['front', 'gears', 'chest'], tri: ['low', 'sun', 'night'], shield: ['front', 'nightf', 'nightl', 'nightr'] };
-const TURNS = [(id, v) => (BEST[id] || ['front', 'wide']).includes(v), ...[['hibiscus', 'king'], ['tri', 'pine'], ['shield'], ['ribs'], ['cross', 'sax']].map((two) => (id) => two.includes(id))];
+const BEST = { ribs: ['front', 'gears', 'chest'], geisha: ['dusk', 'facew', 'side'], tri: ['low', 'sun', 'night'], shield: ['front', 'nightf', 'nightl', 'nightr'] };
+const TURNS = [(id, v) => (BEST[id] || ['front', 'wide']).includes(v), ...[['hibiscus', 'king'], ['tri', 'pine'], ['shield'], ['ribs'], ['geisha'], ['cross', 'sax']].map((two) => (id) => two.includes(id))];
 let targetList = [], focus = null, turn = 0, turnAt = 0, turnFrames = 0;
 const targetSet = () => targetList.filter(({ name: n }) => { const cut = n.lastIndexOf('-'), id = n.slice(0, cut); return only || focus ? id === (only || focus) : TURNS[turn](id, n.slice(cut + 1)); });
 function load() { turnAt = performance.now(); turnFrames = 0; XR8.XrController.configure({ imageTargetData: targetSet() }); }

@@ -101,6 +101,6 @@ h1{margin:0;font-size:clamp(46px,14vw,68px);line-height:.95;font-weight:800;lett
 @media (orientation:landscape) and (max-height:559.9px){
   #splash{align-items:flex-start;padding-left:calc(24px + env(safe-area-inset-left))}.copy{align-items:flex-start;text-align:left;max-width:46vw}
   #dock{left:auto;right:calc(12px + env(safe-area-inset-right));top:0;bottom:0;width:140px;grid-template-columns:1fr;align-content:center;justify-items:center;padding:0}
-  #dock .act{justify-self:center}.tray{bottom:calc(12px + var(--sb));left:calc(8px + env(safe-area-inset-left));right:auto;transform:none}#hint{top:16px}#top{right:auto;left:16px;top:56px}#pick-list{grid-template-columns:repeat(8,1fr)}#pick .panel{width:min(100%,680px)}
+  #dock .act{justify-self:center}.tray{bottom:calc(12px + var(--sb));left:calc(8px + env(safe-area-inset-left));right:auto;transform:none}#hint{top:16px}#top{right:auto;left:16px;top:56px}#pick-list{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}#pick .panel{width:min(100%,820px)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

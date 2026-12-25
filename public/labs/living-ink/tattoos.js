@@ -8,4 +8,5 @@ export const TATTOOS = [
   { id: 'cross', name: 'Celtic cross' },
   { id: 'shield', name: 'Shield' },
   { id: 'ribs', name: 'Skeleton' },
+  { id: 'geisha', name: 'Geisha' },
 ];

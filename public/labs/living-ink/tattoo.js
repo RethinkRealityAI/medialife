@@ -46,7 +46,7 @@ async function loadModel(url) {
 const ART_GLSL = /* glsl */`
   uniform sampler2D tParts, tInk, tState, tPaint;
   uniform float uTime, uRecess, uPaper, uSweep, uWave, uLife, uHole; uniform vec2 ART, uMid; uniform vec4 uBed;
-  vec4 st(float id, float row) { return texture2D(tState, vec2((id + .5) / 64., (row + .5) / 4.)); }
+  vec4 st(float id, float row) { return texture2D(tState, vec2((id + .5) / 128., (row + .5) / 4.)); }
   float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -107,8 +107,8 @@ export function createTattoo(art, { paper = false, calm = false, depth = 0.62 } 
   }
 
   // ---- shared state of the parts, as a small texture the shaders read
-  const state = new Float32Array(64 * 4 * 4), tState = new THREE.DataTexture(state, 64, 4, THREE.RGBAFormat, THREE.FloatType);
-  const at = (id, row) => (row * 64 + id) * 4;
+  const state = new Float32Array(128 * 4 * 4), tState = new THREE.DataTexture(state, 128, 4, THREE.RGBAFormat, THREE.FloatType);
+  const at = (id, row) => (row * 128 + id) * 4;
   for (const p of parts) { state[at(p.id, 3) + 1] = p.dark || 0; p.fill = null; p.anim = null; p.flash = 0; }
   tState.needsUpdate = true;
 

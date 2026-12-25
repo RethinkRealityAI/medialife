@@ -1,0 +1,1 @@
+{"imagePath": "/labs/living-ink/targets/geisha-photo.jpg", "metadata": null, "name": "geisha-photo", "type": "PLANAR", "properties": {"left": 0, "top": 0, "width": 480, "height": 640, "isRotated": false, "originalWidth": 480, "originalHeight": 640}, "resources": {"luminanceImage": "geisha-photo.jpg", "thumbnailImage": "geisha-photo.jpg"}, "created": 0, "updated": 0}

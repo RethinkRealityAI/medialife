@@ -3,7 +3,8 @@ Each tattoo gets the same six pictures, all rendered from its crop wrapped on a 
   front  the drawing, close          wide   the whole arm from further away, softened: this is the one that works in poor light
   left / right  seen 35 degrees from the side          top / low  the two halves, for when the phone is very close
 Tattoos with more photos get extra pictures from them, other angle and other light: CROPS_DIR/<id>@<name>.png, already warped onto the
-arm as seen from `yaw`, with <id>@<name>.json {yaw, x0, boxes: {view: [x0, y0, x1, y1]}} (photos beat renders in the tests).
+arm as seen from `yaw`, with <id>@<name>.json {yaw, x0, boxes: {view: [x0, y0, x1, y1]}, soft: [views to leave unsharpened, for dim and blurry pictures]}
+(photos beat renders in the tests).
 Writes targets/<id>-<view>.json + .jpg and targets/index.json (where each picture sits on the arm, in art pixels)."""
 import sys, os, json, glob, cv2, numpy as np
 
@@ -47,7 +48,7 @@ def save(T, n, v, g):
         resources=dict(luminanceImage=name + '.jpg', thumbnailImage=name + '.jpg'), created=0, updated=0), open(f'{T}/{name}.json', 'w'))
 
 if __name__ == '__main__':
-    crops, page = sys.argv[1:3]; ids = sys.argv[3:] or ['hibiscus', 'king', 'pine', 'tri', 'sax', 'cross', 'shield', 'ribs']; T = page + '/targets'; os.makedirs(T, exist_ok=True)
+    crops, page = sys.argv[1:3]; ids = sys.argv[3:] or ['hibiscus', 'king', 'pine', 'tri', 'sax', 'cross', 'shield', 'ribs', 'geisha']; T = page + '/targets'; os.makedirs(T, exist_ok=True)
     f = T + '/index.json'; index = json.load(open(f)) if os.path.exists(f) else {}
     for n in ids:
         d = json.load(open(f'{page}/art/{n}/tattoo.json')); art = cv2.imread(f'{crops}/{n}.png'); H, W = art.shape[:2]; index[n] = {}
@@ -74,7 +75,7 @@ if __name__ == '__main__':
             index[n][v] = dict(box=box, yaw=yaw)
         for q in sorted(glob.glob(f'{crops}/{n}@*.json')):
             e = json.load(open(q)); img = cv2.imread(q[:-4] + 'png')
-            for v, box in e['boxes'].items(): save(T, n, v, lum(crop(img, e['x0'], box, skin), False)); index[n][v] = dict(box=box, yaw=e['yaw'])
+            for v, box in e['boxes'].items(): save(T, n, v, lum(crop(img, e['x0'], box, skin), v in e.get('soft', []))); index[n][v] = dict(box=box, yaw=e['yaw'])
         # test picture: the front of the arm in colour, no background
         w = float(rows(d, H)[1].max()) * 2 * 1.12; h = max(H, w * 4 / 3) if n != 'tri' else 1000; s = 1200 / h; img, ox = views[0]; cx = W / 2 if 'wrap' in d else float(np.mean(rows(d, H)[0])); M = np.float32([[s, 0, -(cx - w / 2 - ox) * s], [0, s, (1200 - H * s) / 2]])
         cv2.imwrite(f'{page}/target/{n}.jpg', cv2.warpAffine(img, M, (round(w * s), 1200), flags=cv2.INTER_AREA, borderValue=[int(v) for v in skin]), [1, 84])
