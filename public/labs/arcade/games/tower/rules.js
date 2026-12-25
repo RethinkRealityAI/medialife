@@ -8,7 +8,7 @@ export const RULE = {
   settle: 2, settleMax: 8, calm: 0.12,   // seconds after a drop, and how still the tower must be before the turn passes
   limit: 45, warn: 10, // soft turn limit (only with company)
   collapse: 3.5,       // seconds of falling before the result
-  hover: 0.85, dropFrom: 0.1,            // sim units above the resting place
+  hover: 1.3, dropFrom: 0.1,             // sim units above the resting place (high enough to see the place under it)
   firm: [6, 10, 2],    // a block that must come out: after 6 s the hand firms up, over 10 s, to twice the force (nobody gets stuck)
   leash: 1.6,          // sim units the hand can run ahead of the block
 };

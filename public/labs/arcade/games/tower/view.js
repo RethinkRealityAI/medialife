@@ -1,13 +1,17 @@
 // Teeter, every phone's side: draws the streamed tower, turns pointing / leaning / dragging into a pull, and makes it feel heavy.
-import { THREE, C, clamp, lerp, tween, flat, mesh, roundedBox, disposeTree, label, drawTex, sfx, buzz } from '../../kit.js';
-import { blocked } from './rules.js';
+import { THREE, C, clamp, lerp, ease, tween, flat, mesh, roundedBox, disposeTree, label, drawTex, sfx, buzz } from '../../kit.js';
+import { blocked, RULE } from './rules.js';
+import { sizes, T as SIM } from './physics.js';
 
 export const V = {                        // what to touch after a phone test
   L: 0.36, H: 0.072, W: 0.12,             // block, table units
   delay: 100,                             // ms behind the newest snapshot
   leash: 0.16,                            // how far the hand can run ahead of a stuck block
   turnFollow: 0.6,                        // how much turning the phone (not moving it) swings the block, 0..1
-  awayGain: 1.25,                         // finger up / down -> away / towards, compared with sideways
+  awayGain: 1.25,                         // a drag along a block that points at me, compared with one that runs across my view
+  across: 0.12, acrossMax: 0.01,          // how much of a crooked pull (sideways, up) reaches the block, and the most of it
+  tilt: 0.6,                              // an arrow that points straight at me leans down until this much of it shows (sine)
+  cueFirst: 1.6, cueAgain: 3.5,           // seconds without a touch before an easy block is pointed out
   gold: 0.45, red: 0.78,                  // strain steps
 };
 const N = 54, P = 1e4, Q = 2e3, K = 16;
@@ -71,7 +75,27 @@ function edges(l, h, w, t) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(all, 3)); g.computeBoundingSphere(); return g;
 }
 
+/** A chunky arrow along +x, tail at 0, facing +z. `grow` swells it evenly for the dark outline behind it. */
+const ARROW = 0.2;
+function arrowGeo(grow = 0) {
+  const s = 0.031, h = 0.078, l = ARROW, k = 0.098, P0 = [[0, -s], [l - k, -s], [l - k, -h], [l, 0], [l - k, h], [l - k, s], [0, s]], n = P0.length, pts = [];
+  const nor = (a, b) => { const x = b[1] - a[1], y = a[0] - b[0], d = Math.hypot(x, y); return [x / d, y / d]; };
+  for (let i = 0; i < n; i++) { const a = nor(P0[(i + n - 1) % n], P0[i]), b = nor(P0[i], P0[(i + 1) % n]), q = grow / (1 + a[0] * b[0] + a[1] * b[1]); pts.push(new THREE.Vector2(P0[i][0] + (a[0] + b[0]) * q, P0[i][1] + (a[1] + b[1]) * q)); }
+  const sh = new THREE.Shape(), u = new THREE.Vector2(), w = new THREE.Vector2(), r = 0.011 + grow * 0.6;
+  pts.forEach((p, i) => { u.copy(pts[(i + n - 1) % n]).sub(p).setLength(r).add(p); w.copy(pts[(i + 1) % n]).sub(p).setLength(r).add(p); if (i) sh.lineTo(u.x, u.y); else sh.moveTo(u.x, u.y); sh.quadraticCurveTo(p.x, p.y, w.x, w.y); }); sh.closePath();
+  const d = 0.036 + grow * 2; return new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -d / 2);
+}
+/** A pointing hand, fingertip at (72, 20) of 200 x 240: "tap here" without words. */
+function hand2d(g) {
+  const parts = [[52, 14, 40, 150], [90, 92, 36, 80], [122, 102, 34, 74], [152, 114, 30, 66], [52, 128, 130, 92]];
+  const all = (grow) => { for (const [x, y, w, h] of parts) { g.beginPath(); g.roundRect(x - grow, y - grow, w + grow * 2, h + grow * 2, Math.min(w, h) / 2 * (h > 90 && w > 90 ? 0.8 : 1) + grow); g.fill(); } g.save(); g.translate(46, 158); g.rotate(-0.62); g.beginPath(); g.roundRect(-18 - grow, -44 - grow, 36 + grow * 2, 92 + grow * 2, 18 + grow); g.fill(); g.restore(); };
+  g.fillStyle = '#0b0d10'; all(9); g.fillStyle = '#ffffff'; all(0);
+  g.strokeStyle = '#0b0d10'; g.lineWidth = 6; g.lineCap = 'round'; for (const [x, y] of [[91, 112], [124, 120], [154, 130]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 34); g.stroke(); }
+}
+const ring2d = (g) => { g.lineWidth = 26; g.strokeStyle = '#0b0d10'; g.beginPath(); g.arc(64, 64, 48, 0, 7); g.stroke(); g.lineWidth = 13; g.strokeStyle = '#ffffff'; g.beginPath(); g.arc(64, 64, 48, 0, 7); g.stroke(); };
+
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color(), _c2 = new THREE.Color(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _o = new THREE.Vector3(), _iq = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), WHITE = new THREE.Color(0xffffff);
+const _v = new THREE.Vector3(), _R = new THREE.Vector3(), _U = new THREE.Vector3(), _z = new THREE.Vector3(), _e = new THREE.Vector3(), _aq = new THREE.Quaternion(), _am = new THREE.Matrix4(), _c3 = new THREE.Vector3();
 
 export async function load() { prep(); }
 
@@ -98,6 +122,12 @@ export function createView(ctx) {
   const ropeM = solo(C.white), cyl = new THREE.CylinderGeometry(0.4, 1, 1, 10, 1).translate(0, 0.5, 0), ropeOut = mesh(cyl, new THREE.MeshBasicMaterial({ color: C.bg, side: THREE.BackSide, toneMapped: false }), { cast: false, receive: false }), ropeIn = mesh(cyl, ropeM, { cast: false, receive: false });
   const ball = new THREE.SphereGeometry(1, 16, 12), knob = mesh(ball, ropeM, { cast: false, receive: false }), knobOut = mesh(ball, ropeOut.material, { cast: false, receive: false }), pin = mesh(ball, ropeM, { cast: false, receive: false }), rope = new THREE.Group(); rope.visible = false; rope.add(ropeOut, ropeIn, knob, knobOut, pin); root.add(rope);
   const tag = label('', { h: 0.075, onTop: true }); tag.visible = false; root.add(tag);
+  // the cues that teach the game: one solid arrow (this way out, down on top, look up) and a tapping hand
+  const arrFace = solo(C.white), arrSide = solo(C.white), arr = new THREE.Group(); arr.visible = false; root.add(arr);
+  arr.add(mesh(arrowGeo(0.013), flat(C.bg, { side: THREE.BackSide }), { cast: false, receive: false }), mesh(arrowGeo(), [arrFace, arrSide], { cast: false, receive: false }));
+  const icon = (w, h, draw, order) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: drawTex(w, h, draw), transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); s.renderOrder = order; s.raycast = () => {}; s.visible = false; root.add(s); return s; };
+  const ripple = icon(128, 128, ring2d, 51), finger = icon(200, 240, hand2d, 52); finger.center.set(72 / 200, 1 - 20 / 240);
+  let tanX = 0.27, tanY = 0.5; im.onBeforeRender = (r, s, c) => { const e = c.projectionMatrix.elements; if (e[0] && e[5]) { tanX = 1 / Math.abs(e[0]); tanY = 1 / Math.abs(e[5]); } };   // how much this phone sees
 
   // -------------------------------------------------------------- streamed motion: a short history per block, drawn a little late
   const T = new Float64Array(N * K), H = new Float32Array(N * K * 7), head = new Int8Array(N), len = new Uint8Array(N), cur = new Float32Array(N * 7), spd = new Float32Array(N);
@@ -143,33 +173,74 @@ export function createView(ctx) {
 
   // -------------------------------------------------------------- state
   let g = null, hover = -1, hoverWhy = '', hoverAt = new THREE.Vector3(), pend = -1, pendT = 0, slot = 1, slotT = 0, dropped = false, lit = -1, litK = 0, hintK = null, actK = null, scoreK = null, crossK = null, meterK = null;
-  let pull = null, sideways = false, strain = 0, sendT = 0, sent = '', drag = null, scrape = 0, bucket = 0;
+  let pull = null, strain = 0, sendT = 0, sent = '', drag = null, scrape = 0, bucket = 0;
   const wantV = new THREE.Vector3(), farV = new THREE.Vector3(), local = new THREE.Vector3(), grabV = new THREE.Vector3(), slotV = new THREE.Vector3();
+  // cues: the easy block, whether I have done a whole move, how the pull is going, the arrow's size and which way it points
+  let easy = [], easySeed = null, learned = false, idleT = 0, cue = -1, cueT = 0, cueDir = 1, onIt = -1, onT = 0, arrK = 0, arrOn = false, goodT = 0, stallT = 0, prog = null, vel = 0, away = false, tip = false, tapX = null, tapY = 0;
+  const su = { x: 0, y: -1, m: 1 }, disp = new THREE.Vector3(), arrQ = new THREE.Quaternion();
   const mine = () => !!g && g.turn === ctx.me, myPick = () => mine() && g.phase === 'pick' && pend < 0, myPull = () => mine() && g.phase === 'pull' && g.held != null, myPlace = () => mine() && g.phase === 'place';
-  const hint = (t) => { if (t !== hintK) ctx.hud.hint(hintK = t); }, score = (t) => { if (t !== scoreK) ctx.hud.score(scoreK = t); }, cross = (b) => { if (b !== crossK) ctx.hud.crosshair(crossK = b); }, meter = (v) => { const k = v == null ? null : Math.round(v * 50); if (k !== meterK) { meterK = k; ctx.hud.meter(v, 'Strain'); } };
+  const hint = (t) => { if (t !== hintK) ctx.hud.hint(hintK = t); }, score = (t) => { if (t !== scoreK) ctx.hud.score(scoreK = t); }, cross = (b) => { if (b !== crossK) ctx.hud.crosshair(crossK = b); }, meter = (v) => { const k = v == null ? null : Math.round(v * 50); if (k !== meterK) { meterK = k; ctx.hud.meter(v, v > V.red ? 'Tower may fall' : v > V.gold ? 'Tower is shaky' : 'Tower is steady'); } };
   const acts = (k, list) => { if (k !== actK) { actK = k; ctx.hud.actions(list); } };
   const poseOf = (i, p, q) => { const c = i * 7; p.set(cur[c], cur[c + 1], cur[c + 2]); q.set(cur[c + 3], cur[c + 4], cur[c + 5], cur[c + 6]).normalize(); };
 
   function grab(i, at) {
     if (!myPick()) return; const why = blocked(g.layers, i);
-    if (why) { sfx.no(); buzz(20); hint('The top rows stay put'); hoverWhy = why; return; }
+    if (why) { sfx.no(); buzz(20); ctx.hud.toast('Top rows stay. Pick lower'); hoverWhy = why; idleT = 99; return; }
     pend = i; pendT = 0; grabV.copy(at); startPull(i, at); sfx.lift(); buzz(14); ctx.send({ k: 'grab', i, p: ints(at) });
   }
   const ints = (v) => [Math.round(v.x * P), Math.round(v.y * P), Math.round(v.z * P)];
-  /** Tie the grab point to this phone. */
+  /** Tie the grab point to this phone. A pull is one number: how far along the block's own length. */
   function startPull(i, at) {
-    poseOf(i, _p, _q); local.copy(at).sub(_p).applyQuaternion(_iq.copy(_q).invert()); const cam = ctx.cam();
-    pull = { id: i, start: at.clone(), pos: cam.pos.clone(), rel: at.clone().sub(cam.pos).applyQuaternion(cam.quat.clone().invert()), shift: new THREE.Vector3(), now: at.clone() };
-    wantV.copy(at); strain = 0; drag = null; sent = ''; tick0.copy(at); bucket = 0;
+    poseOf(i, _p, _q); local.copy(at).sub(_p).applyQuaternion(_iq.copy(_q).invert()); const cam = ctx.cam(), axis = new THREE.Vector3(1, 0, 0).applyQuaternion(_q).setY(0).normalize(), home = _p.clone(), r = g.rest && g.rest.find((a) => a[0] === i); if (r) home.set(r[1] / P, r[2] / P, r[3] / P);
+    pull = { id: i, start: at.clone(), pos: cam.pos.clone(), rel: at.clone().sub(cam.pos).applyQuaternion(cam.quat.clone().invert()), now: at.clone(), axis, cross: new THREE.Vector3(-axis.z, 0, axis.x), home, sh: 0, sc: 0, dir: nearEnd(axis, _p, cam.pos, local.x) };
+    wantV.copy(at); strain = 0; drag = null; sent = ''; tick0.copy(at); bucket = 0; arrOn = true; goodT = stallT = vel = 0; prog = null; tip = false;
   }
-  const tick0 = new THREE.Vector3(), lastDir = new THREE.Vector3();
+  /** Which end comes out: the one facing me, or for a block that runs across my view the end I touched. */
+  function nearEnd(axis, at, eye, touched) { const x = eye.x - at.x, z = eye.z - at.z, f = (axis.x * x + axis.z * z) / (Math.hypot(x, z) || 1); return (Math.abs(f) < 0.35 && Math.abs(touched) > 0.03 ? touched : f) < 0 ? -1 : 1; }
+  /** How direction n at point `at` looks on this screen: su = the way it runs (x right, y up), disp = n, leaning down when it would point straight at me. */
+  function look(n, at, cam) {
+    _v.copy(at).sub(cam.pos).normalize(); _R.set(1, 0, 0).applyQuaternion(cam.quat); _R.addScaledVector(_v, -_R.dot(_v)).normalize(); _U.crossVectors(_R, _v);
+    let x = n.dot(_R), y = n.dot(_U), m = Math.hypot(x, y); const s = n.dot(_v) > 0 ? 1 : -1; su.m = m;
+    if (m < V.tilt) { y = s * Math.sqrt(V.tilt * V.tilt - Math.min(x * x, V.tilt * V.tilt)); m = V.tilt; }
+    disp.copy(_R).multiplyScalar(x).addScaledVector(_U, y).addScaledVector(_v, s * Math.sqrt(Math.max(0, 1 - m * m))); su.x = x / m; su.y = y / m;
+  }
+  const tick0 = new THREE.Vector3(), lastDir = new THREE.Vector3(), slack = (v) => clamp(v * V.across, -V.acrossMax, V.acrossMax);
   function drawPull(dt) {                 // where my hand wants the grab point, this frame
-    const cam = ctx.cam(), w = wantV.copy(pull.start);
-    if (ctx.ar) { _a.copy(pull.rel).applyQuaternion(cam.quat).add(cam.pos); w.add(cam.pos).sub(pull.pos).lerp(_a, V.turnFollow); }
-    w.add(pull.shift);
-    if (!ctx.ar && !drag) { _b.copy(w).sub(pull.now).multiplyScalar(1 - Math.exp(-dt * 9)); pull.shift.sub(_b); w.sub(_b); }   // finger lifted: ease off
-    _b.copy(w).sub(pull.now); const d = _b.length(); if (d > V.leash) { _b.multiplyScalar(1 - V.leash / d); pull.shift.sub(_b); w.sub(_b); }
+    const cam = ctx.cam(), q = pull; _d.set(0, 0, 0);
+    if (ctx.ar) { _a.copy(q.rel).applyQuaternion(cam.quat).add(cam.pos); _d.copy(q.start).add(cam.pos).sub(q.pos).lerp(_a, V.turnFollow).sub(q.start); }
+    let al = _d.dot(q.axis) + q.sh; const at = _b.copy(q.now).sub(q.start).dot(q.axis);
+    if (!ctx.ar && !drag) { const k = 1 - Math.exp(-dt * 9), e = (al - at) * k; q.sh -= e; al -= e; q.sc -= q.sc * k; }   // finger lifted: ease off
+    const far = al - at; if (Math.abs(far) > V.leash) { const e = far - Math.sign(far) * V.leash; q.sh -= e; al -= e; }
+    const w = wantV.copy(q.start).addScaledVector(q.axis, al).addScaledVector(q.cross, slack(_d.dot(q.cross) + q.sc)); w.y += slack(_d.y);
     sendT += dt; if (sendT < 0.05 || g.phase !== 'pull') return; const p = ints(w), k = p.join(); if (k === sent && sendT < 0.3) return; sent = k; sendT = 0; ctx.sendFast({ k: 't', p });
+  }
+  /** Is it coming out? The arrow steps aside while it is, and returns when it stalls or goes back in. Leaves the block's pose in _p, _q. */
+  function watchPull(dt) {
+    poseOf(pull.id, _p, _q); const s = _a.copy(_p).sub(pull.home).dot(pull.axis); if (Math.abs(s) > V.L * 0.34 && s * pull.dir < 0) { pull.dir = -pull.dir; prog = null; }   // pushed out of the far side: that is the way now
+    const p = s * pull.dir; if (prog != null && dt > 0) vel += ((p - prog) / dt - vel) * (1 - Math.exp(-dt * 9)); prog = p;
+    goodT = vel > 0.03 ? goodT + dt : 0; stallT = vel < 0.012 ? stallT + dt * (vel < -0.04 ? 3 : 1) : 0;
+    if (goodT > 0.2) arrOn = false; else if (stallT > 0.8) arrOn = true;
+    const other = ctx.ar && stallT > 4 && Math.floor(stallT / 4) % 2 === 1; if (other !== tip) { tip = other; ui(); }
+  }
+  /** Bigger from afar, so it reads on a small tower too. */
+  const big = (at, cam) => clamp(0.07 * 2 * tanY * at.distanceTo(cam.pos) / ARROW, 1, 1.7);
+  /** Show the arrow at a point, along disp, its broad side to me. k = size, slide = how far it has moved out. */
+  function putArrow(at, cam, k, slide) {
+    _e.copy(at).addScaledVector(disp, slide); _z.copy(cam.pos).sub(_e); _z.addScaledVector(disp, -_z.dot(disp)); if (_z.lengthSq() < 1e-6) _z.set(0, 1, 0).applyQuaternion(cam.quat); _z.normalize();
+    arrQ.setFromRotationMatrix(_am.makeBasis(disp, _U.crossVectors(_z, disp), _z)); arr.position.copy(_e); arr.quaternion.copy(arrQ); arr.scale.setScalar(k);
+  }
+  /** Out quickly, back slowly: reads as "this way", not as a wobble. */
+  const nudge = (t) => { if (ctx.reduced) return 0.02; const p = (t * 0.8) % 1; return 0.05 * (p < 0.45 ? 1 - (1 - p / 0.45) ** 3 : 1 - ((p - 0.45) / 0.55) ** 2); };
+  /** An easy block to start with: loose, all three of its row still in, its end facing me, near the middle of my view. */
+  function findEasy() {
+    const cam = ctx.cam(); let best = -1e9; cue = -1; _iq.copy(cam.quat).invert();
+    for (let l = 1; l < g.layers.length; l++) for (const i of g.layers[l]) {
+      if (i == null || !easy[i] || blocked(g.layers, i) || g.layers[l].includes(null)) continue;
+      poseOf(i, _p, _q); _a.set(1, 0, 0).applyQuaternion(_q); const d = nearEnd(_a, _p, cam.pos, 0), x = cam.pos.x - _p.x, z = cam.pos.z - _p.z, f = Math.abs(_a.x * x + _a.z * z) / (Math.hypot(x, z) || 1);
+      _b.copy(_p).sub(cam.pos).applyQuaternion(_iq); if (_b.z > -0.05) continue; const sx = Math.abs(_b.x / _b.z) / tanX, sy = _b.y / -_b.z / tanY, v = Math.min(f, 0.85) * 2 - sx * 0.5 - Math.abs(sy) - (sx > 0.8 || Math.abs(sy) > 0.6 ? 3 : 0);
+      if (f > 0.6 && v > best) { best = v; cue = i; cueDir = d; }
+    }
+    cueT = 0;
   }
   function slotAt(ray) {                  // the free place nearest to where I point
     if (!g.slots) return -1; const f = g.slots.find(Boolean); if (!f) return -1;
@@ -184,31 +255,36 @@ export function createView(ctx) {
     if (!g) return; const p = g.turn && ctx.player(g.turn), them = p && !mine() ? p.name : '';
     score(g.left != null ? `${g.left} s left` : `${g.levels} levels`);
     if (g.phase === 'fallen') { cross(false); acts('', []); meter(null); return hint(''); }
-    if (g.phase === 'settle') { cross(false); acts('', []); meter(null); return hint('Hold your breath'); }
-    if (!mine()) { cross(false); acts('', []); if (g.phase !== 'pull') meter(null); return hint(them ? (g.phase === 'pick' ? `${them} picks a block` : g.phase === 'pull' ? `${them} is pulling` : `${them} is placing`) : ''); }
-    if (g.phase === 'pick' && pend < 0) { cross(ctx.ar); meter(null); const ok = hover >= 0 && !hoverWhy; acts('g' + (ctx.ar ? +ok : ''), ctx.ar ? [{ id: 'grab', label: 'Grab', primary: true, disabled: !ok }] : []); return hint(hover >= 0 && hoverWhy ? 'The top rows stay put' : ctx.ar ? 'Aim, then tap to grab' : 'Tap a block to grab'); }
-    if (g.phase === 'place') { cross(ctx.ar); meter(null); acts('d' + dropped, [{ id: 'drop', label: 'Drop', primary: true, disabled: dropped }]); return hint(dropped ? 'Hold your breath' : ctx.ar ? 'Aim at a slot, drop it' : 'Tap a slot, drop it'); }
-    cross(false); acts('r' + g.mine, [{ id: 'release', label: g.mine ? 'Yours now' : 'Let go', disabled: !!g.mine }]);
-    if (bucket >= 3) return hint('Easy, the tower is moving'); if (bucket === 2) return hint(g.mine ? 'Slower, it is rubbing' : 'Tight. Try another?');
-    hint(`${ctx.ar ? 'Lean back or drag' : 'Drag'} slowly ${sideways ? 'sideways' : ctx.ar ? '' : 'down'}`.trim());
+    if (g.phase === 'settle') { cross(false); acts('', []); meter(null); return hint('Wait for it to settle'); }
+    if (!mine()) { cross(false); acts('', []); if (g.phase !== 'pull') meter(null); return hint(them ? `Wait, ${them} is ${g.phase === 'pick' ? 'picking' : g.phase === 'pull' ? 'pulling' : 'placing'}` : ''); }
+    if (g.phase === 'pick' && pend < 0) { cross(ctx.ar); meter(null); const ok = hover >= 0 && !hoverWhy; acts('g' + (ctx.ar ? +ok : ''), ctx.ar ? [{ id: 'grab', label: 'Grab', primary: true, disabled: !ok }] : []); return hint(hover >= 0 && hoverWhy ? 'Top rows stay. Pick lower' : ctx.ar && ok ? '1 of 3  Tap to grab it' : '1 of 3  Tap a block'); }
+    if (g.phase === 'place') { cross(ctx.ar); meter(null); acts('d' + dropped, [{ id: 'drop', label: 'Drop', primary: true, disabled: dropped }]); return hint(dropped ? 'Wait for it to settle' : away ? '3 of 3  Look at the top' : '3 of 3  Drop it on top'); }
+    cross(false); acts('r' + g.mine, g.mine ? [] : [{ id: 'release', label: 'Let go' }]);
+    if (bucket >= 3) return hint('Slow down, it is shaking'); if (bucket === 2) return hint(g.mine ? 'Pull a little slower' : 'Too tight? Let go');
+    hint(tip ? 'Or move your phone that way' : '2 of 3  Drag along the arrow');
   }
 
   return {
     root,
     state(n, prev) {
       const first = !g || !prev, was = g; g = n;
+      if (n.seed !== easySeed) { easySeed = n.seed; easy = sizes(n.seed).map((z) => z.loose); }
+      if (was && was.turn === ctx.me && n.moves > was.moves) learned = true;
+      if (!was || was.turn !== n.turn || was.phase !== n.phase) { idleT = 0; cue = -1; }
+      if (!first && mine() && was.turn !== n.turn && n.seats.length > 1) ctx.hud.toast('Your turn');
+      const col = (ctx.player(ctx.me) || {}).color || '#ffffff'; arrFace.color.set(col); arrSide.color.set(col).multiplyScalar(0.5);
       if (n.rest && (first || !was.rest || was.moves !== n.moves || was.turn !== n.turn || was.phase !== 'pick' && n.phase === 'pick')) {   // the settled tower, sent for sure: heals anything the fast channel lost
         for (const a of n.rest) { const i = a[0]; if (!len[i]) add(a, lastT || 1, 0); else if (n.phase === 'pick') { const h = tail(i) * 7; if (Math.abs(H[h] * P - a[1]) + Math.abs(H[h + 1] * P - a[2]) + Math.abs(H[h + 2] * P - a[3]) > 12) add(a, Math.max(lastT, T[tail(i)] + 60), lastT); } }
         spd.fill(0);
       }
-      if (n.phase === 'pull') { if (pend >= 0) pend = -1; if (mine() && (!pull || pull.id !== n.held)) { poseOf(n.held, _p, _q); if (hand) _p.set(hand[1] / P, hand[2] / P, hand[3] / P); startPull(n.held, _p.clone()); } if (mine() && n.mine && was && !was.mine) { ctx.hud.toast('No going back. Pull it out'); buzz([20, 40, 20]); } } else { if (pull && pend < 0) pull = null; drag = null; hand = null; }
+      if (n.phase === 'pull') { if (pend >= 0) pend = -1; if (mine() && (!pull || pull.id !== n.held)) { poseOf(n.held, _p, _q); if (hand) _p.set(hand[1] / P, hand[2] / P, hand[3] / P); startPull(n.held, _p.clone()); } if (mine() && n.mine && was && !was.mine) { ctx.hud.toast('Keep pulling, no going back'); buzz([20, 40, 20]); } } else { if (pull && pend < 0) pull = null; drag = null; hand = null; }
       if (n.phase === 'place' && (!was || was.phase !== 'place')) { slot = n.slot; slotT = 0; dropped = false; hover = -1; if (!first) { sfx.lift(); if (mine()) buzz(20); } }
       if (n.phase === 'place' && !mine()) slot = n.slot; if (n.phase !== 'pick') hover = -1;
       if (n.phase !== 'place') dropped = false;
       if (!first && was.phase === 'settle' && n.phase === 'pick' && n.moves && was.moves === n.moves) { const top = n.layers[n.layers.length - 1].filter((x) => x != null).pop(); if (top != null) { poseOf(top, _p, _q); _p.y += 0.05; ctx.confetti.burst(_p, (ctx.player(was.turn) || {}).color || '#ffffff', 14, { speed: 0.5, up: 0.6 }); } if (mine()) sfx.turn(); }
       free.visible = ghost.visible = n.phase === 'place' && !!n.slots;
       if (free.visible) n.slots.forEach((s, k) => { if (s) { _p.set(s[0] / P, s[1] / P - V.H * 0.2, s[2] / P); _q.set(0, s[3] / Q, 0, s[4] / Q).normalize(); } free.setMatrixAt(k, _m.compose(_p, _q, _s.setScalar(s ? 1 : 1e-5))); free.instanceMatrix.needsUpdate = true; });
-      const holder = n.holder && ctx.player(n.holder); tag.visible = !!holder && n.holder !== ctx.me; if (tag.visible) tag.set(holder.name, '#0b0d10', holder.color);
+      const who = n.turn && n.turn !== ctx.me && (n.phase === 'pick' || n.holder) && ctx.player(n.turn); tag.visible = !!who; if (who) tag.set(`${who.name}'s turn`, '#0b0d10', who.color);
       if (n.phase === 'place' && n.turn) ghostFill.color.set((ctx.player(n.turn) || {}).color || '#ffffff');
       ui();
     },
@@ -230,7 +306,7 @@ export function createView(ctx) {
       if (off != null || dirty) sample(off == null ? 0 : performance.now() - off - V.delay); if (!g) return;
       if (pend >= 0 && (pendT += dt) > 1.5) { pend = -1; pull = null; ui(); }
       // ------------------------------------------------ the outline: what I point at, or what is held
-      const held = g.phase === 'pull' || g.phase === 'place' ? g.held : pend >= 0 ? pend : null, show = held != null ? held : myPick() ? hover : -1;
+      const held = g.phase === 'pull' || g.phase === 'place' ? g.held : pend >= 0 ? pend : null, show = held != null ? held : myPick() ? (hover >= 0 ? hover : cue) : -1;
       if (show !== lit) { if (lit >= 0) im.setColorAt(lit, TONES[Math.floor(hash(lit + 99) * 3)]); lit = show; litK = 0; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
       out.visible = lit >= 0;
       if (lit >= 0) {
@@ -238,14 +314,14 @@ export function createView(ctx) {
         if (litK < 1) { litK = Math.min(1, litK + dt * 7); const b = TONES[Math.floor(hash(lit + 99) * 3)]; _c.copy(b).multiplyScalar(lerp(1, bad ? 0.72 : 1.32, litK)); im.setColorAt(lit, _c); im.instanceColor.needsUpdate = true; }
       }
       // ------------------------------------------------ the pull line
-      const live = (g.phase === 'pull' && g.held != null) || (pend >= 0 && pull); rope.visible = !!live; if (tag.visible && g.held != null) { poseOf(g.held, _p, _q); tag.position.set(_p.x, _p.y + 0.11, _p.z); }
+      const live = (g.phase === 'pull' && g.held != null) || (pend >= 0 && pull); rope.visible = !!live; if (tag.visible) { if (g.held != null) { poseOf(g.held, _p, _q); tag.position.set(_p.x, _p.y + 0.11, _p.z); } else tag.position.set(0, g.layers.length * V.H + 0.12, 0); }
       if (live) {
         const me = mine() && pull, want = hand ? hand[7] / 100 : 0; strain += (want - strain) * (1 - Math.exp(-dt * 14)); if (me) drawPull(dt);
         poseOf(g.held != null ? g.held : pend, _p, _q); grabV.copy(local).applyQuaternion(_q).add(_p);
         if (!me) slotV.lerp(farV, 1 - Math.exp(-dt * 12)); else slotV.copy(wantV); if (!me && slotV.distanceToSquared(grabV) > 0.2) slotV.copy(grabV);
         const k = strain < V.gold ? strain / V.gold : 1, r = clamp((strain - V.red + 0.05) / 0.08, 0, 1); ropeM.color.copy(WHITE).lerp(_c2.set(C.gold), k * k); if (r > 0) ropeM.color.lerp(_c2.set(C.red), r);
-        // in AR my line starts at my phone; everyone else sees the short stretch between the block and the hand
-        const th = 0.0055 + strain * 0.004, end = _d.copy(slotV); if (me && ctx.ar) { const cam = ctx.cam(); end.set(0, -0.34, -0.7).applyQuaternion(cam.quat).add(cam.pos); }
+        // the short stretch between the block and the hand; mine shows only when I pull hard, and makes room for the arrow
+        const th = 0.0055 + strain * 0.004, end = _d.copy(slotV); if (me) rope.visible = arrK < 0.3 && strain > V.gold && grabV.distanceToSquared(slotV) > 0.0009;
         _a.copy(end).sub(grabV); const l = Math.max(1e-4, _a.length()); _q.setFromUnitVectors(UP, _a.divideScalar(l)); if (strain > V.red && !ctx.reduced) end.x += Math.sin(t * 90) * 0.002;
         for (const [m, w] of [[ropeOut, th + 0.0045], [ropeIn, th]]) { m.position.copy(grabV); m.quaternion.copy(_q); m.scale.set(w, l, w); }
         pin.position.copy(grabV); pin.scale.setScalar(0.014); knob.position.copy(slotV); knobOut.position.copy(slotV); knob.scale.setScalar(0.02); knobOut.scale.setScalar(0.0255);
@@ -254,6 +330,7 @@ export function createView(ctx) {
         const mv = grabV.distanceTo(tick0); if (mv > 0.014) { tick0.copy(grabV); if (mv < 0.12) { if (me) buzz(4 + b * 3); if (sfx.gate('scr', 60)) sfx.noise(0.1, 0.05 + 0.1 * b, 380, 1500 + b * 300); } }
         if (b >= 2 && sfx.gate('creak', b > 2 ? 150 : 330)) { const f = 95 + Math.random() * 60; sfx.tone(f, f * 0.8, 0.13, b > 2 ? 0.1 : 0.05, 'sawtooth'); sfx.noise(0.05, 0.06, 900, 2600); if (me && b > 2) buzz(16); }
       } else { strain = 0; bucket = 0; }
+      cues(dt, t);
       // ------------------------------------------------ the place it will go
       if (ghost.visible && g.slots && g.slots[slot]) {
         const s = g.slots[slot]; slotT += dt; _p.set(s[0] / P, s[1] / P, s[2] / P); _q.set(0, s[3] / Q, 0, s[4] / Q).normalize(); const k = slotT <= dt * 1.5 && ctx.reduced ? 1 : 1 - Math.exp(-dt * 16);
@@ -262,9 +339,11 @@ export function createView(ctx) {
     },
     pointer(e) {
       if (!g) return false;
+      if (e.type !== 'hover') { idleT = Math.min(idleT, 0); tapX = e.x; tapY = e.y; }
       if (e.type === 'hover') {
+        if (tapX == null) { tapX = e.x; tapY = e.y; } const real = ctx.ar || Math.hypot(e.x - tapX, e.y - tapY) > 10;   // in the 3D view a finger does not hover: only a mouse that moved points at anything
         if (myPick()) {
-          const i = pick(e.ray), why = i >= 0 ? blocked(g.layers, i) : ''; if (i >= 0) { hoverAt.copy(_o); ctx.aim(hoverAt); } else if (hover >= 0) ctx.aim(null);
+          const i = real ? pick(e.ray) : -1, why = i >= 0 ? blocked(g.layers, i) : ''; if (i >= 0) { hoverAt.copy(_o); ctx.aim(hoverAt); } else if (hover >= 0) ctx.aim(null);
           if (i !== hover || why !== hoverWhy) { if (i >= 0 && i !== hover && !why) buzz(3); hover = i; hoverWhy = why; litK = 0; ui(); }
         } else { if (myPlace() && !dropped && (ctx.ar || lastDir.distanceToSquared(e.ray.direction) > 1e-7)) aimSlot(slotAt(e.ray));   // a resting mouse must not undo a tap
           lastDir.copy(e.ray.direction); if (hover >= 0) { hover = -1; ctx.aim(null); } }
@@ -272,28 +351,48 @@ export function createView(ctx) {
       }
       if (e.type === 'down') { if (!myPull() || !pull) return false; const c = ctx.cam(); drag = { ...screen(e.ray, c) }; return true; }
       if (e.type === 'move' && drag && pull) {
-        const c = ctx.cam(), s = screen(e.ray, c), depth = Math.max(0.2, _a.copy(pull.now).sub(c.pos).dot(_b.set(0, 0, -1).applyQuaternion(c.quat))), dx = (s.x - drag.x) * depth, dy = (s.y - drag.y) * depth * V.awayGain; drag = s;
-        _a.set(1, 0, 0).applyQuaternion(c.quat); _a.y = 0; _a.normalize(); _b.set(_a.z, 0, -_a.x);          // right along the table, and away from me
-        pull.shift.addScaledVector(_a, dx).addScaledVector(_b, dy); return true;
+        const c = ctx.cam(), s = screen(e.ray, c), depth = Math.max(0.2, _a.copy(pull.now).sub(c.pos).dot(_b.set(0, 0, -1).applyQuaternion(c.quat))), dx = (s.x - drag.x) * depth, dy = (s.y - drag.y) * depth; drag = s;
+        look(_e.copy(pull.axis).multiplyScalar(pull.dir), pull.now, c);          // the way the arrow runs on my screen is the way the block runs
+        pull.sh += (dx * su.x + dy * su.y) * pull.dir * lerp(V.awayGain, 1, Math.min(1, su.m)); pull.sc += (dy * su.x - dx * su.y) * Math.sign(_b.copy(_U).multiplyScalar(su.x).addScaledVector(_R, -su.y).dot(pull.cross)); return true;
       }
       if (e.type === 'up' || e.type === 'cancel') { const d = !!drag; drag = null; return d; }
       if (e.type === 'tap') {
-        if (myPick()) { let i = pick(e.ray); if (i < 0 && ctx.ar && hover >= 0) { i = hover; _o.copy(hoverAt); } if (i >= 0) { hover = i; side(i); grab(i, _o.clone()); ui(); } return i >= 0; }
+        if (myPick()) { let i = pick(e.ray); if (i < 0 && ctx.ar && hover >= 0) { i = hover; _o.copy(hoverAt); } if (i >= 0) { hover = i; grab(i, _o.clone()); ui(); } return i >= 0; }
+        if (!mine() && g.turn && g.phase !== 'fallen' && g.phase !== 'settle' && pick(e.ray) >= 0) { sfx.no(); ctx.hud.toast(`Wait, it is ${(ctx.player(g.turn) || {}).name || 'their'}'s turn`); return true; }
         if (myPlace()) { const k = ctx.ar ? slot : slotAt(e.ray); if (k >= 0 && k !== slot) aimSlot(k); else if (k >= 0) drop(); return true; }
       }
       return false;
     },
     action(id, phase) {
       if (phase !== 'tap') return;
-      if (id === 'grab' && myPick() && hover >= 0) { const at = hoverAt.clone(); side(hover); grab(hover, at); ui(); }
+      if (id === 'grab' && myPick() && hover >= 0) { const at = hoverAt.clone(); grab(hover, at); ui(); }
       if (id === 'release' && myPull() && !g.mine) { ctx.send({ k: 'rel' }); pull = null; }
       if (id === 'drop') drop();
     },
     dispose() { ctx.hud.meter(null); ctx.hud.actions([]); ctx.hud.crosshair(false); ctx.aim(null); disposeTree(root); },
-    debug: { cur, get hover() { return hover; }, get pull() { return pull; }, get strain() { return strain; } },
+    debug: { cur, get hover() { return hover; }, get pull() { return pull; }, get strain() { return strain; }, get cue() { return cue; }, get arrow() { return arrK; }, su },
   };
   /** A ray as a point on this phone's screen, in tangent units: free of the phone's own movement. */
   function screen(ray, c) { _a.copy(ray.direction).applyQuaternion(_iq.copy(c.quat).invert()); return { x: _a.x / -_a.z, y: _a.y / -_a.z }; }
-  /** Does this block run across my view (so it slides out sideways)? */
-  function side(i) { poseOf(i, _p, _q); _a.set(1, 0, 0).applyQuaternion(_q); const c = ctx.cam(); _b.set(1, 0, 0).applyQuaternion(c.quat); sideways = Math.abs(_a.dot(_b)) > 0.7; }
+  /** The hand on an easy block, the arrow on a held one, the arrow over the place on top. */
+  function cues(dt, t) {
+    const pulling = pull && mine() && (g.phase === 'pull' || pend >= 0), placing = myPlace() && !dropped && g.slots && g.slots[slot], cam = pulling || placing || myPick() ? ctx.cam() : null; let want = 0;
+    if (myPick() && !learned) { idleT += dt; if (cue < 0 && idleT > (hover < 0 && g.moves < g.seats.length ? V.cueFirst : V.cueAgain)) findEasy(); if (cue >= 0 && (cueT += dt) > 6) { const c = cue; findEasy(); if (c === cue) cueT = 0; } } else cue = -1;
+    // ---- tap this one
+    const aimed = myPick() && !learned && hover >= 0 && !hoverWhy; if (hover !== onIt) { onIt = hover; onT = 0; } onT += dt;       // aiming at one already: that one, once the aim rests
+    const tap = aimed ? onT > 1.2 && idleT > V.cueFirst : cue >= 0; finger.visible = ripple.visible = tap;
+    if (tap) {
+      if (aimed) _a.copy(hoverAt); else { poseOf(cue, _p, _q); _a.set(cueDir * V.L / 2, 0, 0).applyQuaternion(_q).add(_p); } const d = _a.distanceTo(cam.pos), h = 0.2 * d * tanY, p = ctx.reduced ? 0.5 : (t * 0.75) % 1, up = ctx.reduced ? 0 : p < 0.3 ? 1 - (p / 0.3) ** 2 : p < 0.5 ? 0 : (p - 0.5) / 0.5, r = ctx.reduced ? 0.7 : p > 0.3 && p < 0.75 ? lerp(0.35, 1, ease.out((p - 0.3) / 0.45)) : 0;
+      ripple.position.copy(_a); ripple.scale.setScalar(Math.max(1e-4, r * h * 0.62)); finger.scale.set(h * 200 / 240, h, 1); finger.position.copy(_a).add(_b.set(0.16, -0.22, 0).multiplyScalar(h * (up + 0.1)).applyQuaternion(cam.quat));
+    }
+    if (pulling) {                         // ---- this way out
+      watchPull(dt); _c3.copy(pull.axis).multiplyScalar(pull.dir); _a.set(1, 0, 0).applyQuaternion(_q); _a.multiplyScalar(_a.dot(_c3) < 0 ? -V.L / 2 : V.L / 2).add(_p);
+      look(_c3, _a, cam); want = arrOn ? 1 : 0; if (arrK > 0.01 || want) putArrow(_a, cam, Math.max(1e-3, arrK * big(_a, cam)), 0.035 + nudge(t));
+    } else if (placing) {                  // ---- down on top, or where to look for it
+      const s = g.slots[slot]; _p.set(s[0] / P, s[1] / P + 0.08, s[2] / P); _b.copy(_p).sub(cam.pos).applyQuaternion(_iq.copy(cam.quat).invert());
+      const z = Math.max(0.05, -_b.z), x = _b.x / z / tanX, y = _b.y / z / tanY, out = _b.z > -0.05 || Math.max(Math.abs(x), Math.abs(y)) > (away ? 0.62 : 0.8); if (out !== away) { away = out; arrK = 0; ui(); } want = 1;
+      if (away) { const l = Math.hypot(_b.x, _b.y) || 1, dx = _b.x / l, dy = _b.y / l; disp.set(dx, dy, 0).applyQuaternion(cam.quat); _p.set(dx * tanX * 0.2, dy * tanY * 0.2, -1).multiplyScalar(0.45).applyQuaternion(cam.quat).add(cam.pos); putArrow(_p, cam, Math.max(1e-3, arrK * 0.42), nudge(t) * 0.42); } else { disp.set(0, -1, 0); const k = big(ghost.position, cam); _p.copy(ghost.position); _p.y += RULE.hover / SIM.U + V.H / 2 + 0.075 + ARROW * k; putArrow(_p, cam, Math.max(1e-3, arrK * k), nudge(t)); }
+    } else if (away) away = false;
+    if (!pulling && !placing) arrK = 0; else arrK = want ? Math.min(1, arrK + dt * (ctx.reduced ? 20 : 6)) : Math.max(0, arrK - dt * (ctx.reduced ? 20 : 5)); arr.visible = arrK > 0.01;
+  }
 }
