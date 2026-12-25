@@ -318,10 +318,13 @@ const xrReady = new Promise((ok) => (window.XR8 ? ok() : addEventListener('xrloa
 const VIEWS = PICTURE && ['front', 'wide', 'top', 'low'];      // a flat picture needs no side views; an arm uses every one
 const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
 // The more pictures the engine holds at once, the longer each one takes, and hard ones (from the side, dark and blurred) stop
-// being found at all. So while searching it takes turns: first the two or three best views of every tattoo, which find nearly
-// everything, then two tattoos at a time with all their pictures. Once it knows which tattoo it is (found or picked) it keeps to that one.
+// being found at all. So while searching it takes turns: small groups with only the best views of each tattoo, which find nearly
+// everything and so come round twice per lap, and between them the tattoos with all their pictures. Once it knows which tattoo it
+// is (found or picked) it keeps to that one. A new tattoo goes into one QUICK group and one `every` turn.
 const BEST = { ribs: ['front', 'gears', 'chest'], geisha: ['dusk', 'facew', 'side'], tri: ['low', 'sun', 'night'], shield: ['front', 'nightf', 'nightl', 'nightr'] };
-const TURNS = [(id, v) => (BEST[id] || ['front', 'wide']).includes(v), ...[['hibiscus', 'king'], ['tri', 'pine'], ['shield'], ['ribs'], ['geisha'], ['cross', 'sax']].map((two) => (id) => two.includes(id))];
+const best = (...ids) => (id, v) => ids.includes(id) && (BEST[id] || ['front', 'wide']).includes(v), every = (...ids) => (id) => ids.includes(id);
+const QUICK = [best('hibiscus', 'king', 'sax', 'cross'), best('pine', 'tri', 'shield'), best('ribs', 'geisha')];
+const TURNS = [...QUICK, every('hibiscus', 'king'), every('tri', 'pine'), every('shield'), ...QUICK, every('ribs'), every('geisha'), every('cross', 'sax')];
 let targetList = [], focus = null, turn = 0, turnAt = 0, turnFrames = 0;
 const targetSet = () => targetList.filter(({ name: n }) => { const cut = n.lastIndexOf('-'), id = n.slice(0, cut); return only || focus ? id === (only || focus) : TURNS[turn](id, n.slice(cut + 1)); });
 function load() { turnAt = performance.now(); turnFrames = 0; XR8.XrController.configure({ imageTargetData: targetSet() }); }
@@ -330,7 +333,7 @@ function aim(id) { if (only || focus === id) return; focus = id; turn = 0; load(
 let warmAt = 0;
 function warm() { const n = performance.now(); if (n - warmAt < 500) return; warmAt = n; const t = TATTOOS.find((q) => artNow[q.id] && !AR[q.id]); if (t) try { arMake(t.id); renderer.compile(AR[t.id].root, camera, scene3); } catch (e) { console.warn('warm', e); } }
 /** nothing in sight: move on to the next set once this one had a fair look */
-function search() { if (only || focus) return; warm(); if (++turnFrames >= (turn ? 14 : 30) && performance.now() - turnAt > (turn ? 600 : 1600)) { turn = (turn + 1) % TURNS.length; load(); } }
+function search() { if (only || focus) return; warm(); if (++turnFrames >= 14 && performance.now() - turnAt > 700) { turn = (turn + 1) % TURNS.length; load(); } }
 const targetData = json('./targets/index.json').then(async (t) => { targets = t; for (const id in t) for (const v in t[id]) if (VIEWS && !VIEWS.includes(v)) delete t[id][v]; targetList = await Promise.all(Object.keys(t).flatMap((id) => Object.keys(t[id]).map((v) => json(`./targets/${id}-${v}.json`)))); }); targetData.catch(() => {});
 const artNow = {};   // art that is here already: AR builds a tattoo the moment it is recognised
 async function startAR() {

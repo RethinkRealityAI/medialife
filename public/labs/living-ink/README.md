@@ -45,8 +45,10 @@ Colors the person already chose are kept, per tattoo. Quality bar (Dapo, 2026-12
 - Every tattoo has a front view, a soft far-away view (blurred on purpose: the one that still works in the dark), both sides at 35
   degrees and two close-ups. Triangle, shield, ribs and geisha also have targets cut from real photos in dim and colored light; renders alone did
   not find those.
-- The engine slows down, and misses hard views, when it holds many targets at once. So it searches in turns (`TURNS`): the best views of
-  every tattoo, then two tattoos at a time. A tattoo that was found or picked gets the camera to itself, which is the fastest.
+- The engine slows down, and misses hard views, when it holds many targets at once. So it searches in turns (`TURNS`): small groups with
+  the best views of each tattoo, twice per lap, and between them the tattoos with all their pictures. Going from eight to nine tattoos with
+  one big first group doubled the triangle's search time; this order won it back on most photos (simulator, seconds, before / after: triangle 71 to 122 / 55 to 60,
+  saxophone 72 / 27 to 31, skeleton 66 / 35, geisha 30 / 35, king 5 / 14). Once a tattoo is found or picked only its own pictures stay loaded, which takes a few seconds.
 - Dark: the Light button turns the phone's torch on where the browser allows it, and after 6 seconds the hint says what to do.
 - The camera is asked for a sharper picture than the engine asks for (`?cam=engine` for the old one).
 
