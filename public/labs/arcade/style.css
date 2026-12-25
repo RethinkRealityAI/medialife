@@ -128,3 +128,5 @@ h2{font:700 19px/1.2 "Space Grotesk",system-ui,sans-serif}
 #shot-img{display:block;max-width:100%;max-height:52vh;margin:10px auto 0;border-radius:14px}
 #flashw{position:fixed;inset:0;z-index:50;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}#flashw.on{opacity:.9;transition:none}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}#bubbles span{animation-timing-function:linear}}
+/* Netlify's preview toolbar (deploy previews only) sits on the Place button and the shutter, and swallows their taps */
+[data-netlify-deploy-id]{display:none!important}
