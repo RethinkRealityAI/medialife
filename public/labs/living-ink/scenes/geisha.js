@@ -60,6 +60,8 @@ export default function scene(k) {
 
   // ---- lids: they shut downwards from their upper edge. shut[i]: 0 = away, 1 = closed
   const shut = [0, 0], shutTo = [0, 0]; const lids = EYES.map(([, , , , , at], i) => headed('LID' + (i + 1), at, { ink: 0 }, (g, o) => { g.scale.set(1, Math.max(0.02, shut[i]), 1); g.visible = shut[i] > 0.04 && o > 0.5; }));
+  // a shut eye reads by its lash line: the lower part of the lid is painted in the liner's colour, in a soft downward curve
+  const uLash = { value: new THREE.Color() }; lids.forEach((P, i) => { const [xs, ys, r] = [[339, 886, 46], [133, 955, 34]][i]; for (const m of P.body.children) m.material.uniforms.uLash = uLash; tune(P, 'float o = clamp(uOpen', `float ex = (vArt.x - ${xs}.) / ${r}., ey = vArt.y - ${ys}. + 9. * ex * ex; c = mix(c * vec3(.86, .74, .78), uLash, smoothstep(-.8, .8, ey - 3.)); float o = clamp(uOpen`); tune(P, 'uniform float uOpen', 'uniform vec3 uLash; uniform float uOpen'); });
   // ---- her eyes turn to whoever looks: the camera is read while drawing and used on the next frame
   const inv = face.frame.matrix.clone().invert(), gaze = new THREE.Vector2(), look = new THREE.Vector2(), cam = V(0, 0, 0), seen = V(0, 0, 0.4); face.body.children[0].onBeforeRender = (r, s, c) => { group.worldToLocal(seen.copy(cam.setFromMatrixPosition(c.matrixWorld))); };
   const iris = EYES.map(([x, y, size, w, ir, , slope]) => {
@@ -162,7 +164,7 @@ export default function scene(k) {
       for (const P of all) for (const [f, w] of P.ink) f.w = w * (1 + (P.soft - 1) * smooth(0.1, 0.9, P.open));
       bow = Math.max(0, bow - dt * 0.9); wake = run(wake, alive && wake > 0 ? 1 : 0, alive ? 1.2 : 10); moveHead(t, dt);
       if (now > nextBlink) { wink(0); wink(1); nextBlink = now + 2.4 + Math.random() * 3.6; }
-      for (let i = 0; i < 2; i++) { const b = now - winkAt[i], q = b >= 0 && b < 0.34 && eyesOpen ? Math.sin(b / 0.34 * Math.PI) ** 0.6 : 0; shut[i] = Math.max(run(shut[i], shutTo[i], shutTo[i] ? 7 : eyesOpen ? 5 : 14), q); } moveEyes(t, dt); swingAll(t, dt);
+      for (let i = 0; i < 2; i++) { const b = now - winkAt[i], q = b >= 0 && b < 0.34 && eyesOpen ? Math.sin(b / 0.34 * Math.PI) ** 0.6 : 0; shut[i] = Math.max(run(shut[i], shutTo[i], shutTo[i] ? 7 : eyesOpen ? 5 : 14), q); } set(uLash.value, byName.EYE1.fill || S.liner); moveEyes(t, dt); swingAll(t, dt);
       open = run(open, openTo, 5); hole.open = sky.open > 0.3; burst = Math.max(0, burst - dt * 0.7); sun = openTo ? Math.min(1, sun + dt / 2.6) : 0; uSun.value.set(-52 + 6 * Math.sin(t * 0.4), 170 - 240 * backOut(sun), burst); uDusk.value.forEach((c, i) => set(c, S.dusk[i])); set(uDisc.value, S.sun);
       lampS = run(lampS, openTo, openTo ? 4 : 12); lampF.visible = lampS > 0.02; lampV += (-30 * lampA - 1.1 * lampV + 1.2 * soft * Math.sin(t * 1.2)) * dt; lampA += lampV * dt; lamp.rotation.z = lampA; lamp.scale.setScalar(Math.max(0.01, 0.78 * lampS));
       oV += ((oTo - uO.value) * (oTo ? 42 : 60) - oV * (oTo ? 8.5 : 16)) * Math.min(dt, 0.04); uO.value = Math.max(0, uO.value + oV * Math.min(dt, 0.04)); shadeF.visible = uO.value > 0.015; whirl = Math.max(0, whirl - dt * 0.45); shade.rotation.z += dt * (0.16 * soft + 2.6 * whirl * whirl * soft); uShade.value.forEach((c, i) => set(c, S.shade[i]));
