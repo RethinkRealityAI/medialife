@@ -239,6 +239,7 @@ function ui() {
   if (S.phase === 'lobby') lobbyCard(); if (S.phase === 'over' && S.result) resultCard(S);
   show($('o-end'), S.phase === 'play' && (table.mySeat() >= 0 || table.isHost));
   if ($('d-invite').open) inviteList(); banner(); hints(); show($('acts'), placed && S.phase === 'play' && H.acts.length > 0);
+  if (stage.mode === 'flat') { const card = $('lobby').hidden ? ($('result').hidden ? null : $('result')) : $('lobby'); stage.setInset(card ? innerHeight - card.getBoundingClientRect().top - 40 : 0); }
 }
 const SHORT = { tower: 'Teeter', hold: 'Hold It', chess: 'Chess', four: 'Four' };
 for (const id of ORDER) { const b = document.createElement('button'); b.type = 'button'; b.role = 'radio'; b.dataset.id = id; b.textContent = SHORT[id]; b.setAttribute('aria-label', meta(id).name); b.onclick = () => choose(id); $('games').append(b); }
@@ -290,8 +291,8 @@ stage.onPointer = (e) => {
 // ================================================================= the others: a little phone where theirs is, a dot where they point
 const others = new Map(), bodyG = roundedBox(0.085, 0.165, 0.014, 0.012), faceG = new THREE.PlaneGeometry(0.073, 0.148), dotG = new THREE.SphereGeometry(0.014, 16, 12);
 function phoneFor(pid) {
-  const p = table.player(pid), g = new THREE.Group(), body = mesh(bodyG, mat(C.char), { cast: false }), face = new THREE.Mesh(faceG, flat(p.color)), tag = label(p.name, { h: 0.075, color: '#0b0d10', bg: p.color }), dot = new THREE.Mesh(dotG, flat(p.color));
-  face.position.z = 0.0085; tag.position.y = 0.15; g.add(body, face, tag); g.visible = dot.visible = false; phonesG.add(g, dot);
+  const p = table.player(pid), g = new THREE.Group(), body = mesh(bodyG, mat(C.char), { cast: false }), face = new THREE.Mesh(faceG, flat(p.color)), tag = label(p.name, { h: 0.105, color: '#0b0d10', bg: p.color }), dot = new THREE.Mesh(dotG, flat(p.color));
+  face.position.z = 0.0085; tag.position.y = 0.165; g.add(body, face, tag); g.visible = dot.visible = false; phonesG.add(g, dot);
   const o = { g, face, tag, dot, to: new THREE.Vector3(), q: new THREE.Quaternion(), at: new THREE.Vector3(), seen: 0, fresh: true, name: p.name }; others.set(pid, o); return o;
 }
 function phones(a) {

@@ -7,4 +7,10 @@ import * as hold from './hold/rules.js';
 export const RULES = { chess, four, tower, hold };
 export const ORDER = ['tower', 'hold', 'chess', 'four'];
 export const meta = (id) => RULES[id].meta;
-export const loadView = (id) => import(`./${id}/view.js`);
+/** A dropped request on mobile data must not cost someone the arcade: try again, past any cached failure. */
+export async function loadView(id) {
+  for (let i = 0; ; i++) {
+    try { return await import(`./${id}/view.js${i ? `?r=${i}` : ''}`); }
+    catch (e) { if (i >= 3) throw e; console.warn('retrying', id, e.message); await new Promise((r) => setTimeout(r, 500 * (i + 1))); }
+  }
+}

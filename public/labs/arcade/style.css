@@ -106,7 +106,7 @@ h2{font:700 19px/1.2 "Space Grotesk",system-ui,sans-serif}
 #rec-prog{stroke:var(--mag);opacity:0}#b-shutter.rec #rec-prog{opacity:1}
 #b-shutter:active .core{transform:scale(.86)}#b-shutter.rec .core{fill:var(--mag);transform:scale(.55)}
 #rec-time{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--panel);padding:2px 8px;border-radius:8px;font-size:12px}
-@media (max-height:640px){#top{top:calc(64px + env(safe-area-inset-top))}#dock{gap:8px}}
+@media (max-height:640px){#top{top:calc(82px + env(safe-area-inset-top))}#dock{gap:8px}}
 @media (min-aspect-ratio:1/1) and (max-height:520px){#top{top:calc(12px + env(safe-area-inset-top))}.card{max-width:380px}#lobby,#result{position:absolute;right:calc(74px + env(safe-area-inset-right));bottom:90px;width:360px}}
 
 /* ---------------------------------------------------------------- sheets */

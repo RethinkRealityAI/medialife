@@ -155,7 +155,7 @@ export function createStage({ canvas, page = 'arcade' }) {
     get fps() { return mode === 'ar' && wh ? wh.fps : fps; },
     get canPlace() { return mode === 'ar' && state === 'placing' && aimOk && settledRun; },
     get tracking() { return tracking; },
-    preload, startAR, startFlat, setBackground, setSeatYaw, setHeight, place, move, cam, rayAt, toScreen, photo, warm, health,
+    preload, startAR, startFlat, setBackground, setSeatYaw, setHeight, setInset, place, move, cam, rayAt, toScreen, photo, warm, health,
   };
   function setState(s) { if (s === state) return; state = s; stage.onState && stage.onState(s); }
   function hint(t) { if (t === hintNow) return; hintNow = t; stage.onHint && stage.onHint(t); }
@@ -569,16 +569,20 @@ export function createStage({ canvas, page = 'arcade' }) {
   let raf = 0, flatDpr = Math.min(devicePixelRatio || 1, 2);
   function sizeFlat() {
     renderer.setPixelRatio(flatDpr); renderer.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); insetNow = -1;
     fitOrbit();
   }
-  function fitOrbit() { const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); orbit.fit = Math.max(1.22 / (tv * camera.aspect), (1.04 + 0.4 * orbit.h) / tv); if (!orbit.fitNow) orbit.fitNow = orbit.fit; }
+  let inset = 0, insetNow = -1;
+  /** How many pixels at the bottom of the 3D view a panel covers: the table moves up into what is left. */
+  function setInset(px = 0) { px = Math.min(px, innerHeight * 0.55); if (Math.abs(px - inset) < 2) return; inset = px; if (mode === 'flat') fitOrbit(); }
+  function fitOrbit() { const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), room = 1 - inset / innerHeight; orbit.fit = Math.max(1.22 / (tv * camera.aspect), (1.04 + 0.4 * orbit.h) / (tv * Math.min(1, room + 0.18))); if (!orbit.fitNow) orbit.fitNow = orbit.fit; }
   /** How tall the game on the table is (table units): the 3D view frames it. AR needs nothing. */
   function setHeight(h = 0.6) { orbit.h = clamp(h, 0.2, 1.8); orbit.y = SLAB + 0.45 * orbit.h; if (mode === 'flat') fitOrbit(); }
   function tickOrbit(dt) {
     const k = damp(two || (one && !one.own) ? 22 : REDUCED ? 14 : 5.5, dt);
     orbit.azNow += (orbit.az - orbit.azNow) * k; orbit.elNow += (orbit.el - orbit.elNow) * k; orbit.distNow += (orbit.dist - orbit.distNow) * damp(10, dt);
     orbit.fitNow += (orbit.fit - orbit.fitNow) * damp(4, dt); orbit.yNow += (orbit.y - orbit.yNow) * damp(4, dt);
+    if (Math.abs(insetNow - inset) > 0.5) { insetNow = insetNow < 0 ? inset : insetNow + (inset - insetNow) * damp(6, dt); camera.setViewOffset(innerWidth, innerHeight, 0, insetNow / 2, innerWidth, innerHeight); }
     const d = orbit.fitNow * orbit.distNow, y = orbit.yNow;
     camera.position.set(Math.sin(orbit.azNow) * Math.cos(orbit.elNow) * d, y + Math.sin(orbit.elNow) * d, Math.cos(orbit.azNow) * Math.cos(orbit.elNow) * d);
     camera.lookAt(0, y, 0); camera.updateMatrixWorld();
