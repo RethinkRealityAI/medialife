@@ -71,9 +71,10 @@ boot().catch((e) => { console.error(e); text($('b-start'), 'Reload the page'); $
 const myName = () => ($('name').value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 14) || 'Player';
 async function connect() {
   const name = myName(); let session;
-  try { session = CODE ? await joinRoom(CODE, { name }) : await openRoom({ name }); }
+  for (let i = 0; !session; i++) try { session = CODE ? await joinRoom(CODE, { name }) : await openRoom({ name }); }   // one bad request must not leave you playing alone
   catch (e) {
     if (e.code === 'gone' || e.code === 'full') throw e;
+    if (i < 3) { await new Promise((r) => setTimeout(r, 700 * (i + 1))); continue; }
     if (CODE) throw e;
     console.warn('no server', e); session = soloSession(name); toast('Offline: you can play solo', 3500);
   }
@@ -329,7 +330,7 @@ function ask(h, p, yes, onYes, no = 'Cancel', onNo) {
   $('ask-yes').onclick = () => { $('d-ask').close(); sfx.init(); onYes(); }; $('ask-no').onclick = () => { if (onNo) onNo(); }; open('d-ask');
 }
 function inviteList() { const S = table.S, key = S.players.map((p) => p.id + p.name + p.on).join(); if ($('inv-list').dataset.k === key) return; $('inv-list').dataset.k = key; $('inv-list').replaceChildren(...S.players.map((p) => { const li = document.createElement('li'), i = document.createElement('i'); i.style.background = table.player(p.id).color; li.append(i, p.id === table.me ? `${p.name} (you)` : p.on ? p.name : `${p.name} (away)`); return li; })); }
-function invite() { if (!table || table.session.solo) return toast('You\'re offline'); const url = linkFor(CODE); if ($('inv-qr').dataset.u !== url) { $('inv-qr').dataset.u = url; qrInto($('inv-qr'), url); } text($('inv-code'), CODE); inviteList(); text($('inv-share'), navigator.share ? 'Share the link' : 'Copy the link'); open('d-invite'); }
+function invite() { if (!table) return; if (table.session.solo) return ask('You\'re playing offline', 'The server couldn\'t be reached, so nobody can join this table. Check your connection and start again.', 'Try again', () => location.reload()); const url = linkFor(CODE); if ($('inv-qr').dataset.u !== url) { $('inv-qr').dataset.u = url; qrInto($('inv-qr'), url); } text($('inv-code'), CODE); inviteList(); text($('inv-share'), navigator.share ? 'Share the link' : 'Copy the link'); open('d-invite'); }
 $('b-invite').onclick = $('b-room').onclick = invite;
 $('inv-share').onclick = async () => {
   const url = linkFor(CODE);
