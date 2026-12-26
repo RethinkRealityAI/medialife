@@ -1,0 +1,1 @@
+{"imagePath": "/labs/living-ink/targets/cross-top.jpg", "metadata": null, "name": "cross-top", "type": "PLANAR", "properties": {"left": 0, "top": 0, "width": 480, "height": 640, "isRotated": false, "originalWidth": 480, "originalHeight": 640}, "resources": {"luminanceImage": "cross-top.jpg", "thumbnailImage": "cross-top.jpg"}, "created": 0, "updated": 0}

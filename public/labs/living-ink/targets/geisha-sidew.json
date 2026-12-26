@@ -1,0 +1,1 @@
+{"imagePath": "/labs/living-ink/targets/geisha-sidew.jpg", "metadata": null, "name": "geisha-sidew", "type": "PLANAR", "properties": {"left": 0, "top": 0, "width": 480, "height": 640, "isRotated": false, "originalWidth": 480, "originalHeight": 640}, "resources": {"luminanceImage": "geisha-sidew.jpg", "thumbnailImage": "geisha-sidew.jpg"}, "created": 0, "updated": 0}

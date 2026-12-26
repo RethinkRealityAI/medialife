@@ -1,5 +1,30 @@
 [
   {
+    "slug": "living-ink",
+    "title": "Living Ink",
+    "lead": "Nine real tattoos in one page. Point at one, color it with your finger, then bring it to life: petals lift off the skin, a pineapple skull puts on its shades, a brass saxophone plays, a ribcage opens on a clockwork heart, a geisha opens her eyes under a paper parasol.",
+    "url": "/labs/living-ink/",
+    "extraLinks": [
+      {
+        "label": "Test pictures",
+        "url": "/labs/living-ink/target/"
+      }
+    ],
+    "thumb": "/labs/img/living-ink.webp",
+    "alt": "Living Ink: a pineapple skull, a crowned skull and a saxophone tattoo coming off the arm in 3D",
+    "client": "MEDIALIFE",
+    "categories": [
+      "showcase",
+      "capture"
+    ],
+    "tech": [
+      "image-target"
+    ],
+    "status": "lab",
+    "year": 2026,
+    "tested": "simulator"
+  },
+  {
     "slug": "monkey-quest-hub",
     "title": "Hypergalactic Monkey Quest Hub",
     "lead": "Scan the Monkey Quest enamel pin and pick an experience: spray paint the pin as it pops out in 3D next to the Monkey Quest logo, or launch it into your room on world tracking. One session, paint carries over.",

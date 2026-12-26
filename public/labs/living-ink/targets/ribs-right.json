@@ -1,0 +1,1 @@
+{"imagePath": "/labs/living-ink/targets/ribs-right.jpg", "metadata": null, "name": "ribs-right", "type": "PLANAR", "properties": {"left": 0, "top": 0, "width": 480, "height": 640, "isRotated": false, "originalWidth": 480, "originalHeight": 640}, "resources": {"luminanceImage": "ribs-right.jpg", "thumbnailImage": "ribs-right.jpg"}, "created": 0, "updated": 0}

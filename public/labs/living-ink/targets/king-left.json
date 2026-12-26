@@ -1,0 +1,1 @@
+{"imagePath": "/labs/living-ink/targets/king-left.jpg", "metadata": null, "name": "king-left", "type": "PLANAR", "properties": {"left": 0, "top": 0, "width": 480, "height": 640, "isRotated": false, "originalWidth": 480, "originalHeight": 640}, "resources": {"luminanceImage": "king-left.jpg", "thumbnailImage": "king-left.jpg"}, "created": 0, "updated": 0}
