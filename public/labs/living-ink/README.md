@@ -25,25 +25,28 @@ Colors the person already chose are kept, per tattoo. Quality bar (Dapo, 2026-12
 - `main.js`: page logic, picker, the 3D arm stage and the AR stage. `tattoo.js`: what every tattoo shares (parts, fills, brush, undo,
   lifting pieces, sparks). `scenes/<id>.js`: looks, hints and animation of one tattoo. `tattoos.js`: the list.
 - `art/<id>/`: `parts.png` (which part each pixel belongs to), `ink.webp` (linework and shading), `tattoo.json` (part names, arm
-  outline), and for all but the hibiscus `model.glb`: the pieces in 3D. `thumbs/`: picker pictures. `targets/`: 70 image targets `<id>-<view>` and `index.json` (which piece of the art each one
+  outline), and for all but the hibiscus `model.glb`: the pieces in 3D. `thumbs/`: picker pictures. `targets/`: 72 image targets `<id>-<view>` and `index.json` (which piece of the art each one
   shows, and from what angle).
 - 3D pieces: `scripts/build-living-ink/blender/<id>.py` (run with Blender or `pip install bpy`; shared helpers in `ink3d.py`) models each piece
   straight on top of the drawing, in art pixels, and exports `P_<name>` meshes. `solid(name)` in a scene makes one swell out of the drawing, `prop(name)`
   places a loose one, `flame()` is fire. A scene that exports `model = true` leaves a clean bed in the skin under lifted pieces (`bed` sets its color).
   `hole(parts)` opens the skin itself in the shape of those
   parts, so pieces modelled below it are seen in real depth (ribs, geisha). Do not name a piece `P`. Keep a tattoo under about 60k triangles, 75 draw calls and 450 KB
-  (the geisha is the heaviest: about 75k, 93 and 520 KB). `scenes/wrap.js` bends modelled pieces round the arm (ribs, geisha). A drawing can have up to 127 parts.
+  (the geisha and the pineapple are the heaviest: both about 75k triangles; geisha 93 draw calls and 520 KB, pineapple 50 and 290 KB). `scenes/wrap.js` bends modelled pieces round the arm (ribs, geisha). A drawing can have up to 127 parts.
 - `scripts/build-living-ink/clean.py` rounds the part edges and cleans the linework of a tattoo cut from a photo; run it after `cut.py`.
 - `scenes/pine.js` edits the shader of `solid()` by its text: if you change that shader, look for `pine: the solid shader changed` in the console.
 - While the camera searches, `warm()` builds the other tattoos one by one, so finding one does not stutter.
 - `scripts/build-living-ink/geisha.py` draws that tattoo's parts and linework by hand as smooth curves over the photos (they were too soft to cut from); `blender/geisha.py` models from the same curves.
+- `scripts/build-living-ink/pine.py` does the same for the pineapple skull (2026-12-26): 19 leaves, 35 scales, 13 teeth a row, traced over one clean picture merged from Dapo's four
+  sharper photos (`python3 pine.py OUT CROPS`, reads `CROPS/pine2x.png`, which stays out of the repo). `blender/pine.py` imports the same outlines. The first version was cut from a
+  tilted photo, so its proportions were off.
 - To add a tattoo: `scripts/build-living-ink/` (outlines in `parts.py`, then `cut.py`, then `targets.py`), a scene, a line in
   `tattoos.js`. The hibiscus was cut by the older crop.py, seg.py, bake.py. No source photo is in the repo, and none may be: they show
   other people and a card with a name.
 
 ## Finding the tattoo quickly
 - Every tattoo has a front view, a soft far-away view (blurred on purpose: the one that still works in the dark), both sides at 35
-  degrees and two close-ups. Triangle, shield, ribs and geisha also have targets cut from real photos in dim and colored light; renders alone did
+  degrees and two close-ups. Triangle, shield, ribs, geisha and pineapple also have targets cut from real photos in dim and colored light; renders alone did
   not find those.
 - The engine slows down, and misses hard views, when it holds many targets at once. So it searches in turns (`TURNS`): small groups with
   the best views of each tattoo, twice per lap, and between them the tattoos with all their pictures. Going from eight to nine tattoos with
@@ -73,4 +76,6 @@ Colors the person already chose are kept, per tattoo. Quality bar (Dapo, 2026-12
   seconds when it is not picked first; picked, a few seconds. `SURE` in `main.js` makes the pictures cut from that side win over the front view.
 - Round 5 (geisha sleeve): found on all four real photos, lined up on them, and found again at half the light with a slight blur, a few seconds each when picked. All other tattoos
   still found. Very dark and badly blurred together is still missed. The scaled creature on her kimono is left out on purpose (Dapo).
+- Round 6 (pineapple rebuilt from four sharper photos): picked, found on all four in 1 to 3 seconds and lined up, also at a quarter of the light; not picked, about 20 seconds in the slow
+  simulator, the older dim photo included. All other tattoos still found.
 - **Not tested:** the eight new tattoos and how smoothly their 3D pieces run, the Light button and the sharper camera on a real phone or a real arm.

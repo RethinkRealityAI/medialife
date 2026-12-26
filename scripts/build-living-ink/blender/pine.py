@@ -1,11 +1,12 @@
 """Pineapple skull: everything that comes out of the pine drawing, plus its props. Run: python3 scripts/build-living-ink/blender/pine.py
-Writes art/pine/model.glb, art/pine/rig.js (where every leaf and scale is held, so the scene can move them one by one) and redraws
-art/pine/parts.png + the boxes in tattoo.json from the same outlines, so the flat colouring and the solids share clean edges.
+The outlines, leaves, scales and teeth are the ones traced in ../pine.py (run that first), so the flat drawing and the solids share their edges.
+Writes art/pine/model.glb and art/pine/rig.js (where every leaf and scale is held, so the scene can move them one by one).
 
 All pieces are held at one point, (CX, HY) in the art, and wrap round the arm: z = 0 is the skin at that point."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ink3d import *
-reset(); A = Art('pine'); H, W = A.h, A.w; HY = 1000; D = .62; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+import importlib.util as _iu; _sp = _iu.spec_from_file_location('pine_art', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../pine.py')); T2 = _iu.module_from_spec(_sp); _sp.loader.exec_module(T2)
+reset(); A = Art('pine'); H, W = A.h, A.w; HY = 743; D = .62; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
 
 # ------------------------------------------------------------------ the arm under the drawing (same sums as tube() and surf() in tattoo.js)
 E = np.float32(A.def_['edges']); ys = np.arange(H); eL, eR = np.interp(ys, E[:, 0], E[:, 1]), np.interp(ys, E[:, 0], E[:, 2]); ARMC, ARMA = (eL + eR) / 2, (eR - eL) / 2 + 8; CX = float(ARMC[HY])
@@ -53,38 +54,30 @@ def normals(o, Z, s=3):
 solidify = mesh
 
 # ------------------------------------------------------------------ the outlines, traced over the drawing
-CAP = curve([(157, 870), (168, 810), (163, 740), (190, 690), (260, 665), (345, 655), (430, 632), (500, 606), (590, 604), (680, 622), (735, 650), (780, 690), (800, 760), (800, 850), (805, 940), (806, 1000)], 8, False)
-HEM = [(786, 1012), (752, 1000), (740, 968), (712, 962), (690, 988), (670, 1002), (645, 982), (616, 958), (592, 985), (566, 1000), (548, 965), (526, 942), (508, 960), (487, 968), (466, 955), (447, 947), (428, 978), (411, 1010), (390, 990), (366, 974), (343, 1004), (317, 1022), (297, 1004), (277, 993), (252, 1012), (229, 1028), (200, 1000), (172, 962), (158, 910)]
-CAP = np.concatenate([CAP, np.float32(HEM)])
-SKULL = curve([(216, 900), (204, 960), (197, 1040), (194, 1120), (202, 1200), (206, 1262), (228, 1304), (233, 1340), (229, 1400), (238, 1462), (264, 1492), (300, 1482), (352, 1500), (400, 1514), (455, 1520), (510, 1517), (560, 1506), (612, 1484), (654, 1494), (692, 1440), (705, 1385), (708, 1340), (765, 1292), (789, 1240), (787, 1170), (788, 1080), (772, 1000), (742, 900)])
-EYEL = curve([(218, 1165), (222, 1118), (250, 1098), (320, 1090), (395, 1096), (440, 1112), (453, 1145), (442, 1200), (424, 1240), (395, 1268), (350, 1287), (300, 1278), (250, 1246), (228, 1212)])
-EYER = curve([(511, 1160), (512, 1120), (540, 1096), (600, 1080), (675, 1077), (740, 1088), (768, 1110), (779, 1150), (775, 1200), (752, 1245), (710, 1280), (640, 1300), (580, 1282), (544, 1245), (522, 1200)])
-EGL = curve([(222, 1180), (252, 1160), (330, 1158), (420, 1161), (437, 1180), (425, 1210), (380, 1226), (330, 1231), (280, 1226), (238, 1210)]); EGR = curve([(519, 1185), (550, 1166), (620, 1159), (700, 1160), (750, 1168), (752, 1196), (722, 1220), (670, 1236), (620, 1238), (565, 1227), (530, 1210)])
-NOSE = curve([(458, 1266), (490, 1264), (506, 1290), (511, 1335), (526, 1380), (520, 1415), (495, 1438), (456, 1428), (425, 1440), (398, 1418), (389, 1380), (412, 1345), (430, 1300)])
-CHL = curve([(254, 1334), (270, 1326), (291, 1345), (303, 1385), (297, 1430), (286, 1462), (268, 1466), (255, 1440), (250, 1390)]); CHR = curve([(610, 1395), (640, 1360), (678, 1346), (686, 1365), (680, 1410), (668, 1446), (644, 1476), (618, 1470), (607, 1435)])
-TU = curve([(268, 1497), (300, 1480), (352, 1498), (400, 1512), (455, 1520), (510, 1515), (560, 1504), (612, 1483), (650, 1497), (638, 1540), (616, 1584), (560, 1600), (510, 1604), (455, 1607), (400, 1604), (345, 1594), (310, 1572), (276, 1542)]); TL = curve([(318, 1584), (345, 1596), (400, 1606), (455, 1609), (510, 1606), (560, 1602), (616, 1587), (622, 1606), (596, 1650), (540, 1660), (455, 1665), (375, 1655), (330, 1622)])
-JAW = curve([(212, 1492), (222, 1560), (262, 1634), (340, 1703), (400, 1719), (465, 1724), (560, 1702), (640, 1652), (695, 1590), (721, 1545), (716, 1510), (707, 1501), (685, 1535), (640, 1588), (616, 1600), (560, 1604), (455, 1610), (345, 1598), (310, 1585), (285, 1560), (272, 1515), (262, 1489), (235, 1482)])
+CAP, SKULL, EYEL, EYER, NOSE, TU, TL, JAW, RAML, RAMR, CVL, CVR = [T2.curve(getattr(T2, n)).astype(np.float32) for n in 'CAP SKULL EYEL EYER NOSE TU TL JAW RAML RAMR CVL CVR'.split()]
+EGL, EGR = [[T2.curve(q).astype(np.float32) for q in g] for g in ((T2.EGL, T2.EGL2), (T2.EGR, T2.EGR2))]
 
 # ------------------------------------------------------------------ height maps (z of the front, model px)
-dCap = dist(fill(CAP), 2); dSk = dist(fill(SKULL), 2.5); mJaw = fill(JAW) | fill(TL); RAMR = curve([(690, 1560), (716, 1520), (738, 1440), (752, 1345), (756, 1262), (738, 1240), (716, 1262), (708, 1400), (690, 1480), (655, 1560)]); RAML = curve([(212, 1500), (204, 1440), (207, 1370), (214, 1290), (228, 1250), (258, 1262), (262, 1400), (268, 1500), (266, 1560)]); mJawAll = mJaw | fill(RAMR) | fill(RAML); dJ = dist(mJawAll, 2.5)
+dCap = dist(fill(CAP), 2); dSk = dist(fill(SKULL), 2.5); mJaw = fill(JAW) | fill(TL); mJawAll = mJaw | fill(RAMR) | fill(RAML); dJ = dist(mJawAll, 2.5)
 head = fill(CAP) | fill(SKULL) | fill(TU) | mJaw; dHead = dist(head, 4); form = rise(dHead, 190, 118)
-arch = lambda x: 118 - 95 * (1 - np.sqrt(np.clip(1 - ((x - 458) / 232.) ** 2, .02, 1)))          # how far the teeth stand out
+arch = lambda x: 120 - 95 * (1 - np.sqrt(np.clip(1 - ((x - 436) / 218.) ** 2, .02, 1)))          # how far the teeth stand out
+meet = lambda x: np.interp(x, [246, 262, 316, 366, 433, 503, 560, 606, 622], [1290, 1298, 1328, 1354, 1372, 1353, 1326, 1300, 1290]); under = lambda x: np.interp(x, [q[0] for q in T2.LOWER], [q[1] + q[3] * .45 for q in T2.LOWER])   # where the rows of teeth meet, and where the lower gums start
 Zs = AZ + np.minimum(form, rise(dSk, 100, 140)) + 14
-Zs += bump(490, 1020, 230, 110, 18) + ridge([(214, 1118), (250, 1086), (320, 1072), (400, 1078), (452, 1106)], 26, 30) + ridge([(512, 1104), (560, 1076), (640, 1060), (720, 1066), (776, 1100)], 26, 30) + bump(482, 1125, 34, 40, 10)
-Zs += ridge([(481, 1130), (478, 1200), (468, 1255)], 22, 26) + ridge([(222, 1262), (262, 1296), (330, 1314), (380, 1345)], 24, 32) + ridge([(778, 1262), (722, 1300), (640, 1326), (585, 1362)], 24, 34) + bump(458, 1470, 190, 62, 34)
-for i in range(-4, 5): Zs += bump(460 + 185 * math.sin(math.radians(16 * i)), 1494 - 26 * (i / 4) ** 2, 13, 34, 9)            # tooth roots
+Zs += bump(460, 775, 230, 90, 18) + ridge([(204, 880), (240, 842), (310, 818), (390, 811), (442, 836)], 24, 30) + ridge([(478, 840), (520, 806), (590, 794), (670, 795), (738, 838)], 24, 30) + bump(462, 850, 34, 34, 10)
+Zs += ridge([(462, 870), (458, 930), (450, 985)], 22, 26) + ridge([(204, 1026), (250, 1050), (310, 1056), (362, 1082)], 22, 32) + ridge([(764, 1006), (716, 1046), (640, 1052), (580, 1080)], 22, 34) + bump(440, 1215, 190, 52, 34)
+for x, y, w, h in T2.UPPER: Zs += bump(x, y - h - 8, w * .8, 26, 9)            # tooth roots
 def sink(poly, floor, soft, lip=9, extra=0):
     """carve a hole with steep sides down to the arm + floor"""
     global Zs; d = dist(fill(poly), 2); Zs = Zs + lip * np.exp(-((d + 9) / 10) ** 2); k = step(-3, soft, d); Zs = Zs * (1 - k) + (AZ + floor + extra) * k
-for e, g in ((EYEL, EGL), (EYER, EGR)): dg = dist(fill(g), 3); sink(e, 14, 22, extra=rise(np.maximum(dg, 0), 34, 26))
-sink(NOSE, 26, 17, 6, ridge([(468, 1300), (462, 1380), (457, 1432)], 9, 42)); sink(CHL, 30, 16, 3); sink(CHR, 34, 16, 3)
-crack = ridge([(706, 1010), (690, 1035), (702, 1052), (682, 1076)], 3.4, 9) + ridge([(702, 1052), (722, 1062)], 3, 7) + ridge([(262, 1040), (276, 1056), (268, 1074)], 3, 7); Zs -= crack
+for e, g in ((EYEL, EGL), (EYER, EGR)): dg = dist(fill(g[0]) | fill(g[1]), 3); sink(e, 14, 22, extra=rise(np.maximum(dg, 0), 34, 26))
+sink(NOSE, 26, 17, 6, ridge([(448, 1015), (446, 1090), (441, 1165)], 9, 42)); sink(CVL, 24, 13, 4); sink(CVR, 26, 13, 4)
+crack = ridge([(650, 742), (636, 768), (648, 784), (630, 806)], 3.4, 9) + ridge([(648, 784), (668, 794)], 3, 7) + ridge([(262, 800), (276, 815), (268, 832)], 3, 7); Zs -= crack
 Zs = blur(Zs, 1.6)
-capform = AZ + rise(dCap, 150, 128) + 24 + bump(480, 830, 260, 150, 24)
-ZsH = np.where(yy < 1060, np.where(dSk > -4, Zs, -1e3), -1e3); Zp = blur(np.where(yy > 880, np.maximum(capform, blur(np.where(dSk > 6, Zs, capform), 9) + 16), capform), 5); Zp = np.where(dCap > 0, Zp, AZ + 24)
-hemcut = blur(rise(np.clip(dCap, -5, 40), 16, 16) - 16, 1) * (yy > 880)
-Zj = AZ + np.minimum(rise(dist(head | mJawAll, 4), 190, 118), rise(dJ, 52, 104)) * .94 + ridge([(300, 1662), (380, 1700), (458, 1706), (545, 1692), (630, 1640)], 26, 20) + bump(458, 1700, 60, 26, 14); Zj = np.where(yy < 1580, np.minimum(Zj, AZ + 62 + 60 * step(1500, 1590, yy)), Zj)
-Zj = np.where(yy < 1400, np.minimum(Zj, AZ + 62 - 44 * step(1400, 1310, yy)), Zj); gum = step(1628, 1600, yy) * np.exp(-((xx - 460) / 150) ** 4); Zj = np.minimum(Zj, 1e3 * (1 - gum) + (arch(xx) - 14) * gum); Zj = blur(Zj, 2)
+capform = AZ + rise(dCap, 150, 128) + 24 + bump(470, 600, 260, 130, 24)
+Zp = blur(np.where(yy > 650, np.maximum(capform, blur(np.where(dSk > 6, Zs, capform), 9) + 16), capform), 5); Zp = np.where(dCap > 0, Zp, AZ + 24)
+hemcut = blur(rise(np.clip(dCap, -5, 40), 16, 16) - 16, 1) * (yy > 665)
+Zj = AZ + np.minimum(rise(dist(head | mJawAll, 4), 190, 118), rise(dJ, 52, 104)) * .94 + ridge([(296, 1452), (370, 1492), (440, 1499), (520, 1486), (600, 1430)], 26, 20) + bump(440, 1494, 60, 24, 14); Zj = np.where(yy < 1340, np.minimum(Zj, AZ + 62 + 60 * step(1255, 1345, yy)), Zj)
+Zj = np.where(yy < 1190, np.minimum(Zj, AZ + 62 - 44 * step(1190, 1090, yy)), Zj); gum = step(14, -14, yy - under(xx)) * step(236, 262, xx) * step(636, 612, xx); Zj = np.minimum(Zj, 1e3 * (1 - gum) + (arch(xx) - 14) * gum); Zj = blur(Zj, 2)
 
 # ------------------------------------------------------------------ skull, teeth, jaw
 o = use(relief('skull', Zs, dSk, AZ - 26, 4.5), 'S', '@.matte', 4800, 180); normals(o, Zs, 2)
@@ -99,44 +92,35 @@ def ellip(name, c, r, rot=0, tilt=0, p=.62, n=(10, 7)):
         for i in range(nu): a, b_ = j * nu + i, j * nu + (i + 1) % nu; F.append((a, b_, b_ + nu, a + nu))
     for i in range(nu): F.append((q - 2, (i + 1) % nu, i)); F.append((q - 1, (nv - 2) * nu + i, (nv - 2) * nu + (i + 1) % nu))
     V = [(x * r[0] * (1 + .12 * y * tilt), y * r[1], z * r[2]) for x, y, z in V]; o = mesh(name, V, F); o.rotation_euler = (0, rot, 0); o.location = c; return o
-for k in range(10):
-    ph = math.radians(16 * k - 72); s = math.sin(ph); x = 460 + 187 * s; h = 47 - 9 * s * s; w = 27 * math.cos(ph) + 5.5; y = 1556 - 34 * s * s + (2 if k % 3 else -3)
-    use(ellip('tu', (x, -y, float(arch(x)) - 10), (min(w, 26.5), h, 23), ph * .75, 1), 'S', '#ffc233.metal' if k == 6 else 'TU.shiny', None, 60)
-for k in range(9):
-    ph = math.radians(16.5 * k - 66); s = math.sin(ph); x = 466 + 158 * s; h = 33 - 6 * s * s; w = 23 * math.cos(ph) + 4.5; y = 1630 - 24 * s * s + (1.5 if k % 2 else -1.5)
-    use(ellip('tl', (x, -y, float(arch(x)) - 17), (min(w, 22), h, 20), ph * .75, -1), 'J', 'TL.shiny', None, 60)
-mouth = fill(curve([(262, 1500), (300, 1478), (455, 1505), (612, 1478), (655, 1498), (640, 1590), (600, 1668), (455, 1690), (330, 1665), (282, 1590)])); dM = dist(mouth, 2); Zm = np.maximum(np.minimum(arch(xx) - 44, 200), AZ + 14).astype(np.float32) - 46 * step(1585, 1635, yy)
-use(relief('mouth', Zm, dM, AZ - 20, 9), 'S', '#34101f.matte', 420, 40)
+for g, name, piece, back, sz, tilt in ((T2.UPPER, 'tu', 'S', 10, 23, 1), (T2.LOWER, 'tl', 'J', 17, 20, -1)):
+    for k, (x, y, w, h) in enumerate(g):
+        ph = math.asin(max(-.9, min(.9, (x - 434) / 200)))
+        use(ellip(name, (x, -y, float(arch(x)) - back), (w / max(math.cos(ph), .6) * .98, h, sz), ph * .8, tilt), piece, '#ffc233.metal' if (name, k) == ('tu', 9) else name.upper() + '.shiny', None, 60)
+mouth = fill(curve([(256, 1262), (285, 1214), (360, 1256), (435, 1274), (520, 1254), (598, 1214), (612, 1300), (590, 1358), (510, 1396), (430, 1422), (350, 1400), (280, 1350)])); dM = dist(mouth, 2); Zm = np.maximum(np.minimum(arch(xx) - 44, 200), AZ + 14).astype(np.float32) - 46 * step(10, 55, yy - meet(xx))
+use(relief('mouth', Zm, dM, AZ - 20, 8), 'S', '#34101f.matte', 420, 40)
 o = use(relief('jaw', Zj, dJ, AZ - 26, 5), 'J', 'JAW.matte', 1500, 180); normals(o, Zj, 2)
-use(ellip('tongue', (462, -1618, 62), (92, 30, 26), 0, 0, .9, (14, 8)), 'J', '#ef5a7a.gloss', None, 60)
+use(ellip('tongue', (434, -1392, 62), (84, 24, 26), 0, 0, .9, (14, 8)), 'J', '#ef5a7a.gloss', None, 60)
 
 # ------------------------------------------------------------------ the pineapple: a body, and one plump thorny scale on every drawn diamond
 Zcap = Zp + hemcut
 o = use(relief('cap', Zcap, dCap, np.where(yy > 1500, AZ, AZ - 26).astype(np.float32), 6), 'CAP', '@.matte', 1100, 180); normals(o, Zcap, 3)
-#         x    y    half w, half h, the drawn part it belongs to (None: the nearest one)
-SC = [(229, 966, 48, 62, 'S11'), (320, 962, 47, 62, 'S10'), (406, 952, 44, 62, 'S12'), (256, 884, 48, 60, 'S9'), (392, 868, 50, 58, 'S8'), (487, 906, 44, 62, 'S7'), (584, 872, 50, 62, 'S6'), (568, 944, 44, 58, 'S13'), (664, 940, 48, 64, 'S14'), (752, 948, 46, 62, 'S16'),
-      (728, 846, 48, 60, 'S15'), (652, 796, 48, 60, 'S5'), (570, 752, 46, 58, 'S4'), (482, 806, 48, 58, None), (397, 768, 48, 58, 'S3'), (318, 838, 48, 60, 'S2'), (224, 800, 42, 50, 'S1'), (318, 742, 42, 48, None), (482, 706, 48, 54, 'S20'), (566, 660, 46, 50, 'S17'), (654, 678, 46, 58, 'S18'), (728, 728, 46, 62, 'S19'),
-      (492, 632, 36, 34, None), (408, 690, 40, 42, None)]
 gy, gx = np.gradient(blur(Zp, 9)); ARC = np.cumsum(np.sqrt(1 + np.minimum(gx, 9) ** 2), 1)                 # how far along the fruit's skin each pixel is
 def along(x, y): return float(ARC[int(y), int(min(max(x, 0), W - 1))])
-for x, y, w, h, _ in list(SC):                                                                              # carry the pattern on round both sides, where the drawing stops
-    if y < 690 or any(abs(q[1] - y) < 48 and q[0] - x < -8 for q in SC): continue
-    for n in (1, 2, 3):
-        X = int(np.searchsorted(ARC[int(y)], along(x, y) - n * 90))
-        if X > 160: SC.append((X, y, 46, 58, None))
-for y, us in ((948, (142, 234)), (888, (97, 188, 280)), (830, (142, 234)), (772, (97, 188, 280)), (714, (142, 234))):
-    for u in us:
-        X = int(np.searchsorted(ARC[y], along(728, y) + u))
-        if X < 802: SC.append((X, y, 48, 60, None))
-part = A.part; named = [(i, s) for i, s in enumerate(SC) if s[4]]
-def owner(i): return SC[i][4] or min(named, key=lambda q: math.hypot(q[1][0] - SC[i][0], q[1][1] - SC[i][1]))[1][4]
-rigS, polyS = [], []; gy, gx = np.gradient(blur(Zp, 14)); US = [along(q[0], q[1]) for q in SC]
-def cell(i, n=12, gap=2.6):
+SC = [(x, y, min(max((along(x + w, y) - along(x - w, y)) / 2, w), 54), h) for x, y, w, h in T2.SCALES]     # widths measured on the round fruit, not on the flat drawing
+OWN = [f'S{i + 1}' for i in range(len(SC))]; US = [along(q[0], q[1]) for q in SC]
+for j, y in enumerate((470, 520, 570, 620, 670, 722, 772)):                                                  # carry the pattern on down both side walls, which the drawing does not show
+    row_ = [(u - q[2], u + q[2], i) for i, (u, q) in enumerate(zip(US, SC)) if abs(q[1] - y) < 40 and i < len(OWN)]
+    for sgn, (u, i) in ((-1, min((a, i) for a, b, i in row_)), (1, max((b, i) for a, b, i in row_))):
+        for n in range(3):
+            q = u + sgn * (12 + 60 * n + 10 * (j % 2)); X = int(np.searchsorted(ARC[y], q))
+            if 3 < X < W - 3 and dCap[y, X] > .6: SC.append((X, y, 42, 40)); OWN.append(OWN[i])
+part = A.part; rigS = []; gy, gx = np.gradient(blur(Zp, 14)); US = [along(q[0], q[1]) for q in SC]
+def cell(i, n=18, gap=1.4):
     """a diamond with soft corners, pushed in where its neighbours start"""
-    x, y, w, h, _ = SC[i]; out = []
+    x, y, w, h = SC[i]; out = []
     for k in range(n):
-        a = k / n * 2 * math.pi; c, s = math.cos(a), math.sin(a); e = 1.1; r = 1.13 / ((abs(c) / w) ** e + (abs(s) / h) ** e) ** (1 / e)
-        for j, (X, Y, W2, H2, _) in enumerate(SC):
+        a = k / n * 2 * math.pi; c, s = math.cos(a), math.sin(a); e = 1.2; r = 1.34 / ((abs(c) / w) ** e + (abs(s) / h) ** e) ** (1 / e)
+        for j, (X, Y, W2, H2) in enumerate(SC):
             if j == i: continue
             f = lambda q: ((abs(q * c) / w) ** e + (abs(q * s) / h) ** e) ** (1 / e) - ((abs(US[i] + q * c - US[j]) / W2) ** e + (abs(y + q * s - Y) / H2) ** e) ** (1 / e)
             if f(r) > 0:
@@ -145,9 +129,9 @@ def cell(i, n=12, gap=2.6):
                 r = min(r, lo)
         r = max(r - gap, 8); out.append((c * r, s * r))
     return np.float32(out)
-for i, (x, y, w, h, _) in enumerate(SC):
-    P = cell(i); x_, y_ = int(min(max(x, 0), W - 1)), int(y); N = Vector((-gx[y_, x_], gy[y_, x_], 1)).normalized(); z0 = float(blur(Zp, 6)[y_, x_]); T = Vector((1, 0, 0)); T = (T - N * T.dot(N)).normalized(); B = N.cross(T); org = Vector((x, -y, z0 - 6)); size = min(w, h) / 46; n = len(P); polyS.append(P * (T.x, 1) + (x, y))
-    rings = [(1, -22), (1, 9), (.9, 21), (.5, 31), (.2, 35)]; V, F = [], []
+for i, (x, y, w, h) in enumerate(SC):
+    P = cell(i); x_, y_ = int(min(max(x, 0), W - 1)), int(y); N = Vector((-gx[y_, x_], gy[y_, x_] * .35, 1)).normalized(); z0 = float(blur(Zp, 6)[y_, x_]); T = Vector((1, 0, 0)); T = (T - N * T.dot(N)).normalized(); B = N.cross(T); org = Vector((x, -y, z0 - 6)); size = min(w, h) / 46; n = len(P)
+    rings = [(1, -22), (1, 5), (.95, 15), (.8, 25), (.5, 32), (.2, 35)]; V, F = [], []
     for k, z in rings:
         for px, py in P:
             V.append(org + (T * float(px) + B * float(-py)) * k + N * (z * size))
@@ -155,41 +139,46 @@ for i, (x, y, w, h, _) in enumerate(SC):
     for j in range(m - 1):
         for k in range(n): a, b = j * n + k, j * n + (k + 1) % n; F.append((a, a + n, b + n, b))
     for k in range(n): F.append(((m - 1) * n + k, len(V) - 1, (m - 1) * n + (k + 1) % n))
-    use(solidify('scale', V, F), 'SC', '@.shiny', None, 44)
+    use(solidify('scale', V, F), 'SC', '@.shiny', None, 62)
     # the thorn: a little curved claw growing out of the lower half and hooking up
     L = 30 * size; V, F = [], []; sec = 4; st = 4
     for j in range(st):
-        t = j / (st - 1); r = 11 * size * (1 - t) ** .8 + .4; c = org + B * (-h * .16 + L * (.1 * t + .95 * t * t)) + N * ((27 + 34 * t - 10 * t * t) * size)
+        t = j / (st - 1); r = 11 * size * (1 - t) ** .8 + .4; c = org + B * (-h * .1 + L * (.1 * t + .95 * t * t)) + N * ((27 + 34 * t - 10 * t * t) * size)
         for k in range(sec): a = k / sec * 2 * math.pi; V.append(c + T * (math.cos(a) * r * 1.25) + (B * math.sin(a) + N * 0) * r)
     for j in range(st - 1):
         for k in range(sec): a, b = j * sec + k, j * sec + (k + 1) % sec; F.append((a, b, b + sec, a + sec))
     F.append(tuple(range(sec))[::-1]); F.append(tuple((st - 1) * sec + k for k in range(sec)))
     use(solidify('thorn', V, F), 'SC', '$thorn.plain', None, 50)
-    rigS.append([x, y, round(z0 - 6, 1), *[round(v, 3) for v in N], part[owner(i)]['id']])
+    rigS.append([x, y, round(z0 - 6, 1), *[round(v, 3) for v in N], part[OWN[i]]['id']])
 
 # ------------------------------------------------------------------ the crown: every drawn leaf as a thick, folded, pointed blade, and more of them behind and in front
-#       part   half w  points of its spine from root to tip: x, y, height off the skin           tier (0 = opens first)  drawn?
-LV = [('P1', 47, [(398, 285, 44), (396, 200, 66), (401, 120, 84), (402, 52, 96)], 0, 1), ('P2', 38, [(400, 282, 48), (345, 228, 74), (285, 182, 86), (224, 128, 98)], 1, 1), ('P4', 40, [(420, 290, 48), (462, 240, 74), (484, 190, 86), (483, 128, 100)], 1, 1), ('P4', 33, [(425, 292, 54), (485, 278, 78), (540, 262, 84), (588, 222, 98)], 1, 1), ('P3', 32, [(405, 292, 56), (345, 278, 78), (275, 262, 80), (200, 266, 90)], 1, 1),
-      ('P5', 48, [(436, 372, 60), (360, 360, 92), (270, 346, 92), (182, 362, 96)], 2, 1), ('P10', 44, [(442, 380, 60), (510, 368, 92), (595, 345, 92), (677, 308, 100)], 2, 1), ('P6', 47, [(440, 462, 70), (350, 466, 104), (225, 458, 100), (106, 483, 96)], 3, 1), ('P11', 54, [(434, 462, 70), (530, 456, 104), (655, 452, 100), (764, 474, 92)], 3, 1),
-      ('P7', 47, [(446, 552, 82), (350, 560, 116), (225, 544, 108), (104, 564, 96)], 4, 1), ('P12', 56, [(420, 552, 82), (530, 560, 118), (670, 552, 112), (788, 616, 92)], 4, 1), ('P8', 44, [(392, 622, 92), (310, 642, 124), (190, 636, 112), (117, 708, 92)], 5, 1), ('P9', 40, [(372, 660, 108), (300, 692, 134), (222, 712, 126), (176, 790, 104)], 6, 1),
-      # in front, curling towards you; these close the bare strip down the middle
-      ('P10', 30, [(424, 330, 74), (430, 282, 110), (444, 238, 132), (462, 196, 144)], 1, 0), ('P6', 34, [(430, 440, 84), (418, 388, 124), (400, 338, 148), (376, 288, 160)], 2, 0), ('P11', 38, [(438, 545, 96), (446, 482, 138), (462, 424, 164), (490, 366, 176)], 3, 0), ('P7', 36, [(430, 622, 110), (412, 566, 152), (384, 512, 176), (346, 462, 186)], 4, 0), ('P12', 34, [(452, 628, 112), (490, 582, 152), (536, 540, 174), (590, 506, 184)], 4, 0),
-      # behind, filling between the tiers
-      ('P2', 30, [(400, 330, 30), (340, 322, 52), (285, 312, 60), (232, 300, 72)], 1, 0), ('P4', 32, [(430, 340, 30), (500, 322, 52), (570, 300, 60), (634, 266, 74)], 1, 0), ('P11', 36, [(430, 430, 40), (540, 420, 66), (640, 404, 72), (738, 380, 84)], 2, 0), ('P5', 34, [(430, 430, 40), (330, 424, 66), (240, 412, 72), (158, 408, 82)], 2, 0), ('P7', 34, [(430, 520, 50), (330, 520, 78), (220, 508, 80), (128, 518, 84)], 3, 0), ('P12', 38, [(430, 520, 50), (560, 514, 78), (680, 510, 80), (790, 536, 84)], 3, 0),
-      # small ones hanging over the fruit
-      ('P8', 26, [(402, 640, 122), (366, 664, 150), (330, 692, 154), (296, 738, 146)], 6, 0), ('P9', 26, [(440, 640, 126), (428, 672, 156), (410, 702, 162), (384, 738, 158)], 6, 0), ('P11', 26, [(486, 628, 124), (494, 656, 154), (498, 684, 160), (494, 716, 158)], 6, 0), ('P12', 28, [(540, 612, 118), (572, 632, 148), (604, 654, 154), (628, 690, 148)], 6, 0), ('P11', 26, [(620, 600, 104), (668, 612, 132), (708, 634, 134), (738, 676, 122)], 6, 0)]
-rigL, polyL = [], []
-for i, (p, w, pts, tier, drawn) in enumerate(LV):
-    Q = np.float32([(x, y, float(armz(x, y)) + z) for x, y, z in pts]); S = curve(Q, 3, False); n = len(S); V, F = [], []; edge = [[], []]
+RISE = [(46, 74, 88, 98), (48, 78, 88, 100), (62, 96, 98, 100), (72, 106, 104, 98), (58, 106, 110, 98), (52, 112, 118, 106), (50, 120, 132, 118)]                      # height off the skin along the spine, by tier
+def blade(poly, S, j):
+    """how far the drawn outline is to the left and right of the spine there"""
+    a, b = S[max(j - 1, 0)], S[min(j + 1, len(S) - 1)]; t = (b - a)[:2]; t = t / max(np.linalg.norm(t), 1e-6); nrm = np.float32([t[1], -t[0]]); out = []; P = poly; Q = np.roll(P, -1, 0); d = Q - P; o = P - S[j, :2]
+    den = nrm[0] * d[:, 1] - nrm[1] * d[:, 0]; den = np.where(np.abs(den) < 1e-9, 1e-9, den); u = (o[:, 0] * d[:, 1] - o[:, 1] * d[:, 0]) / den; v = (o[:, 0] * nrm[1] - o[:, 1] * nrm[0]) / den; hit = u[(v >= 0) & (v <= 1)]
+    return [float(min(hit[hit > 0], default=1)), float(min(-hit[hit < 0], default=1))]
+LV = [(n, T2.curve(o).astype(np.float32), None, [(x, y, z) for (x, y), z in zip(sp, RISE[t])], t, 1) for n, k, t, o, sp in T2.LEAVES]
+#       behind, filling between the tiers, for when you look from the side: colour of leaf, half width, spine with height
+LV += [(n, None, w, q, t, 0) for n, w, q, t in (
+      ('L4', 24, [(450, 236, 24), (400, 218, 44), (355, 204, 52), (306, 200, 60)], 1), ('L5', 26, [(470, 262, 24), (530, 244, 44), (580, 230, 52), (630, 222, 60)], 1), ('L6', 26, [(460, 306, 28), (390, 290, 50), (320, 276, 58), (246, 268, 66)], 2), ('L7', 28, [(480, 320, 28), (560, 300, 50), (630, 286, 60), (700, 294, 66)], 2),
+      ('L8', 28, [(460, 360, 34), (370, 346, 58), (280, 336, 66), (200, 346, 72)], 3), ('L9', 28, [(560, 380, 40), (640, 356, 66), (700, 360, 72), (742, 400, 70)], 3), ('L13', 26, [(420, 410, 60), (330, 402, 84), (250, 400, 88), (180, 430, 80)], 4), ('L2', 20, [(476, 190, 20), (466, 140, 40), (446, 100, 56), (424, 70, 66)], 0), ('L3', 20, [(490, 190, 20), (506, 140, 40), (526, 104, 56), (540, 76, 66)], 0))]
+rigL = []; Zfruit = blur(Zp, 4) - AZ
+for i, (p, poly, w, pts, tier, drawn) in enumerate(LV):
+    Q = np.float32([(x, y, float(armz(x, y)) + (max(z, float(Zfruit[int(y), int(x)]) + (30 + 5 * tier if drawn else 8)) if dCap[int(y), int(x)] > 4 else z)) for x, y, z in pts]); S = curve(Q, 5, False); n = len(S); V, F = [], []
+    if poly is not None: wide = np.float32([blade(poly, S, j) for j in range(n)]); wide = np.minimum(wide, 64); wide = cv2.GaussianBlur(wide, (1, 0) if False else (1, 5), 0); wide[-1] = .6
     for j in range(n):
         t = j / (n - 1); c = Vector((float(S[j, 0]), -float(S[j, 1]), float(S[j, 2]))); a, b = S[max(j - 1, 0)], S[min(j + 1, n - 1)]; T = Vector((float(b[0] - a[0]), -float(b[1] - a[1]), float(b[2] - a[2]))).normalized(); side = Vector((T.y, -T.x, 0)).normalized(); N = side.cross(T).normalized(); N = -N if N.z < 0 else N
-        hw = w * min(1, .5 + 1.9 * t) * (1 - t ** 2.3) ** .8 + .6; g = hw * .36; th = 5 + 13 * (1 - t); edge[0].append((c.x - side.x * hw, -(c.y - side.y * hw))); edge[1].append((c.x + side.x * hw, -(c.y + side.y * hw)))
-        for u, v in ((-1, g), (0, 0), (1, g), (.55, g * .3 - th), (0, -th - 3), (-.55, g * .3 - th)): V.append(c + side * (u * hw) + N * v)
+        if poly is None: hr = hl = w * min(1, .5 + 1.9 * t) * (1 - t ** 2.3) ** .8 + .6
+        else: hl, hr = [float(v) * min(1, .35 + 3 * t) for v in wide[j]]                                      # narrow at the root, which tucks in under the leaf above
+        th = 5 + 11 * (1 - t); gl, gr = hl * .3, hr * .3
+        for u, v in ((-hr, gr), (-hr * .5, gr * .22), (0, 0), (hl * .5, gl * .22), (hl, gl), (hl * .55, gl * .3 - th), (0, -th - 3), (-hr * .55, gr * .3 - th)): V.append(c + side * -u + N * v)
+    m = 8
     for j in range(n - 1):
-        for k in range(6): a, b = j * 6 + k, j * 6 + (k + 1) % 6; F.append((a, b, b + 6, a + 6))
-    F.append(tuple(range(6))[::-1]); F.append(tuple((n - 1) * 6 + k for k in range(6)))
-    use(solidify('leaf', V, F), 'CR', '@.plain', None, 34); mid = np.mean([tuple(v) for v in V], 0); d = Q[-1] - Q[0]
-    rigL.append([*[round(float(v), 1) for v in (Q[0][0], Q[0][1], Q[0][2])], round(float(d[0]), 1), round(float(-d[1]), 1), part[p]['id'], tier, drawn, *[round(float(v), 1) for v in mid]]); polyL.append((p, np.float32(edge[0] + edge[1][::-1]), drawn, tier))
+        for k in range(m): a, b = j * m + k, j * m + (k + 1) % m; F.append((a, b, b + m, a + m))
+    F.append(tuple(range(m))[::-1]); F.append(tuple((n - 1) * m + k for k in range(m)))
+    use(solidify('leaf', V, F), 'CR', '@.plain', None, 40); mid = np.mean([tuple(v) for v in V], 0); d = Q[-1] - Q[0]
+    rigL.append([*[round(float(v), 1) for v in (Q[0][0], Q[0][1], Q[0][2])], round(float(d[0]), 1), round(float(-d[1]), 1), part[p]['id'], tier, drawn, *[round(float(v), 1) for v in mid]])
 
 # ------------------------------------------------------------------ the shades (origin = the bridge of the nose)
 def lens(cx, w, h, flip): P = np.float32([(-.5, -.40), (-.36, -.5), (0, -.52), (.36, -.5), (.5, -.42), (.5, -.12), (.4, .26), (.18, .49), (-.1, .5), (-.36, .3), (-.49, -.02)]); P[:, 0] *= flip; return curve(P * (w, h) + (cx, 0))
@@ -252,20 +241,8 @@ for o, *_ in __import__('ink3d')._tagged:                                       
     if any(v.normal.length < .5 for v in o.data.vertices): bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces or v.normal.length < .5], context='VERTS'); bm.to_mesh(o.data); bm.free(); print('cleaned', o.name)
 export('pine')
 
-# ------------------------------------------------------------------ the rig, and the flat drawing's parts from the same outlines
+# ------------------------------------------------------------------ the rig
 js = lambda a: json.dumps(a, separators=(',', ':'))
-SEAT = (497, 1168); gyv, gxv = np.where(fm > 0); need = Zs[np.clip(gyv - G0[1] + SEAT[1], 0, H - 1), np.clip(gxv - G0[0] + SEAT[0], 0, W - 1)] - BEND(gxv - G0[0]); k = int(need.argmax()); print('glasses must sit at', need.max(), 'touching', gxv[k] - G0[0], gyv[k] - G0[1]); seat = [*SEAT, round(float(np.percentile(need, 99.7)) + 15, 1)]      # just clear of the brow
+SEAT = (468, 914); gyv, gxv = np.where(fm > 0); need = Zs[np.clip(gyv - G0[1] + SEAT[1], 0, H - 1), np.clip(gxv - G0[0] + SEAT[0], 0, W - 1)] - BEND(gxv - G0[0]); k = int(need.argmax()); print('glasses must sit at', need.max(), 'touching', gxv[k] - G0[0], gyv[k] - G0[1]); seat = [*SEAT, round(float(np.percentile(need, 99.7)) + 15, 1)]      # just clear of the brow
 open(A.dir + '/rig.js', 'w').write('// Written by scripts/build-living-ink/blender/pine.py. HOLD: the art pixel every piece hangs from. LEAVES: root x, y, z, direction x, up, part id, tier, drawn?, middle x, up, z. SCALES: x, y, z, normal, part id. SEAT: where the shades rest. Art pixels.\n'
     + f'export const HOLD = [{CX:.2f}, {HY}];\nexport const LEAVES = {js(rigL)};\nexport const SCALES = {js(rigS)};\nexport const SEAT = {js(seat)};\n')
-lab = np.zeros((H, W), np.uint8); ids = {n: p['id'] for n, p in part.items()}
-fill(CAP, lab, ids['SKIN'])
-for i, P in enumerate(polyS): fill(P, lab, ids[owner(i)])
-lab[fill(CAP) == 0] = 0; sk = fill(SKULL); sk[fill(CAP) > 0] = 0; lab[sk > 0] = ids['BONE']
-for n, p in (('EYEL', EYEL), ('EGL', EGL), ('EYER', EYER), ('EGR', EGR), ('NOSE', NOSE), ('CHL', CHL), ('CHR', CHR), ('JAW', JAW), ('TU', TU), ('TL', TL)): fill(p, lab, ids[n])
-for p, P, dr, t in polyL:
-    if dr: fill(P, lab, ids[p])
-cv2.imwrite(A.dir + '/parts.png', lab, [cv2.IMWRITE_PNG_COMPRESSION, 9]); T = json.load(open(A.dir + '/tattoo.json'))
-for p in T['parts']:
-    m = lab == p['id']; yv, xv = np.where(m); n, L, st, ce = cv2.connectedComponentsWithStats(m.astype(np.uint8)); big = 1 + int(st[1:, 4].argmax()); d = cv2.distanceTransform((L == big).astype(np.uint8), cv2.DIST_L2, 5); _, _, _, mp = cv2.minMaxLoc(d); cx, cy = int(ce[big][0]), int(ce[big][1]); p['c'] = [cx, cy] if lab[cy, cx] == p['id'] else list(mp); p['box'] = [int(xv.min()), int(yv.min()), int(xv.max()) + 1, int(yv.max()) + 1]
-json.dump(T, open(A.dir + '/tattoo.json', 'w'), separators=(',', ':'))
-

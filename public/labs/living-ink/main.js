@@ -23,7 +23,7 @@ const PICTURE = params.has('picture');
 // simulator against known angles (README): turn the tattoo this much further and sink it a little, slip at 30 deg 8 px -> 2 px.
 // The small triangle is nearly flat on the arm, so it needs none of that turn.
 /** pictures that only match from their own side: when one of these is seen, it knows better than the front view how the arm is turned (below 0: only when nothing else is seen) */
-const SURE = { 'ribs-gears': 0.4, 'ribs-gearw': 0.3, 'geisha-facew': 0.2, 'geisha-side': 0.05, 'geisha-sidew': 0.05, 'geisha-pins': 0.05, 'geisha-left': -0.2, 'geisha-right': -0.2, 'geisha-top': -0.4 };
+const SURE = { 'ribs-gears': 0.4, 'ribs-gearw': 0.3, 'geisha-facew': 0.2, 'geisha-side': 0.05, 'geisha-sidew': 0.05, 'geisha-pins': 0.05, 'geisha-left': -0.2, 'geisha-right': -0.2, 'geisha-top': -0.4, 'pine-left': -0.35, 'pine-right': -0.35 };
 // Neither do the geisha's side pictures, which were taken from their own side to begin with.
 const TURN = (t) => (PICTURE || t.id === 'tri' || (t.id === 'geisha' && SURE[t.name] > 0) ? 0 : 0.8), SINK = PICTURE ? 0 : 0.008;
 const GRACE_MS = 120, STALE_MIN = 120, STALE_MAX = 300, DRAW_DPR = Math.min(devicePixelRatio || 1, parseFloat(params.get('dpr')) || 1);
@@ -321,7 +321,7 @@ const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + ' ' + 
 // being found at all. So while searching it takes turns: small groups with only the best views of each tattoo, which find nearly
 // everything and so come round twice per lap, and between them the tattoos with all their pictures. Once it knows which tattoo it
 // is (found or picked) it keeps to that one. A new tattoo goes into one QUICK group and one `every` turn.
-const BEST = { ribs: ['front', 'gears', 'chest'], geisha: ['dusk', 'facew', 'side'], tri: ['low', 'sun', 'night'], shield: ['front', 'nightf', 'nightl', 'nightr'] };
+const BEST = { ribs: ['front', 'gears', 'chest'], geisha: ['dusk', 'facew', 'side'], tri: ['low', 'sun', 'night'], pine: ['front', 'wide', 'duskw'], shield: ['front', 'nightf', 'nightl', 'nightr'] };
 const best = (...ids) => (id, v) => ids.includes(id) && (BEST[id] || ['front', 'wide']).includes(v), every = (...ids) => (id) => ids.includes(id);
 const QUICK = [best('hibiscus', 'king', 'sax', 'cross'), best('pine', 'tri', 'shield'), best('ribs', 'geisha')];
 const TURNS = [...QUICK, every('hibiscus', 'king'), every('tri', 'pine'), every('shield'), ...QUICK, every('ribs'), every('geisha'), every('cross', 'sax')];

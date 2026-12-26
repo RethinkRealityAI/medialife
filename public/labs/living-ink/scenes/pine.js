@@ -21,7 +21,7 @@ export const looks = {
     leaf: '#4fbfa0', leaf2: '#a8dc9a', ground: '#e0705c', scale: '#ffd56a', bone: '#fff4ea', socket: '#a83a6a', glow: '#ff9ab8', tooth: '#ffffff', EYEL: '#a03a6e', EYER: '#a03a6e', NOSE: '#a03a6e', CHL: '#f08a9a', CHR: '#f08a9a',
     frame: '#5cc4f5', rivet: '#fff6df', thorn: '#d8604e', flesh: '#ffe89a', rind: '#ffa07a', juice: '#ff8fa8', um1: '#ff8a8a', um2: '#fff4ea', lens: ['#5a4bb0', '#f27a9e', '#ffb58a', '#fff0a8', '#38306e'] },
 };
-const INK = '#26101d', [HX, HY] = HOLD, GOLD = [540, 1538, 138];
+const INK = '#26101d', [HX, HY] = HOLD, GOLD = [503, 1326, 140];
 
 // ---------------------------------------------------------------- shader pieces
 const PATCH = (src, from, to) => { if (!src.includes(from)) console.warn('pine: the solid shader changed, missing', from); return src.replace(from, to); };
@@ -50,7 +50,7 @@ export default function scene(k) {
   const px = (x, y, z = 0) => V((x - HX) * U, (HY - y) * U, z * U + flatter(x, y)), FLAT = Math.abs(flatter(HX + 300, HY)) > 0.001;
 
   // ---------------------------------------------------------------- the head: one body made of five solids that nod together
-  let yaw = 0, yawTo = 0, landAt = -9, laughAt = -9, dipAt = -9, shades = 0; const NECK = px(HX, 1330, -120), hq = new THREE.Quaternion(), he = new THREE.Euler(), hp = V(0, 0, 0);
+  let yaw = 0, yawTo = 0, landAt = -9, laughAt = -9, dipAt = -9, shades = 0; const NECK = px(HX, 990, -120), hq = new THREE.Quaternion(), he = new THREE.Euler(), hp = V(0, 0, 0);
   const since = (t0) => k.now - t0;
   const beat = (t) => Math.pow(0.5 + 0.5 * Math.sin(t * 3.1), 2);
   const laugh = () => { const a = since(laughAt); return a > 0 && a < 1.7 ? Math.min(1, a * 8) * Math.min(1, (1.7 - a) * 2.5) : 0; };
@@ -73,6 +73,7 @@ export default function scene(k) {
     for (let i = 0; i < p.count; i++) { const q = key(i); ks.push(q); const a = map.get(q) || [0, 0, 0]; a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); map.set(q, a); }
     for (let i = 0; i < p.count; i++) { const a = map.get(ks[i]), l = Math.hypot(...a) || 1; out.set([a[0] / l, a[1] / l, a[2] / l], i * 3); } g.setAttribute('aSN', new THREE.BufferAttribute(out, 3)); return ks;
   }
+  const ID = (n) => byName[n].id, notBone = `id < ${ID('BONE')}. - .5 || (id > ${ID('CHR')}.5 && uPart < .5)`;
   const inkC = { value: new THREE.Color().setRGB(...hex(INK)) };
   /** rig: { cells: [{ piv, dir, pid }], of(x, y, z of a component's middle in art px) -> cell }. line: width of the ink line in art px */
   function dress(body, { line = 5, rig = null, skip = [], uOpen, keep = 0 } = {}) {
@@ -94,8 +95,8 @@ export default function scene(k) {
       let fs = PATCH(mat.fragmentShader, 'uFin.w * smoothstep(.12, .5, vFront)', `max(${keep.toFixed(2)} * uFin.w, 1. - smoothstep(.15, .85, vO)) * smoothstep(.12, .5, vFront)`); fs = PATCH(fs, 'float o = clamp(uOpen, 0., 1.),', 'float o = vO,'); fs = PATCH(fs, 'uniform float uOpen, uPart;', `uniform float uOpen, uPart; varying float vO; ${rig ? 'varying float vPid;' : ''}`);
       fs = 'float gRise = 0.;\n' + PATCH(PATCH(fs, '.74 + .75 * shade', '.74 + .75 * min(shade, mix(1., .35, gRise))'), 'vec3 v = normalize(-vP)', 'gRise = smoothstep(.15, .85, vO); vec3 v = normalize(-vP)');   // where solid black ink has melted there is nothing left to shine through
       if (rig) fs = PATCH(fs, 'float id = uPart;', 'float id = vPid;');
-      else fs = PATCH(fs, 'vec4 k = partColour(', 'if (id < 33.5 || (id > 41.5 && uPart < .5)) id = 34.; vec4 k = partColour(');       // bone that reaches under the fruit stays bone
-      mat.fragmentShader = body === P.body ? PATCH(fs, 'if (id < 33.5 || (id > 41.5 && uPart < .5)) id = 34.;', 'if (id < 12.5 || id > 33.5 || uBare > .5) id = 13.;').replace('varying float vO;', 'varying float vO; uniform float uBare;') : fs;
+      else fs = PATCH(fs, 'vec4 k = partColour(', `if (${notBone}) id = ${ID('BONE')}.; vec4 k = partColour(`);       // bone that reaches under the fruit stays bone
+      mat.fragmentShader = body === P.body ? PATCH(fs, `if (${notBone}) id = ${ID('BONE')}.;`, `if (id < ${ID('SKIN')}. - .5 || id > ${Math.max(...SCALES.map((c) => c[6]))}.5 || uBare > .5) id = ${ID('SKIN')}.;`).replace('varying float vO;', 'varying float vO; uniform float uBare;') : fs;
       if (!line || skip.includes(mi)) return;
       const hull = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uOpen: uOpen || { value: 1 }, uW: { value: line * U }, uC: inkC, ...(uni || {}) },
         vertexShader: `${rig ? RIG_HEAD(n) : ''} attribute vec3 aFlat, aSN; uniform float uOpen, uW; void main(){ ${rig ? RIG_BODY : 'vec3 rp = position;'} float o = clamp(uOpen, 0., 1.)${rig ? ' * cs.x' : ''}; vec3 q = mix(aFlat, rp, o); q.z += rp.z * max(uOpen - 1., 0.) * 1.4; q += ${rig ? 'turn(cq, aSN) * min(1., cs.y * 1.5)' : 'aSN'} * uW * smoothstep(.1, .7, o); gl_Position = o < .08 ? vec4(2., 2., 2., 1.) : projectionMatrix * modelViewMatrix * vec4(q, 1.); }`,
@@ -138,7 +139,7 @@ export default function scene(k) {
   /** clear of the head in front, close to the skin behind */
   const loop = (ang, y, gap, out = V(0, 0, 0)) => k.around(y, ang, gap, out);
   const RN = 150, rib = (() => {
-    const pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40, a = -1.15 - t * Math.PI * 2 * 1.62, dip = Math.exp(-(((a + Math.PI * 2) / 1.5) ** 2)); pts.push(loop(a, 985 + 780 * smooth(0, 0.46, t) - 1050 * smooth(0.5, 1, t), 0.011 + 0.012 * dip + 0.004 * Math.sin(t * 9))); }
+    const pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40, a = -1.15 - t * Math.PI * 2 * 1.62, dip = Math.exp(-(((a + Math.PI * 2) / 1.5) ** 2)); pts.push(loop(a, 740 + 740 * smooth(0, 0.46, t) - 980 * smooth(0.5, 1, t), 0.011 + 0.012 * dip + 0.004 * Math.sin(t * 9))); }
     const cv = new THREE.CatmullRomCurve3(pts), g = new THREE.TubeGeometry(cv, RN, 1, 9, false), n = g.attributes.position.count, ax = new Float32Array(n * 3), at = new Float32Array(n), p = V(0, 0, 0); for (let i = 0; i < n; i++) { const j = Math.floor(i / 10); cv.getPointAt(j / RN, p); p.toArray(ax, i * 3); at[i] = j / RN; } g.setAttribute('aAx', new THREE.BufferAttribute(ax, 3)); g.setAttribute('aT', new THREE.BufferAttribute(at, 1));
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...juiceU, uH: { value: 0 }, uE: { value: 0 }, uTime: { value: 0 } }, side: THREE.DoubleSide,
       vertexShader: 'attribute vec3 aAx; attribute float aT; uniform float uH, uE, uTime; varying vec3 vN, vP; void main(){ float a = uH - aT, b = aT - uE, r = smoothstep(0., .018, a) * smoothstep(0., .22, b) * (.0026 + .0016 * exp(-a * a * 900.) + .0009 * sin(aT * 70. - uTime * 9.) * smoothstep(0., .1, a)); r *= step(0., a) * step(0., b); vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(aAx + normal * r, 1.); vP = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: JUICE_FRAG })); m.frustumCulled = false; m.visible = false; k.group.add(m); return { m, cv, at: -9 }; })();
@@ -153,11 +154,11 @@ export default function scene(k) {
   { const lines = slices[0].g.children.slice(2); for (const s of slices.slice(1)) for (const l of lines) s.g.add(new THREE.Mesh(l.geometry, l.material)); }
   let sliceAt = -1;
   // ---------------------------------------------------------------- the cocktail umbrella, stuck in the fruit
-  const umb = new THREE.Group(), umbIn = k.prop('UMB'); umb.add(umbIn); dress(umbIn, { line: 4, skip: [2, 3] }); umb.position.copy(px(196, 905, 20)); umb.quaternion.setFromUnitVectors(UP, V(-0.62, 0.62, 0.5).normalize()); umb.visible = false; P.inner.add(umb); let umbAt = -1, us = 0;
+  const umb = new THREE.Group(), umbIn = k.prop('UMB'); umb.add(umbIn); dress(umbIn, { line: 4, skip: [2, 3] }); umb.position.copy(px(206, 650, 20)); umb.quaternion.setFromUnitVectors(UP, V(-0.62, 0.62, 0.5).normalize()); umb.visible = false; P.inner.add(umb); let umbAt = -1, us = 0;
 
   // ---------------------------------------------------------------- visitors
   const flies = makeButterflies(k, [0.084, -0.052]), n0 = k.group.children.length; for (const g of k.group.children.slice(n0 - 2)) bakeCreature(g, g.children.filter((c) => c.isGroup));
-  const bird = makeBird(k, [[402, 170, 0.75, 0.35], [250, 640, -0.95, 0.35], [690, 480, 0.8, 0.3], [700, 1000, 0.95, 0.2]]); { const g = k.group.children[k.group.children.length - 1]; bakeCreature(g, g.children.filter((c) => c.isGroup)); }
+  const bird = makeBird(k, [[503, 150, 0.75, 0.35], [220, 480, -0.95, 0.35], [650, 300, 0.8, 0.3], [690, 740, 0.95, 0.2]]); { const g = k.group.children[k.group.children.length - 1]; bakeCreature(g, g.children.filter((c) => c.isGroup)); }
 
   // ---------------------------------------------------------------- the big moment and the small ones
   const HOPS = 0.72; let dropAt = -1, hopAt = -9, nextShow = 1e9;
@@ -167,31 +168,31 @@ export default function scene(k) {
   }
   function ripple(x, y, force = 1) { for (const c of scales) k.later(Math.hypot(c.x - x, c.y - y) / 760, () => { c.pv += 0.075 * force; c.v += 3.2 * force; }); }
   return {
-    mid: [480, 830], hint: ['Tap the fruit or a leaf', 'Tap the skull'],
+    mid: [470, 600], hint: ['Tap the fruit or a leaf', 'Tap the skull'],
     begin() {
-      k.spread(480, 830, 0, 1.7); k.later(0.9, () => k.emit('mandala'));
+      k.spread(470, 600, 0, 1.7); k.later(0.9, () => k.emit('mandala'));
       k.later(1.0, () => { k.setOpen(P, 1, 0.9); k.setOpen(SC, 1, 0.05); }); k.later(1.25, () => k.wave());
-      for (const c of scales) { c.s = c.v = c.push = c.pv = 0; c.to = 0; k.later(1.35 + Math.hypot(c.x - 480, c.y - 830) / 420, () => { c.to = 1; c.v = 3; }); }
+      for (const c of scales) { c.s = c.v = c.push = c.pv = 0; c.to = 0; k.later(1.35 + Math.hypot(c.x - 470, c.y - 600) / 420, () => { c.to = 1; c.v = 3; }); }
       k.later(1.2, () => { k.setOpen(CR, 1, 0.05); k.emit('wave'); }); for (const l of leaves) { l.o = 0; leafTo(l, 1, 1.15, 1.75 + l.tier * 0.17 + (l.drawn ? 0 : 0.22) + (l.d.x > 0 ? 0.07 : 0)); }
       for (let i = 0; i < 4; i++) k.later(1.9 + i * 0.3, () => k.emit('bloom', 'BEAD'[i]));
       k.later(2.55, () => { k.setOpen(S, 1, 0.95); k.setOpen(J, 1, 0.95, 0.08); }); k.later(3.25, () => { dipAt = k.now; }); twinkle(...GOLD, 3.75);
-      k.later(4.05, () => { dropAt = k.now; shades = 1; }); k.later(4.05 + HOPS, splash); k.later(4.95 + HOPS * 0.4, () => { laughAt = k.now; k.emit('laugh'); ripple(490, 1000); });
+      k.later(4.05, () => { dropAt = k.now; shades = 1; }); k.later(4.05 + HOPS, splash); k.later(4.95 + HOPS * 0.4, () => { laughAt = k.now; k.emit('laugh'); ripple(470, 740); });
       k.later(5.9, () => { sliceAt = k.now; k.emit('bloom', 'G'); }); k.later(6.5, () => { umbAt = k.now; k.emit('bloom', 'H'); }); k.later(6.9, () => { flies.fly(); k.emit('butterflies'); }); k.later(7.6, () => { bird.fly(); k.emit('bird'); }); nextShow = k.now + 12.5;
     },
     settle() { for (const c of scales) c.to = 0; for (const l of leaves) leafTo(l, 0, l.drawn ? 0.5 : 0.22, 0); dropAt = sliceAt = umbAt = -1; shades = 0; ringAt = rib.at = landAt = laughAt = dipAt = -9; for (const d of dq) d.life = Math.min(d.life, 0.25); nextShow = 1e9; flies.leave(); bird.leave(); },
     poke(g, part) {
       if (g === 'L') { for (const l of leaves) l.kick = Math.max(l.kick, l.pid === part.id ? 1.5 : 0.75 * Math.exp(-Math.hypot(l.mid[0] - part.c[0], l.mid[1] - part.c[1]) / 220) + 0.25); k.emit('bloom', 'G'); }
-      else if (g === 'P') { ripple(part.c[0], part.c[1], 1.7); squirt(part.name === 'SKIN' ? 480 : part.c[0], part.name === 'SKIN' ? 830 : part.c[1], 16); k.emit('bloom', 'A'); }
+      else if (g === 'P') { ripple(part.c[0], part.c[1], 1.7); squirt(part.name === 'SKIN' ? 470 : part.c[0], part.name === 'SKIN' ? 600 : part.c[1], 16); k.emit('bloom', 'A'); }
       else { laughAt = k.now; if (dropAt >= 0) hopAt = k.now; twinkle(...GOLD, 0.5); k.emit('laugh'); }
     },
     update(dt, time) {
       const now = k.now, L = look(), open = clamp(S.open, 0, 1); juiceU.uC.value.setRGB(...hex(L.juice)); L.lens.forEach((c, i) => cols[i].setRGB(...hex(c)));
       yawTo = clamp(Math.atan2(cam.x, Math.max(cam.z, 0.05)), -0.8, 0.8) * 0.2 * amp; yaw += (yawTo - yaw) * Math.min(1, dt * 3);
-      if (k.alive && now > nextShow) { nextShow = now + 9; laughAt = now; hopAt = now; ripple(490, 1010, 1.3); squirt(300, 960, 8, 0.8); squirt(690, 960, 8, 0.8); twinkle(...GOLD, 0.6); }
+      if (k.alive && now > nextShow) { nextShow = now + 9; laughAt = now; hopAt = now; ripple(470, 745, 1.3); squirt(290, 710, 8, 0.8); squirt(670, 700, 8, 0.8); twinkle(...GOLD, 0.6); }
       // scales: springs, with a slow swell that never stops
       scales.forEach((c, i) => {
         c.v += ((c.to - c.s) * 230 - c.v * 15) * dt; c.s = Math.max(0, c.s + c.v * dt); if (!k.alive) { c.s *= 1 - Math.min(1, dt * 11); c.v = 0; } c.pv += (-c.push * 210 - c.pv * 11) * dt; c.push += c.pv * dt;
-        rigS.s[i].set(1, c.s * (1 + 0.025 * amp * Math.sin(time * 1.9 - Math.hypot(c.x - 480, c.y - 830) / 90)), c.push * 1.0);
+        rigS.s[i].set(1, c.s * (1 + 0.025 * amp * Math.sin(time * 1.9 - Math.hypot(c.x - 470, c.y - 600) / 90)), c.push * 1.0);
       });
       bare.value = k.alive && scales.every((c) => c.s > 0.9) ? 1 : k.alive ? bare.value : 0;
       // leaves: rise, swing past, settle; then a breeze
@@ -218,7 +219,7 @@ export default function scene(k) {
       // slices
       for (const s of slices) {
         const on = sliceAt >= 0 && now > sliceAt + s.i * 0.28; s.s += ((on ? 1 : 0) - s.s) * Math.min(1, dt * (on ? 3.2 : 9)); s.g.visible = s.s > 0.02; if (!s.g.visible) { s.a = 0; continue; }
-        s.a += dt * (0.5 + 2.6 * (1 - s.s)) * (calm ? 0.5 : 1); const a = s.a + Math.PI * 0.9 + s.i * Math.PI * 2 / 3, f = Math.cos(a); loop(a, 1500 + 265 * f + 14 * Math.sin(time * 1.7 + s.i * 2), 0.017 + 0.007 * Math.max(0, f), s.g.position); s.g.rotation.set(0.35 + time * 0.7 + s.i, a + time * 0.35, 0.4 * Math.sin(time + s.i * 2)); s.g.scale.setScalar(0.82 * s.s);
+        s.a += dt * (0.5 + 2.6 * (1 - s.s)) * (calm ? 0.5 : 1); const a = s.a + Math.PI * 0.9 + s.i * Math.PI * 2 / 3, f = Math.cos(a); loop(a, 1300 + 262 * f + 14 * Math.sin(time * 1.7 + s.i * 2), 0.017 + 0.007 * Math.max(0, f), s.g.position); s.g.rotation.set(0.35 + time * 0.7 + s.i, a + time * 0.35, 0.4 * Math.sin(time + s.i * 2)); s.g.scale.setScalar(0.82 * s.s);
       }
       { us += ((umbAt >= 0 ? 1 : 0) - us) * Math.min(1, dt * (umbAt >= 0 ? 7 : 12)); umb.visible = us > 0.02; const a = umbAt < 0 ? 0 : now - umbAt, q = umbAt < 0 ? us : backOut(clamp(a / 0.7, 0, 1)); umb.scale.set(Math.max(0.02, q), Math.max(0.02, us), Math.max(0.02, q)); umbIn.rotation.y = time * 0.5 * amp + 6 * Math.exp(-a * 2.2) + laugh() * 0.2; }
       flies.update(dt, time); bird.update(dt, time);
